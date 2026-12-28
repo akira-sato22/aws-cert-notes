@@ -1,0 +1,1452 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon EC2・Amazon ECS・AWS Lambda | AWS 認定 学習ノート</title>
+<style>
+/* 学習ページ共通のスタイル。ページごとの <style> は書かず、ここを直す。 */
+:root {
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #5c6670;
+  --line: #dcd9d1;
+  --accent: #b4540a;
+  --accent-soft: #fdf1e3;
+  --ok: #1a7f4b;
+  --ok-soft: #e6f5ec;
+  --ng: #b3261e;
+  --ng-soft: #fbe9e7;
+  --ask: #6f42c1;
+  --ask-soft: #f1ebfb;
+  --code: #f1efe9;
+  --stripe: #f7f5f0;
+}
+/* 暗い配色。既定は OS の設定に従い、ページ右上のボタンで選んだときはそれを優先する（html の data-theme） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181b;
+    --surface: #1f2226;
+    --text: #e6e3dc;
+    --muted: #a0a8b0;
+    --line: #383c42;
+    --accent: #f0a04b;
+    --accent-soft: #33291c;
+    --ok: #5fc98f;
+    --ok-soft: #1c3327;
+    --ng: #f28b82;
+    --ng-soft: #3a2220;
+    --ask: #b79cf0;
+    --ask-soft: #2b2440;
+    --code: #2a2d32;
+    --stripe: #24272b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181b;
+  --surface: #1f2226;
+  --text: #e6e3dc;
+  --muted: #a0a8b0;
+  --line: #383c42;
+  --accent: #f0a04b;
+  --accent-soft: #33291c;
+  --ok: #5fc98f;
+  --ok-soft: #1c3327;
+  --ng: #f28b82;
+  --ng-soft: #3a2220;
+  --ask: #b79cf0;
+  --ask-soft: #2b2440;
+  --code: #2a2d32;
+  --stripe: #24272b;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.85;
+  font-size: 16px;
+}
+a { color: var(--accent); }
+code {
+  background: var(--code);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+}
+pre {
+  margin: 14px 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 80px; }
+@media (min-width: 1180px) {
+  body:not([data-kind]) .wrap {
+    max-width: 1240px;
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  body:not([data-kind]) .page-head { grid-column: 1 / -1; }
+  body:not([data-kind]) #toc {
+    grid-column: 1;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    margin: 24px 0 0;
+    font-size: 0.85rem;
+  }
+  body:not([data-kind]) main, body:not([data-kind]) #feedback-panel { grid-column: 2; }
+}
+
+/* 見出し部 */
+.page-head { position: relative; padding: 36px 0 20px; border-bottom: 1px solid var(--line); }
+.theme-toggle { position: absolute; top: 14px; right: 0; display: flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.theme-toggle button { border: 0; border-radius: 0; padding: 3px 12px; font-size: 0.78rem; background: transparent; color: var(--muted); }
+.theme-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.crumb { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.page-head h1 { margin: 0; font-size: 1.7rem; line-height: 1.4; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+.lead { margin: 14px 0 0; }
+
+/* 進み具合 */
+#progress { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 14px;
+  font-size: 0.85rem;
+}
+.pill b { font-variant-numeric: tabular-nums; }
+.pill.ask { border-color: var(--ask); color: var(--ask); }
+
+/* 目次 */
+#toc {
+  margin: 24px 0;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+#toc ol { margin: 0; padding-left: 1.3em; }
+#toc ol ol { color: var(--muted); }
+#toc a { text-decoration: none; }
+#toc a:hover { text-decoration: underline; }
+#toc .mark { margin-left: 6px; font-size: 0.8em; }
+
+/* タスクとトピック */
+.task { margin-top: 48px; }
+.task > h2 {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 5px solid var(--accent);
+}
+.task-en { margin: 6px 0 0 17px; color: var(--muted); font-size: 0.85rem; }
+.skills { margin: 12px 0 0; padding: 10px 16px 10px 34px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.85rem; color: var(--muted); }
+.skills li.uncovered::after { content: "　未作成"; color: var(--ng); font-size: 0.85em; }
+.skills li.partial::after { content: "　一部のみ"; color: var(--accent); font-size: 0.85em; }
+.topic {
+  margin-top: 26px;
+  padding: 20px 22px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.topic > h3 { margin: 0 0 6px; font-size: 1.15rem; line-height: 1.5; }
+.topic > h4 { margin: 26px 0 6px; font-size: 1rem; line-height: 1.5; color: var(--accent); }
+.guide { border-top: 5px solid var(--accent); }
+.topic.is-ok { border-left: 5px solid var(--ok); }
+.topic.is-unclear { border-left: 5px solid var(--ask); }
+.tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--code);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.point, .trap, .added {
+  margin: 14px 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.point { background: var(--accent-soft); }
+.point::before { content: "見分け方　"; font-weight: 700; color: var(--accent); }
+.trap { background: var(--ng-soft); }
+.trap::before { content: "落とし穴　"; font-weight: 700; color: var(--ng); }
+.added { background: var(--ask-soft); }
+.added::before { content: "補足（つまずきから追加）　"; font-weight: 700; color: var(--ask); }
+.point > :first-child, .trap > :first-child, .added > :first-child { display: inline; }
+/* 表: 見出し行を色で分け、行を 1 本おきに薄く塗る。行の見出し（th[scope=row]）は太字 */
+.table-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.65; }
+th, td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tr:last-child > th, tr:last-child > td { border-bottom: 0; }
+thead th { background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+tbody th { font-weight: 700; min-width: 9em; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+td.c, th.c { text-align: center; }
+.with-ico { display: inline-flex; align-items: center; gap: 8px; }
+.yes, .no, .cond {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.yes { background: var(--ok-soft); color: var(--ok); }
+.yes::before { content: "○ "; }
+.no { background: var(--ng-soft); color: var(--ng); }
+.no::before { content: "× "; }
+.cond { background: var(--code); color: var(--muted); }
+
+/* アイコン */
+.ico { width: 22px; height: 22px; border-radius: 4px; vertical-align: -5px; flex: none; }
+h3 .ico { width: 26px; height: 26px; margin-right: 8px; vertical-align: -6px; }
+
+/* ひとことで */
+.gist {
+  margin: 10px 0 14px;
+  padding: 10px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--stripe);
+  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+}
+
+/* サービスカード */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 16px 0; }
+.card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.card-head { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1.4; }
+.card-head img { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.card dl { margin: 10px 0 0; font-size: 0.88rem; }
+.card dt { color: var(--muted); font-size: 0.75rem; font-weight: 700; margin-top: 8px; }
+.card dd { margin: 0; }
+.card .key { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+
+/* 図の枠 */
+figure.diagram {
+  margin: 18px 0;
+  padding: 18px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+figure.diagram figcaption { margin-top: 12px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+/* 構成図・流れ図: 左から右へ、ノードと矢印を並べる */
+.arch { display: flex; align-items: center; justify-content: safe center; overflow-x: auto; padding: 10px 4px 4px; }
+.arch .group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 10px 10px;
+  border: 1.5px dashed var(--muted);
+  border-radius: 12px;
+  min-width: 150px;
+}
+.arch .group-label {
+  position: absolute;
+  top: -0.75em;
+  left: 12px;
+  padding: 0 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.arch .stack { display: flex; flex-direction: column; gap: 14px; }
+.node {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  min-width: 140px;
+}
+.node img { grid-row: span 2; width: 40px; height: 40px; border-radius: 6px; }
+.node b { align-self: end; white-space: nowrap; }
+.node:not(:has(small)) b { align-self: center; grid-row: span 2; }
+.arch > .node, .arch .group, .arch .stack { flex: 0 1 auto; min-width: min-content; }
+.node small { grid-column: 2; align-self: start; color: var(--muted); font-size: 0.78rem; max-width: 19em; }
+.node.plain { display: block; text-align: center; }
+.node.plain small { display: block; }
+.node.main { border: 2px solid var(--accent); }
+.arch .link {
+  position: relative;
+  flex: none;
+  min-width: 56px;
+  padding: 0 4px;
+  white-space: nowrap;
+  align-self: center;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.arch .link::before { content: ""; position: absolute; left: 8px; right: 14px; top: 50%; height: 2px; background: var(--muted); }
+.arch .link::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 5px);
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.arch .link span { position: relative; top: -6px; padding: 0 4px; }
+.arch .link.no { color: var(--ng); }
+.arch .link.no::before { background: repeating-linear-gradient(90deg, var(--ng) 0 6px, transparent 6px 11px); }
+.arch .link.no::after { border-left-color: var(--ng); }
+@media (max-width: 720px) {
+  .arch { flex-direction: column; }
+  .arch .link { flex-basis: 48px; width: 100%; align-items: center; }
+  .arch .link::before { left: 50%; right: auto; top: 4px; bottom: 12px; width: 2px; height: auto; }
+  .arch .link::after {
+    right: auto; left: calc(50% - 5px); top: auto; bottom: 2px;
+    border: 0; border-top: 9px solid var(--muted); border-left: 6px solid transparent; border-right: 6px solid transparent;
+  }
+  .arch .link span { top: 0; left: 44px; }
+}
+
+/* シーケンス図: ol.seq を study.js が描く。スクリプトが動かないときは番号つきの一覧として読める */
+.seq-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(120px, 1fr));
+  row-gap: 14px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+}
+.seq-actor {
+  justify-self: center;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.seq-actor img { width: 36px; height: 36px; border-radius: 6px; }
+.seq-life { justify-self: center; width: 0; border-left: 2px dashed var(--line); }
+.seq-msg { z-index: 1; display: flex; flex-direction: column; margin-inline: calc(100% / (2 * var(--span))); }
+.seq-label { align-self: center; padding: 0 8px 3px; background: var(--bg); font-size: 0.82rem; line-height: 1.45; text-align: center; }
+.seq-no {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5em;
+  text-align: center;
+}
+.seq-line { position: relative; height: 2px; background: var(--muted); }
+.seq-line::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.seq-msg.rtl .seq-line::after { right: auto; left: -1px; border-left: 0; border-right: 9px solid var(--muted); }
+.seq-msg.reply .seq-line { height: 0; background: none; border-top: 2px dashed var(--muted); }
+.seq-msg.fail .seq-line { background: var(--ng); }
+.seq-msg.fail .seq-line::after { border-left-color: var(--ng); }
+.seq-msg.fail .seq-label { color: var(--ng); font-weight: 700; }
+.seq-self {
+  z-index: 1;
+  justify-self: center;
+  max-width: 240px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+ol.seq { font-size: 0.9rem; }
+
+/* 切り分けの手順 */
+.checks { list-style: none; counter-reset: check; margin: 16px 0; padding: 0; }
+.checks > li {
+  counter-increment: check;
+  position: relative;
+  margin: 0 0 10px;
+  padding: 10px 14px 10px 52px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+.checks > li::before {
+  content: counter(check);
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+.checks .then { display: block; margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
+.checks .then::before { content: "→ "; color: var(--accent); font-weight: 700; }
+
+/* 分野の地図 */
+.overview { margin-top: 28px; }
+.overview > h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.map .group { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.map .group-label { display: block; margin-bottom: 8px; color: var(--accent); font-size: 0.82rem; font-weight: 700; }
+.map ul { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.map li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.map li img { width: 28px; height: 28px; border-radius: 5px; flex: none; }
+.src { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+.src::before { content: "出典　"; font-weight: 700; }
+
+/* 問題 */
+.quiz { margin-top: 30px; }
+.quiz > h3 { font-size: 1.1rem; margin: 0 0 4px; }
+.q {
+  margin-top: 16px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-no { font-weight: 700; color: var(--accent); margin-right: 8px; }
+.q-kind { font-size: 0.8rem; color: var(--muted); }
+.q-stem { margin: 6px 0 10px; }
+.q-choices { list-style: upper-alpha; padding-left: 1.6em; margin: 0; }
+.q-choices li { margin: 6px 0; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; }
+.js .q-choices li { cursor: pointer; border-color: var(--line); }
+.js .q-choices li:hover { border-color: var(--accent); }
+.js .q-choices li.picked { border-color: var(--accent); background: var(--accent-soft); }
+.js .q.answered .q-choices li { cursor: default; }
+.js .q.answered .q-choices li.right { border-color: var(--ok); background: var(--ok-soft); }
+.js .q.answered .q-choices li.picked:not(.right) { border-color: var(--ng); background: var(--ng-soft); }
+.js .q:not(.answered) .q-explain { display: none; }
+.q-explain { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 0.95rem; }
+.q-why { padding-left: 1.6em; list-style: upper-alpha; }
+.q-result { font-weight: 700; margin: 12px 0 0; }
+.q-result.ok { color: var(--ok); }
+.q-result.ng { color: var(--ng); }
+
+/* 操作 */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.on-ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+button.on-ask { background: var(--ask-soft); border-color: var(--ask); color: var(--ask); }
+button:disabled { opacity: 0.5; cursor: default; }
+textarea {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+/* つまずきの書き出し */
+#feedback-panel {
+  margin-top: 56px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 2px solid var(--ask);
+  border-radius: 12px;
+}
+#feedback-panel h2 { margin: 0 0 6px; font-size: 1.15rem; }
+#feedback-panel ul { padding-left: 1.3em; font-size: 0.92rem; }
+#feedback-panel .hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+.toast { color: var(--ok); font-size: 0.85rem; }
+
+/* 試験のトップページ */
+.domain-list { list-style: none; padding: 0; margin: 24px 0; }
+.domain-list li {
+  margin-top: 12px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.domain-list .name { font-weight: 700; font-size: 1.05rem; }
+.domain-list .weight { color: var(--muted); font-size: 0.85rem; margin-left: 8px; }
+.domain-list .todo { color: var(--muted); font-size: 0.85rem; }
+.domain-list .prog { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  #toc, .bar, textarea, #feedback-panel, #progress, .theme-toggle { display: none !important; }
+  .js .q:not(.answered) .q-explain { display: block; }
+  .q, figure.diagram, .table-wrap, .card { break-inside: avoid; }
+}
+
+/* ---------- サービス別のページ（scripts/build_services.py が作る） ---------- */
+.task > h2 .ico { margin-right: 8px; }
+.origin { margin: 10px 0 0; font-size: 0.82rem; }
+.see { margin: 28px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 0.88rem; }
+.see p { margin: 0 0 4px; font-weight: 700; }
+.see ul { margin: 0; padding-left: 1.3em; }
+.svc-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 0.88rem; }
+.svc-links a { display: inline-flex; align-items: center; gap: 6px; }
+.svc-links img { width: 22px; height: 22px; border-radius: 4px; flex: none; }
+</style>
+</head>
+<body data-exam="scs-c03" data-kind="service" data-page="s8-compute-operations-compute">
+<div class="wrap">
+<header class="page-head">
+<p class="crumb"><a href="../../../../index.html">学習ノート</a> / <a href="../../index.html">SCS-C03</a> / <a href="../s8-compute-operations.html">サービス別 8: コンピューティングと運用の自動化</a></p>
+<h1>Amazon EC2・Amazon ECS・AWS Lambda</h1>
+<div id="progress"></div>
+</header>
+<nav id="toc" aria-label="目次"></nav>
+<main>
+<section class="task" id="svc-compute">
+  <h2><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1FQzJfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9Db21wdXRlIiBmaWxsPSIjRUQ3MTAwIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0yMiw0MSBMNDEsNDEgTDQxLDIzIEwyMiwyMyBMMjIsNDEgWiBNNDMsMjMgTDQ2LDIzIEw0NiwyNSBMNDMsMjUgTDQzLDI3IEw0NiwyNyBMNDYsMjkgTDQzLDI5IEw0MywzMSBMNDYsMzEgTDQ2LDMzIEw0MywzMyBMNDMsMzYgTDQ2LDM2IEw0NiwzOCBMNDMsMzggTDQzLDQwIEw0Niw0MCBMNDYsNDIgTDQyLjg2Myw0MiBDNDIuNjA4LDQyLjU4NyA0Mi4wMjMsNDMgNDEuMzQ0LDQzIEw0MSw0MyBMNDEsNDYgTDM5LDQ2IEwzOSw0MyBMMzcsNDMgTDM3LDQ2IEwzNSw0NiBMMzUsNDMgTDMzLDQzIEwzMyw0NiBMMzEsNDYgTDMxLDQzIEwyOSw0MyBMMjksNDYgTDI3LDQ2IEwyNyw0MyBMMjQsNDMgTDI0LDQ2IEwyMiw0NiBMMjIsNDMgTDIxLjY1Niw0MyBDMjAuOTc3LDQzIDIwLjM5Miw0Mi41ODcgMjAuMTM3LDQyIEwxOCw0MiBMMTgsNDAgTDIwLDQwIEwyMCwzOCBMMTgsMzggTDE4LDM2IEwyMCwzNiBMMjAsMzMgTDE4LDMzIEwxOCwzMSBMMjAsMzEgTDIwLDI5IEwxOCwyOSBMMTgsMjcgTDIwLDI3IEwyMCwyNSBMMTgsMjUgTDE4LDIzIEwyMCwyMyBMMjAsMjIuNjU2IEMyMCwyMS43NDMgMjAuNzQzLDIxIDIxLjY1NiwyMSBMMjIsMjEgTDIyLDE4IEwyNCwxOCBMMjQsMjEgTDI3LDIxIEwyNywxOCBMMjksMTggTDI5LDIxIEwzMSwyMSBMMzEsMTggTDMzLDE4IEwzMywyMSBMMzUsMjEgTDM1LDE4IEwzNywxOCBMMzcsMjEgTDM5LDIxIEwzOSwxOCBMNDEsMTggTDQxLDIxIEw0MS4zNDQsMjEgQzQyLjI1NywyMSA0MywyMS43NDMgNDMsMjIuNjU2IEw0MywyMyBaIE0zMiw1MiBMMTIsNTIgTDEyLDMyIEwxNiwzMiBMMTYsMzAgTDExLjg0MywzMCBDMTAuODI2LDMwIDEwLDMwLjgyNyAxMCwzMS44NDMgTDEwLDUyLjE1NyBDMTAsNTMuMTczIDEwLjgyNiw1NCAxMS44NDMsNTQgTDMyLjE1Nyw1NCBDMzMuMTc0LDU0IDM0LDUzLjE3MyAzNCw1Mi4xNTcgTDM0LDQ4IEwzMiw0OCBMMzIsNTIgWiBNNTQsMTEuODQzIEw1NCwzMi4xNTcgQzU0LDMzLjE3MyA1My4xNzQsMzQgNTIuMTU3LDM0IEw0OCwzNCBMNDgsMzIgTDUyLDMyIEw1MiwxMiBMMzIsMTIgTDMyLDE2IEwzMCwxNiBMMzAsMTEuODQzIEMzMCwxMC44MjcgMzAuODI2LDEwIDMxLjg0MywxMCBMNTIuMTU3LDEwIEM1My4xNzQsMTAgNTQsMTAuODI3IDU0LDExLjg0MyBMNTQsMTEuODQzIFoiIGlkPSJBbWF6b24tRUMyX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt="">Amazon EC2・Amazon ECS・AWS Lambda</h2>
+  <p class="gist">ワークロードを動かす。権限は、EC2 ならインスタンスプロファイル、ECS ならタスクロールとタスク実行ロール、Lambda なら実行ロールで渡す。</p>
+  <div class="point"><p>「メモリにだけ存在するマルウェア」は、停止や隔離の前にメモリを取る。「アプリケーションを変えずにインスタンス間を暗号化」は、両端を対応する Nitro のインスタンスタイプにし、同じリージョンの同じ VPC かピアリングした VPC で、中継を通さずに通信させる。</p></div>
+  <div class="trap"><p>ECS で、タスク定義が参照するシークレットを取得するのはタスク実行ロール。コンテナの中のアプリケーションが AWS の API を呼ぶときに使うのはタスクロール。</p></div>
+
+  <section class="topic guide" id="guide-compute-ec2" data-note="ec2-basics">
+    <h3>Amazon EC2 を理解する</h3>
+    <p class="gist">必要な大きさの仮想サーバーを、必要な間だけ借りるサービス。自由度が高いぶん、OS から上の管理は利用者に残る。</p>
+  
+    <h4>何のためのサービスか</h4>
+    <p>社内システムを動かすサーバーを自前で買うと、最大の負荷に合わせて台数を決め、届くのを待ち、余っている間も費用を負うことになる。EC2 では CPU とメモリの大きさを選んで仮想サーバー（インスタンス）を起動し、要らなくなれば終了できる。料金も動かした時間に応じてかかる。</p>
+    <p>OS に管理者として入り、好きなソフトウェアを入れられるので、既存のアプリケーションをほぼそのまま移す先にもなる。その代わり、AWS が守るのは物理設備と仮想化の基盤までで、OS のパッチ、通信の許可、インスタンスに渡す権限は利用者が受け持つ。EC2 のセキュリティの話題がパッチ・ロール・ネットワークに集まるのはこのためである。</p>
+  
+    <h4>部品と用語</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>用語</th><th>何を指すか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">AMI</th><td>OS とソフトウェアをまとめたテンプレート。リージョンとプロセッサのアーキテクチャごとに分かれる。別のリージョンへのコピーや、ほかのアカウントとの共有ができる</td></tr>
+      <tr><th scope="row">インスタンスタイプ</th><td>CPU、メモリ、ストレージ、ネットワークの組み合わせ</td></tr>
+      <tr><th scope="row">EBS ボリューム</th><td>永続のディスク。インスタンスを止めても中身は残る</td></tr>
+      <tr><th scope="row">インスタンスストア</th><td>一時的なデータ用のディスク。停止・休止・終了で中身が消える</td></tr>
+      <tr><th scope="row">セキュリティグループ</th><td>許可するプロトコル、ポート、相手を決める仮想ファイアウォール</td></tr>
+      <tr><th scope="row">キーペア</th><td>接続に使う鍵の組。公開鍵を AWS が、秘密鍵を利用者が持つ</td></tr>
+      <tr><th scope="row">IMDS（インスタンスメタデータサービス）</th><td>インスタンスの中から、自分の設定や IAM ロールの一時的な認証情報を読むための窓口</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>しくみ</h4>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="group"><span class="group-label">起動時に決める</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyLUltYWdlLUJ1aWxkZXJfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUVDMi1JbWFnZS1CdWlsZGVyXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQ29tcHV0ZSIgZmlsbD0iI0VENzEwMCI+CiAgICAgICAgICAgIDxyZWN0IGlkPSJSZWN0YW5nbGUiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PC9yZWN0PgogICAgICAgIDwvZz4KICAgICAgICA8cGF0aCBkPSJNMjUuNzkzLDI2LjI5MyBMMTkuNTg2LDMyLjUgTDI1Ljc5MywzOC43MDcgTDI3LjIwNywzNy4yOTMgTDIyLjQxNCwzMi41IEwyNy4yMDcsMjcuNzA3IEwyNS43OTMsMjYuMjkzIFogTTEyLDUwIEwzMSw1MCBMMzEsMTQgTDEyLDE0IEwxMiw1MCBaIE0xMCw1MiBMMzMsNTIgTDMzLDEyIEwxMCwxMiBMMTAsNTIgWiBNMTQsMzIgQzE0LDQwLjgyMiAyMS4xNzgsNDggMzAsNDggTDMwLDQ2IEMyMi4yOCw0NiAxNiwzOS43MiAxNiwzMiBDMTYsMjQuMjggMjIuMjgsMTggMzAsMTggTDMwLDE2IEMyMS4xNzgsMTYgMTQsMjMuMTc4IDE0LDMyIEwxNCwzMiBaIE0zNC40NDgsMzkuNzA1IEwzNC40NDgsNDEuNzA1IEMzOS44LDQxLjcwNSA0NC4xNTQsMzcuMzUyIDQ0LjE1NCwzMiBDNDQuMTU0LDI2LjY0OCAzOS44LDIyLjI5NSAzNC40NDgsMjIuMjk1IEwzNC40NDgsMjQuMjk1IEMzOC42OTcsMjQuMjk1IDQyLjE1NCwyNy43NTEgNDIuMTU0LDMyIEM0Mi4xNTQsMzYuMjQ5IDM4LjY5NywzOS43MDUgMzQuNDQ4LDM5LjcwNSBMMzQuNDQ4LDM5LjcwNSBaIE01NCwyOC44MzQgTDU0LDM1LjE2NyBDNTQsMzYuMTU1IDUzLjE5NiwzNi45NTkgNTIuMjA4LDM2Ljk1OSBMNDkuNjc0LDM2Ljk1OSBDNDkuMzksMzcuODU3IDQ5LjAyNSwzOC43MzIgNDguNTg3LDM5LjU3NSBMNTAuMzgxLDQxLjM2OSBDNTAuNzIsNDEuNzA3IDUwLjkwNiw0Mi4xNTcgNTAuOTA2LDQyLjYzNiBDNTAuOTA2LDQzLjExNSA1MC43Miw0My41NjUgNTAuMzgxLDQzLjkwMyBMNDUuOTAzLDQ4LjM4MSBDNDUuMjA0LDQ5LjA3OCA0NC4wNjgsNDkuMDggNDMuMzY5LDQ4LjM4MiBMNDEuNTc1LDQ2LjU4NyBDNDAuNzMzLDQ3LjAyNSAzOS44NTcsNDcuMzg5IDM4Ljk1OCw0Ny42NzMgTDM4Ljk1OCw1MC4yMDkgQzM4Ljk1OCw1MS4xOTYgMzguMTU0LDUyIDM3LjE2Nyw1MiBMMzQsNTIgTDM0LDUwIEwzNi45NTgsNTAgTDM2Ljk1OCw0Ni4xNTMgTDM3LjcwMiw0NS45NTYgQzM4LjkzOSw0NS42MjkgNDAuMTMyLDQ1LjEzNCA0MS4yNDgsNDQuNDg0IEw0MS45MTQsNDQuMDk3IEw0NC42MzYsNDYuODIgTDQ4LjgxOSw0Mi42MzYgTDQ2LjA5NywzOS45MTQgTDQ2LjQ4NCwzOS4yNDggQzQ3LjEzNSwzOC4xMyA0Ny42MywzNi45MzcgNDcuOTU2LDM1LjcwMyBMNDguMTUyLDM0Ljk1OSBMNTIsMzQuOTU5IEw1MiwyOS4wNDIgTDQ4LjE1MiwyOS4wNDIgTDQ3Ljk1NiwyOC4yOTcgQzQ3LjYzLDI3LjA2MyA0Ny4xMzUsMjUuODcgNDYuNDg0LDI0Ljc1MiBMNDYuMDk3LDI0LjA4NiBMNDguODE5LDIxLjM2NCBMNDQuNjM3LDE3LjE4IEw0MS45MTQsMTkuOTAzIEw0MS4yNDgsMTkuNTE2IEM0MC4xMzIsMTguODY2IDM4LjkzOSwxOC4zNzEgMzcuNzAyLDE4LjA0NCBMMzYuOTU4LDE3Ljg0NyBMMzYuOTU4LDE0IEwzNC4wNjQsMTQgTDM0LjA2NCwxMiBMMzcuMTY3LDEyIEMzOC4xNTQsMTIgMzguOTU4LDEyLjgwNCAzOC45NTgsMTMuNzkyIEwzOC45NTgsMTYuMzI3IEMzOS44NTcsMTYuNjExIDQwLjczMywxNi45NzUgNDEuNTc1LDE3LjQxMyBMNDMuMzY5LDE1LjYxOSBDNDQuMDY3LDE0LjkyMSA0NS4yMDMsMTQuOTE5IDQ1LjkwMywxNS42MTggTDUwLjM4MSwyMC4wOTcgQzUwLjcyLDIwLjQzNSA1MC45MDYsMjAuODg1IDUwLjkwNiwyMS4zNjQgQzUwLjkwNiwyMS44NDMgNTAuNzIsMjIuMjkzIDUwLjM4MSwyMi42MzEgTDQ4LjU4NywyNC40MjUgQzQ5LjAyNSwyNS4yNjggNDkuMzksMjYuMTQzIDQ5LjY3NCwyNy4wNDIgTDUyLjIwOCwyNy4wNDIgQzUzLjE5NiwyNy4wNDIgNTQsMjcuODQ1IDU0LDI4LjgzNCBMNTQsMjguODM0IFoiIGlkPSJBV1MtRUMyLUltYWdlLUJ1aWxkZXJfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>AMI</b><small>OS とソフトウェア</small></div>
+          <div class="node plain"><b>インスタンスタイプ</b><small>CPU とメモリの大きさ</small></div>
+        </div>
+        <div class="link"><span>起動する</span></div>
+        <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>EC2 インスタンス</b><small>セキュリティグループで守る</small></div>
+        <div class="link"><span>読み書き</span></div>
+        <div class="group"><span class="group-label">データの置き場</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L1N0b3JhZ2UiIGZpbGw9IiM3QUExMTYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTUyLDQ2IEw1NCw0NiBMNTQsNTQgTDQ2LDU0IEw0Niw1MiBMNTAuNzk2LDUyIEw0NS4yNDcsNDUuNjU5IEw0Ni43NTMsNDQuMzQxIEw1Miw1MC4zMzggTDUyLDQ2IFogTTE5Ljc1Myw0NS42NTkgTDE0LjIwNCw1MiBMMTksNTIgTDE5LDU0IEwxMSw1NCBMMTEsNDYgTDEzLDQ2IEwxMyw1MC4zMzggTDE4LjI0Nyw0NC4zNDEgTDE5Ljc1Myw0NS42NTkgWiBNNTQsMTAgTDU0LDE4IEw1MiwxOCBMNTIsMTMuNjYyIEw0Ni43NTMsMTkuNjU5IEw0NS4yNDcsMTguMzQxIEw1MC43OTYsMTIgTDQ2LDEyIEw0NiwxMCBMNTQsMTAgWiBNMTQuMjA0LDEyIEwxOS43NTMsMTguMzQxIEwxOC4yNDcsMTkuNjU5IEwxMywxMy42NjIgTDEzLDE4IEwxMSwxOCBMMTEsMTAgTDE5LDEwIEwxOSwxMiBMMTQuMjA0LDEyIFogTTMyLjUsMjQgQzI2LjQ5MywyNCAyNCwyMi42OTcgMjQsMjIgQzI0LDIxLjIyNyAyNi4zMDgsMjAgMzIuNSwyMCBDMzguMzYzLDIwIDQxLDIxLjE2OSA0MSwyMiBDNDEsMjIuNjk3IDM4LjUwNywyNCAzMi41LDI0IEwzMi41LDI0IFogTTMyLjU4Niw0MyBDMjYuNjY0LDQzIDI0LDQxLjgzMSAyNCw0MSBMMjQsMjQuNjIyIEMyNi40MDYsMjUuODIgMzAuMzg3LDI2IDMyLjUsMjYgQzM0LjYxMywyNiAzOC41OTQsMjUuODIgNDEsMjQuNjIyIEw0MSw0MSBDNDEsNDEuODMxIDM4LjM5LDQzIDMyLjU4Niw0MyBMMzIuNTg2LDQzIFogTTMyLjUsMTggQzI3LjcxLDE4IDIyLDE4LjY5NCAyMiwyMiBMMjIsNDEgQzIyLDQ0LjMwNiAyNy43NTcsNDUgMzIuNTg2LDQ1IEMzNi40NzYsNDUgNDMsNDQuNDggNDMsNDEgTDQzLDIyIEM0MywxOC41MiAzNi40MjIsMTggMzIuNSwxOCBMMzIuNSwxOCBaIiBpZD0iQW1hem9uLUVsYXN0aWMtQmxvY2stU3RvcmVfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>EBS ボリューム</b><small>停止しても残る</small></div>
+          <div class="node plain"><b>インスタンスストア</b><small>停止すると消える</small></div>
+        </div>
+      </div>
+      <figcaption>AMI は起動のもとになる型。起動したあとの変更は AMI に戻らないので、同じ構成を増やしたければ、そのインスタンスから新しい AMI を作る。</figcaption>
+    </figure>
+    <p>起動したインスタンスは pending を経て running になり、停止すれば stopped、終了すれば terminated になる。どの操作を選ぶかで、残るものが変わる。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>操作</th><th>メモリ</th><th>インスタンスストア</th><th>EBS ボリューム</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">再起動</th><td><span class="no">消える</span></td><td><span class="yes">残る</span></td><td><span class="yes">残る</span></td></tr>
+      <tr><th scope="row">停止して開始</th><td><span class="no">消える</span></td><td><span class="no">消える</span></td><td><span class="yes">残る</span></td></tr>
+      <tr><th scope="row">休止して開始</th><td><span class="yes">ルートボリュームに保存</span></td><td><span class="no">消える</span></td><td><span class="yes">残る</span></td></tr>
+      <tr><th scope="row">終了</th><td><span class="no">消える</span></td><td><span class="no">消える</span></td><td><span class="cond">ボリュームごとの設定による</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>インスタンスストアの中身は停止・休止・終了をした時点で失われる。再起動なら残る。停止と休止を選べるのは、ルートボリュームが EBS のインスタンスだけである。</p>
+    <p>停止して開始すると、たいてい別の物理ホストに移る。自動で割り当てられたパブリック IPv4 アドレスは新しいものに変わるので、固定したければ Elastic IP を付ける。プライベート IPv4 アドレスは変わらない。</p>
+  
+    <h4>主な機能</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機能</th><th>できること</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">EC2 Auto Scaling</th><td>決めた台数を保ち、負荷に合わせて増減する</td></tr>
+      <tr><th scope="row">Elastic Load Balancing との連携</th><td>複数のインスタンスに通信を分ける</td></tr>
+      <tr><th scope="row">AMI の作成・コピー・共有</th><td>設定済みのサーバーを型にして、別のリージョンやアカウントでも起動する</td></tr>
+      <tr><th scope="row">停止中のタイプ変更</th><td>同じボリュームのまま、CPU とメモリの大きさを変える</td></tr>
+      <tr><th scope="row">休止</th><td>メモリの中身を保存して止め、続きから再開する。対応する AMI とタイプで、起動時に有効にしておく</td></tr>
+      <tr><th scope="row">終了保護</th><td>API やコンソールから誤って終了するのを防ぐ。既定では無効。Auto Scaling による終了は防げない</td></tr>
+      <tr><th scope="row">IMDSv2</th><td>先にトークンを取らせてからメタデータを返す。起動時、アカウント、AMI のどこでも指定していなければ従来の IMDSv1 も使えるので、IMDSv2 だけに限定する</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>使うときに知っておくこと</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>内容</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">IMDSv2 の既定</th><td>アカウントの既定を「IMDSv2 必須」に変えられる。リージョンごとの設定で、適用されるのは新しく起動するものだけ。多数のアカウントには宣言型ポリシーを使う</td></tr>
+      <tr><th scope="row">課金される間</th><td>インスタンスの料金は running の間にかかる（休止では stopping の間も）。EBS ボリュームと Elastic IP は、停止していてもかかる</td></tr>
+      <tr><th scope="row">終了時のディスク</th><td>起動時に付けたルートボリュームは既定で消え、あとから付けたボリュームは残る。DeleteOnTermination の値で決まるので、終了の前にボリュームごとに確かめる</td></tr>
+      <tr><th scope="row">料金の選び方</th><td>オンデマンドは秒単位（最低 60 秒）。1 年か 3 年の約束ができるなら Savings Plans かリザーブドインスタンス、未使用の容量を使うスポット</td></tr>
+      <tr><th scope="row">専有と容量</th><td>Dedicated Hosts は物理サーバーを専有する。オンデマンドキャパシティ予約は、特定の AZ の容量を確保する</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>できないこと</h4>
+    <ul>
+      <li>OS の中のパッチは当ててくれない。当てる作業は Systems Manager の Patch Manager などで自動化する。</li>
+      <li>1 台だけでは負荷に合わせて増えたり、壊れたときに置き換わったりしない。Auto Scaling グループに入れる。</li>
+      <li>終了したインスタンスは戻せない。EBS のデータはスナップショットで残せるが、インスタンスストアのデータは S3 などへ自分でコピーしておく。メモリの中身は、調査に使うなら止める前に別に取る。</li>
+    </ul>
+  
+    <p class="src"><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html">What is Amazon EC2?</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html">Amazon EC2 instance state changes</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html">Amazon Machine Images</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-security.html">Security in Amazon EC2</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html">Use the Instance Metadata Service</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-metadata-security-credentials.html">Retrieve security credentials from instance metadata</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html">Configure the Instance Metadata Service options</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_ChangingDisableAPITermination.html">Change instance termination protection</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/hibernating-prerequisites.html">Prerequisites for EC2 instance hibernation</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/preserving-volumes-on-termination.html">Preserve data when an instance is terminated</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html">Configure instance metadata options for new instances</a>（確認 2026-12-28）</p>
+  </section>
+  
+  <section class="topic guide" id="guide-compute-ecs" data-note="ecs-basics">
+    <h3>Amazon ECS を理解する</h3>
+    <p class="gist">コンテナをどこで動かし、何個保つかを管理するサービス。動かす場所はサーバーレスの Fargate から自前の EC2 まで選べる。</p>
+  
+    <h4>何のためのサービスか</h4>
+    <p>アプリケーションをコンテナにすると、必要なものを 1 つにまとめて、対応するサーバーならどこでも同じように動かせる。ただ、数が増えると別の仕事が出てくる。空いているサーバーを探して置く、落ちたら起動し直す、負荷に合わせて数を変える、ロードバランサーにつなぎ直す、といった仕事である。これをまとめて行うのがコンテナオーケストレーションで、ECS はその AWS 版にあたる。</p>
+    <p>利用者は「このイメージを、この大きさで、3 個動かし続ける」と宣言し、実際の配置は ECS に任せる。配置を決めるコントロールプレーンは AWS が運用するので、管理用のサーバーを用意する必要は無い。</p>
+  
+    <h4>部品と用語</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>用語</th><th>何を指すか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">クラスター</th><td>タスクとサービスをまとめる入れ物。リージョンごとに作る</td></tr>
+      <tr><th scope="row">タスク定義</th><td>コンテナの設計図（JSON）。イメージ、CPU とメモリ、ネットワーク、ログ、IAM ロールなどを書く</td></tr>
+      <tr><th scope="row">タスク</th><td>タスク定義を動かした実体。1 つ以上のコンテナが入る</td></tr>
+      <tr><th scope="row">サービス</th><td>決めた数のタスクを保ち続けるしくみ。Web アプリケーションのように動かし続けるものに使う</td></tr>
+      <tr><th scope="row">容量（キャパシティ）</th><td>タスクを動かす場所。Fargate、ECS Managed Instances、EC2、ECS Anywhere から選ぶ</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>しくみ</h4>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="group"><span class="group-label">何を動かすか</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1Db250YWluZXItUmVnaXN0cnlfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUVsYXN0aWMtQ29udGFpbmVyLVJlZ2lzdHJ5XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQ29tcHV0ZSIgZmlsbD0iI0VENzEwMCI+CiAgICAgICAgICAgIDxyZWN0IGlkPSJSZWN0YW5nbGUiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PC9yZWN0PgogICAgICAgIDwvZz4KICAgICAgICA8cGF0aCBkPSJNMzAuNzI2LDI5LjkyMjE5NTMgQzMwLjI3OSwzMC4xODI3MTI1IDMwLDMwLjY2NjY3MzQgMzAsMzEuMTg0NzAxOSBMMzAsNTEuNTM0MTA0MSBMMTUsNDIuODU3ODc4MSBMMTUsMjMuMDExNDc0NSBMMzIuMTcyLDEzLjA3Nzc1MTkgTDQ3LjA4OCwyMC40NTc0MDM2IEwzMC43MjYsMjkuOTIyMTk1MyBaIE00OS43MDQsMjAuNDIwMzMgQzQ5LjcwNCwxOS45MDIzMDE1IDQ5LjQyNiwxOS40MjAzNDQ2IDQ4LjkyMSwxOS4xMzE3NzE3IEwzMi44NzksMTEuMTk2MDE1OCBDMzIuNDMzLDEwLjkzNTQ5ODYgMzEuODc2LDEwLjkzNDQ5NjYgMzEuNDI4LDExLjE5NDAxMTggTDEzLjcyOSwyMS40MzMzNDEzIEMxMy4yOCwyMS42OTI4NTY1IDEzLDIyLjE3NjgxNzQgMTMsMjIuNjk2ODQ5OSBMMTMsNDMuMTcyNTAyOCBDMTMsNDMuNjkwNTMxMyAxMy4yNzksNDQuMTc0NDkyMiAxMy43MjgsNDQuNDM1MDA5NCBMMjkuODE2LDUzLjc0MTQ4NjcgQzMwLjA0LDUzLjg3MTc0NTQgMzAuMjkyLDUzLjkzNjg3NDcgMzAuNTQ1LDUzLjkzNjg3NDcgQzMwLjc5Niw1My45MzY4NzQ3IDMxLjA0Nyw1My44NzI3NDczIDMxLjI3Miw1My43NDI0ODg3IEMzMS43MjEsNTMuNDgyOTczNSAzMiw1Mi45OTkwMTI2IDMyLDUyLjQ3ODk4MDEgTDMyLDMxLjQ5OTMyNjUgTDQ4Ljk3OCwyMS42Nzc4MjY3IEM0OS40MjYsMjEuNDE5MzEzNCA0OS43MDQsMjAuOTM3MzU2NSA0OS43MDQsMjAuNDIwMzMgTDQ5LjcwNCwyMC40MjAzMyBaIE01MCw0Mi45NDEwNDMyIEwzNy4wMDQsNTEuNTMzMTAyMiBMMzcuMDA0LDQ0LjQwOTk1OTcgTDQzLjYwMywzOS40MTYwNDQ2IEM0My44NTMsMzkuMjI2NjY4NiA0NCwzOC45MzAwNzk4IDQ0LDM4LjYxNjQ1NzEgTDQ0LDMwLjQ4MDMwMzQgTDUwLDI3LjAwNjQwNjIgTDUwLDQyLjk0MTA0MzIgWiBNNTEuMjczLDI0Ljc5OTAyMzYgQzUwLjgyNSwyNC41Mzg1MDYzIDUwLjI2NywyNC41Mzc1MDQ0IDQ5LjgxNywyNC43OTkwMjM2IEw0Mi44NzksMjguODEyOTkzIEM0Mi42MzksMjguOTQyMjQ5NyA0MiwyOS4yODc5MzYgNDIsMzAuMDMwNDEwMSBMNDIsMzguMTE3NDY2NCBMMzUuNjYzLDQyLjkxMjk4NzUgQzM1LjI1NSw0My4xODA1MTg3IDM1LjAwNCw0My42NDE0MzM4IDM1LjAwNCw0NC4xMzQ0MTI2IEwzNS4wMDQsNTIuNTQ2MTEzNCBDMzUuMDA0LDUzLjA2NjE0NTkgMzUuMjg0LDUzLjU1MDEwNjggMzUuNzMzLDUzLjgwOTYyMiBDMzUuOTUxLDUzLjkzNDg3MDcgMzYuMTk1LDU0IDM2LjQ0NSw1NCBDMzYuNzA5LDU0IDM2Ljk4Miw1My45Mjc4NTY4IDM3LjIzOSw1My43Nzc1NTg0IEw1MS4yNzUsNDQuNDk3MTMyNyBDNTEuNzIyLDQ0LjIzNzYxNzUgNTIsNDMuNzUzNjU2NiA1Miw0My4yMzU2MjgxIEw1MiwyNi4wNjI1MzIyIEM1MiwyNS41NDI0OTk3IDUxLjcyMSwyNS4wNTg1Mzg4IDUxLjI3MywyNC43OTkwMjM2IEw1MS4yNzMsMjQuNzk5MDIzNiBaIiBpZD0iQW1hem9uLUVsYXN0aWMtQ29udGFpbmVyLVJlZ2lzdHJ5X0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt=""><b>コンテナイメージ</b><small>アプリケーションの中身</small></div>
+          <div class="node plain"><b>タスク定義</b><small>大きさ・ロール・ログ</small></div>
+        </div>
+        <div class="link"><span>もとにする</span></div>
+        <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1Db250YWluZXItU2VydmljZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1Db250YWluZXItU2VydmljZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0NvbXB1dGUiIGZpbGw9IiNFRDcxMDAiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTUwLDM2LjM4MjI0NjYgTDQ0LDMzLjM4MjI4ODUgTDQ0LDI1LjAwMDQwNTggQzQ0LDI0LjYzNzQxMDkgNDMuODAzLDI0LjMwMjQxNTYgNDMuNDg1LDI0LjEyNjQxODEgTDM1LDE5LjQxMjQ4NCBMMzUsMTIuNzQ5NTc3MyBMNTAsMjEuNTcyNDUzOCBMNTAsMzYuMzgyMjQ2NiBaIE01MS41MDcsMjAuMTM4NDczOSBMMzQuNTA3LDEwLjEzODYxMzggQzM0LjE5OSw5Ljk1NzYxNjM3IDMzLjgxNSw5Ljk1NDYxNjQxIDMzLjUwNCwxMC4xMzI2MTM5IEMzMy4xOTIsMTAuMzEwNjExNCAzMywxMC42NDE2MDY4IDMzLDExLjAwMDYwMTggTDMzLDIwLjAwMDQ3NTggQzMzLDIwLjM2MzQ3MDcgMzMuMTk3LDIwLjY5ODQ2NjEgMzMuNTE1LDIwLjg3NDQ2MzYgTDQyLDI1LjU4ODM5NzYgTDQyLDM0LjAwMDI3OTkgQzQyLDM0LjM3OTI3NDYgNDIuMjE0LDM0LjcyNTI2OTcgNDIuNTUzLDM0Ljg5NTI2NzQgTDUwLjU1MywzOC44OTUyMTE0IEM1MC42OTQsMzguOTY1MjEwNCA1MC44NDcsMzkuMDAwMjA5OSA1MSwzOS4wMDAyMDk5IEM1MS4xODMsMzkuMDAwMjA5OSA1MS4zNjUsMzguOTUwMjEwNiA1MS41MjUsMzguODUxMjEyIEM1MS44MiwzOC42NjgyMTQ2IDUyLDM4LjM0NzIxOTEgNTIsMzguMDAwMjIzOSBMNTIsMjEuMDAwNDYxOCBDNTIsMjAuNjQ2NDY2OCA1MS44MTIsMjAuMzE4NDcxNCA1MS41MDcsMjAuMTM4NDczOSBMNTEuNTA3LDIwLjEzODQ3MzkgWiBNMzIsNTEuODI4MDMwNCBMMTUsNDEuNDM5MTc1OCBMMTUsMjEuNTU0NDU0MSBMMjksMTIuODA0NTc2NSBMMjksMTkuNDQ2NDgzNiBMMjEuNDcsMjQuMTUyNDE3NyBDMjEuMTc4LDI0LjMzNTQxNTIgMjEsMjQuNjU1NDEwNyAyMSwyNS4wMDA0MDU4IEwyMSwzOC4wMDAyMjM5IEMyMSwzOC4zNTEyMTkgMjEuMTg1LDM4LjY3NzIxNDQgMjEuNDg1LDM4Ljg1NzIxMTkgTDMxLjQ4NSw0NC44NTcxMjggQzMxLjc4OSw0NS4wNDAxMjU0IDMyLjE2Nyw0NS4wNDgxMjUzIDMyLjQ3OSw0NC44NzgxMjc3IEw0Mi45ODgsMzkuMTQ2MjA3OSBMNDguMDM1LDQyLjAyOTE2NzUgTDMyLDUxLjgyODAzMDQgWiBNNTAuNDk2LDQxLjEzMjE4MDEgTDQzLjQ5NiwzNy4xMzIyMzYxIEM0My4xOTQsMzYuOTU5MjM4NSA0Mi44MjUsMzYuOTU2MjM4NSA0Mi41MjEsMzcuMTIyMjM2MiBMMzIuMDIzLDQyLjg0ODE1NjEgTDIzLDM3LjQzNDIzMTggTDIzLDI1LjU1NDM5ODEgTDMwLjUzLDIwLjg0ODQ2NCBDMzAuODIyLDIwLjY2NTQ2NjUgMzEsMjAuMzQ1NDcxIDMxLDIwLjAwMDQ3NTggTDMxLDExLjAwMDYwMTggQzMxLDEwLjYzNjYwNjkgMzAuODAzLDEwLjMwMjYxMTUgMzAuNDg0LDEwLjEyNTYxNCBDMzAuMTY4LDkuOTQ4NjE2NSAyOS43NzgsOS45NTk2MTYzNCAyOS40NywxMC4xNTI2MTM2IEwxMy40NywyMC4xNTI0NzM3IEMxMy4xNzgsMjAuMzM1NDcxMSAxMywyMC42NTU0NjY3IDEzLDIxLjAwMDQ2MTggTDEzLDQyLjAwMDE2NzkgQzEzLDQyLjM0ODE2MzEgMTMuMTgyLDQyLjY3MTE1ODUgMTMuNDc5LDQyLjg1NDE1NiBMMzEuNDc5LDUzLjg1NDAwMiBDMzEuNjM5LDUzLjk1MTAwMDcgMzEuODE5LDU0IDMyLDU0IEMzMi4xODEsNTQgMzIuMzYxLDUzLjk1MTAwMDcgMzIuNTIxLDUzLjg1NDAwMiBMNTAuNTIxLDQyLjg1NDE1NiBDNTAuODIzLDQyLjY2OTE1ODYgNTEuMDA1LDQyLjMzOTE2MzIgNTEuMDAwMTAwNCw0MS45ODUxNjgxIEM1MC45OTUsNDEuNjMyMTczMSA1MC44MDMsNDEuMzA3MTc3NiA1MC40OTYsNDEuMTMyMTgwMSBMNTAuNDk2LDQxLjEzMjE4MDEgWiIgaWQ9IkFtYXpvbi1FbGFzdGljLUNvbnRhaW5lci1TZXJ2aWNlX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt=""><b>ECS サービス</b><small>決めた数のタスクを保つ</small></div>
+        <div class="link"><span>配置する</span></div>
+        <div class="group"><span class="group-label">どこで動かすか</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtRmFyZ2F0ZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtRmFyZ2F0ZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0NvbXB1dGUiIGZpbGw9IiNFRDcxMDAiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTQyLjQ2NzA4NTQsNDYuMzgyIEw0Mi40NjcwODU0LDQyLjYxOCBMNDQuNDYwNTAyNSw0MS42MTggTDQ0LjQ2MDUwMjUsNDUuMzgyIEw0Mi40NjcwODU0LDQ2LjM4MiBaIE0zOC40ODAyNTEzLDQxLjYxOCBMNDAuNDczNjY4NCw0Mi42MTggTDQwLjQ3MzY2ODQsNDYuMzgyIEwzOC40ODAyNTEzLDQ1LjM4MiBMMzguNDgwMjUxMyw0MS42MTggWiBNMzMuNDk2NzA4NSw1MS4zODIgTDMzLjQ5NjcwODUsNDcuNjE4IEwzNS40OTAxMjU2LDQ2LjYxOCBMMzUuNDkwMTI1Niw1MC4zODIgTDMzLjQ5NjcwODUsNTEuMzgyIFogTTI5LjUwOTg3NDQsNDYuNjE4IEwzMS41MDMyOTE1LDQ3LjYxOCBMMzEuNTAzMjkxNSw1MS4zODIgTDI5LjUwOTg3NDQsNTAuMzgyIEwyOS41MDk4NzQ0LDQ2LjYxOCBaIE0yNC41MjYzMzE2LDQ2LjM4MiBMMjQuNTI2MzMxNiw0Mi42MTggTDI2LjUxOTc0ODcsNDEuNjE4IEwyNi41MTk3NDg3LDQ1LjM4MiBMMjQuNTI2MzMxNiw0Ni4zODIgWiBNMjAuNTM5NDk3NSw0MS42MTggTDIyLjUzMjkxNDYsNDIuNjE4IEwyMi41MzI5MTQ2LDQ2LjM4MiBMMjAuNTM5NDk3NSw0NS4zODIgTDIwLjUzOTQ5NzUsNDEuNjE4IFogTTIzLjUyOTYyMzEsMzkuMTE4IEwyNS4yODc4MTcsNDAgTDIzLjUyOTYyMzEsNDAuODgyIEwyMS43NzE0MjkyLDQwIEwyMy41Mjk2MjMxLDM5LjExOCBaIE0zMi41LDQ0LjExOCBMMzQuMjU4MTkzOSw0NSBMMzIuNSw0NS44ODIgTDMwLjc0MTgwNjEsNDUgTDMyLjUsNDQuMTE4IFogTTQxLjQ3MDM3NjksMzkuMTE4IEw0My4yMjg1NzA4LDQwIEw0MS40NzAzNzY5LDQwLjg4MiBMMzkuNzEyMTgzLDQwIEw0MS40NzAzNzY5LDM5LjExOCBaIE00NS45MDI3Mzk4LDM5LjEwNiBMNDEuOTE1OTA1NiwzNy4xMDYgQzQxLjYzNTgzMDUsMzYuOTY1IDQxLjMwNDkyMzMsMzYuOTY1IDQxLjAyNDg0ODIsMzcuMTA2IEwzNy4wMzgwMTQsMzkuMTA2IEMzNi43MDAxMjk4LDM5LjI3NSAzNi40ODY4MzQyLDM5LjYyMSAzNi40ODY4MzQyLDQwIEwzNi40ODY4MzQyLDQzLjg4MiBMMzIuOTQ1NTI4Nyw0Mi4xMDYgQzMyLjY2NTQ1MzYsNDEuOTY1IDMyLjMzNDU0NjQsNDEuOTY1IDMyLjA1NDQ3MTMsNDIuMTA2IEwyOC41MTMxNjU4LDQzLjg4MiBMMjguNTEzMTY1OCw0MCBDMjguNTEzMTY1OCwzOS42MjEgMjguMjk5ODcwMiwzOS4yNzUgMjcuOTYxOTg2LDM5LjEwNiBMMjMuOTc1MTUxOCwzNy4xMDYgQzIzLjY5NTA3NjcsMzYuOTY1IDIzLjM2NDE2OTUsMzYuOTY1IDIzLjA4NDA5NDQsMzcuMTA2IEwxOS4wOTcyNjAyLDM5LjEwNiBDMTguNzU5Mzc2LDM5LjI3NSAxOC41NDYwODA0LDM5LjYyMSAxOC41NDYwODA0LDQwIEwxOC41NDYwODA0LDQ2IEMxOC41NDYwODA0LDQ2LjM3OSAxOC43NTkzNzYsNDYuNzI1IDE5LjA5NzI2MDIsNDYuODk1IEwyMy4wODQwOTQ0LDQ4Ljg5NSBDMjMuMjIzNjMzNiw0OC45NjUgMjMuMzc3MTI2Nyw0OSAyMy41Mjk2MjMxLDQ5IEMyMy42ODIxMTk1LDQ5IDIzLjgzNTYxMjYsNDguOTY1IDIzLjk3NTE1MTgsNDguODk1IEwyNy41MTY0NTczLDQ3LjExOCBMMjcuNTE2NDU3Myw1MSBDMjcuNTE2NDU3Myw1MS4zNzkgMjcuNzI5NzUyOSw1MS43MjUgMjguMDY3NjM3MSw1MS44OTUgTDMyLjA1NDQ3MTMsNTMuODk1IEMzMi4xOTQwMTA1LDUzLjk2NSAzMi4zNDc1MDM2LDU0IDMyLjUsNTQgQzMyLjY1MjQ5NjQsNTQgMzIuODA1OTg5NSw1My45NjUgMzIuOTQ1NTI4Nyw1My44OTUgTDM2LjkzMjM2MjksNTEuODk1IEMzNy4yNzAyNDcxLDUxLjcyNSAzNy40ODM1NDI3LDUxLjM3OSAzNy40ODM1NDI3LDUxIEwzNy40ODM1NDI3LDQ3LjExOCBMNDEuMDI0ODQ4Miw0OC44OTUgQzQxLjE2NDM4NzQsNDguOTY1IDQxLjMxNzg4MDUsNDkgNDEuNDcwMzc2OSw0OSBDNDEuNjIyODczMyw0OSA0MS43NzYzNjY0LDQ4Ljk2NSA0MS45MTU5MDU2LDQ4Ljg5NSBMNDUuOTAyNzM5OCw0Ni44OTUgQzQ2LjI0MDYyNCw0Ni43MjUgNDYuNDUzOTE5Niw0Ni4zNzkgNDYuNDUzOTE5Niw0NiBMNDYuNDUzOTE5Niw0MCBDNDYuNDUzOTE5NiwzOS42MjEgNDYuMjQwNjI0LDM5LjI3NSA0NS45MDI3Mzk4LDM5LjEwNiBMNDUuOTAyNzM5OCwzOS4xMDYgWiBNNTQsMjguMDkgQzU0LDMzLjE5MyA0Mi45MjI1ODEyLDM1Ljk0NiAzMi41LDM1Ljk0NiBDMjIuMDc3NDE4OCwzNS45NDYgMTEsMzMuMTkzIDExLDI4LjA5IEMxMSwyNS42MjkgMTMuNjgwMTQ5MywyMy40NzQgMTguNTQ3MDc3MSwyMi4wMjMgTDE5LjExNTIwMSwyMy45NCBDMTUuMzM4NjcyMywyNS4wNjYgMTIuOTkzNDE3MSwyNi42NTYgMTIuOTkzNDE3MSwyOC4wOSBDMTIuOTkzNDE3MSwzMC44NTQgMjEuMzM1ODY3NiwzMy45NDYgMzIuNSwzMy45NDYgQzQzLjY2NDEzMjQsMzMuOTQ2IDUyLjAwNjU4MjksMzAuODU0IDUyLjAwNjU4MjksMjguMDkgQzUyLjAwNjU4MjksMjYuNjU2IDQ5LjY2MTMyNzcsMjUuMDY2IDQ1Ljg4NDc5OSwyMy45NCBMNDYuNDUyOTIyOSwyMi4wMjMgQzUxLjMxOTg1MDcsMjMuNDc0IDU0LDI1LjYyOSA1NCwyOC4wOSBMNTQsMjguMDkgWiBNMzIuNSwxMi4wNjQgTDQwLjU0NzQyNDgsMTUgTDMyLjUsMTcuOTM2IEwyNC40NTI1NzUyLDE1IEwzMi41LDEyLjA2NCBaIE00MS4zNjc3MTU5LDI4LjY0OCBDMzkuODExODUzOSwyOS4zNDggMzcuMjEzNDM0NywzMC4xNjQgMzMuNDk2NzA4NSwzMC4yOTMgTDMzLjQ5NjcwODUsMTkuNzAxIEw0Mi40NjcwODU0LDE2LjQyOCBMNDIuNDY3MDg1NCwyNi45MTMgQzQyLjQ2NzA4NTQsMjcuNjY3IDQyLjAzNTUxMDYsMjguMzQ4IDQxLjM2NzcxNTksMjguNjQ4IEw0MS4zNjc3MTU5LDI4LjY0OCBaIE0yMi41MzI5MTQ2LDI2LjkxMyBMMjIuNTMyOTE0NiwxNi40MjggTDMxLjUwMzI5MTUsMTkuNzAxIEwzMS41MDMyOTE1LDMwLjI5MyBDMjcuNzg2NTY1MywzMC4xNjQgMjUuMTg4MTQ2MSwyOS4zNDggMjMuNjMyMjg0MSwyOC42NDggQzIyLjk2NDQ4OTQsMjguMzQ4IDIyLjUzMjkxNDYsMjcuNjY3IDIyLjUzMjkxNDYsMjYuOTEzIEwyMi41MzI5MTQ2LDI2LjkxMyBaIE0yMi44MTU5Nzk4LDMwLjQ3MyBDMjQuNjg2ODAxNywzMS4zMTUgMjcuODg1MjM5NCwzMi4zMTkgMzIuNSwzMi4zMTkgQzM3LjExNDc2MDYsMzIuMzE5IDQwLjMxMzE5ODMsMzEuMzE1IDQyLjE4NDAyMDIsMzAuNDczIEM0My41Njc0NTE3LDI5Ljg1MSA0NC40NjA1MDI1LDI4LjQ1NCA0NC40NjA1MDI1LDI2LjkxMyBMNDQuNDYwNTAyNSwxNSBDNDQuNDYwNTAyNSwxNC41OCA0NC4xOTgzNjgyLDE0LjIwNCA0My44MDQ2NjgzLDE0LjA2IEwzMi44NDA4NzQzLDEwLjA2IEMzMi42MjA2MDE3LDkuOTggMzIuMzc5Mzk4Myw5Ljk4IDMyLjE1OTEyNTcsMTAuMDYgTDIxLjE5NTMzMTcsMTQuMDYgQzIwLjgwMTYzMTgsMTQuMjA0IDIwLjUzOTQ5NzUsMTQuNTggMjAuNTM5NDk3NSwxNSBMMjAuNTM5NDk3NSwyNi45MTMgQzIwLjUzOTQ5NzUsMjguNDU0IDIxLjQzMjU0ODMsMjkuODUxIDIyLjgxNTk3OTgsMzAuNDczIEwyMi44MTU5Nzk4LDMwLjQ3MyBaIiBpZD0iQVdTLUZhcmdhdGVfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>Fargate</b><small>サーバーの管理が要らない</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1FQzJfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9Db21wdXRlIiBmaWxsPSIjRUQ3MTAwIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0yMiw0MSBMNDEsNDEgTDQxLDIzIEwyMiwyMyBMMjIsNDEgWiBNNDMsMjMgTDQ2LDIzIEw0NiwyNSBMNDMsMjUgTDQzLDI3IEw0NiwyNyBMNDYsMjkgTDQzLDI5IEw0MywzMSBMNDYsMzEgTDQ2LDMzIEw0MywzMyBMNDMsMzYgTDQ2LDM2IEw0NiwzOCBMNDMsMzggTDQzLDQwIEw0Niw0MCBMNDYsNDIgTDQyLjg2Myw0MiBDNDIuNjA4LDQyLjU4NyA0Mi4wMjMsNDMgNDEuMzQ0LDQzIEw0MSw0MyBMNDEsNDYgTDM5LDQ2IEwzOSw0MyBMMzcsNDMgTDM3LDQ2IEwzNSw0NiBMMzUsNDMgTDMzLDQzIEwzMyw0NiBMMzEsNDYgTDMxLDQzIEwyOSw0MyBMMjksNDYgTDI3LDQ2IEwyNyw0MyBMMjQsNDMgTDI0LDQ2IEwyMiw0NiBMMjIsNDMgTDIxLjY1Niw0MyBDMjAuOTc3LDQzIDIwLjM5Miw0Mi41ODcgMjAuMTM3LDQyIEwxOCw0MiBMMTgsNDAgTDIwLDQwIEwyMCwzOCBMMTgsMzggTDE4LDM2IEwyMCwzNiBMMjAsMzMgTDE4LDMzIEwxOCwzMSBMMjAsMzEgTDIwLDI5IEwxOCwyOSBMMTgsMjcgTDIwLDI3IEwyMCwyNSBMMTgsMjUgTDE4LDIzIEwyMCwyMyBMMjAsMjIuNjU2IEMyMCwyMS43NDMgMjAuNzQzLDIxIDIxLjY1NiwyMSBMMjIsMjEgTDIyLDE4IEwyNCwxOCBMMjQsMjEgTDI3LDIxIEwyNywxOCBMMjksMTggTDI5LDIxIEwzMSwyMSBMMzEsMTggTDMzLDE4IEwzMywyMSBMMzUsMjEgTDM1LDE4IEwzNywxOCBMMzcsMjEgTDM5LDIxIEwzOSwxOCBMNDEsMTggTDQxLDIxIEw0MS4zNDQsMjEgQzQyLjI1NywyMSA0MywyMS43NDMgNDMsMjIuNjU2IEw0MywyMyBaIE0zMiw1MiBMMTIsNTIgTDEyLDMyIEwxNiwzMiBMMTYsMzAgTDExLjg0MywzMCBDMTAuODI2LDMwIDEwLDMwLjgyNyAxMCwzMS44NDMgTDEwLDUyLjE1NyBDMTAsNTMuMTczIDEwLjgyNiw1NCAxMS44NDMsNTQgTDMyLjE1Nyw1NCBDMzMuMTc0LDU0IDM0LDUzLjE3MyAzNCw1Mi4xNTcgTDM0LDQ4IEwzMiw0OCBMMzIsNTIgWiBNNTQsMTEuODQzIEw1NCwzMi4xNTcgQzU0LDMzLjE3MyA1My4xNzQsMzQgNTIuMTU3LDM0IEw0OCwzNCBMNDgsMzIgTDUyLDMyIEw1MiwxMiBMMzIsMTIgTDMyLDE2IEwzMCwxNiBMMzAsMTEuODQzIEMzMCwxMC44MjcgMzAuODI2LDEwIDMxLjg0MywxMCBMNTIuMTU3LDEwIEM1My4xNzQsMTAgNTQsMTAuODI3IDU0LDExLjg0MyBMNTQsMTEuODQzIFoiIGlkPSJBbWF6b24tRUMyX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt=""><b>EC2</b><small>ホストを自分で管理する</small></div>
+        </div>
+      </div>
+      <figcaption>設計図・維持する役・動かす場所が分かれている。動かす場所を替えても、「何をいくつ動かすか」の考え方は変わらない。</figcaption>
+    </figure>
+    <p>サービスの中心にあるのはスケジューラーである。タスクが止まったり、ヘルスチェックに落ちたりすると、代わりのタスクを起動して数を戻す。起動の失敗が続くときは、再試行の間隔を広げて無駄な繰り返しを抑える。</p>
+    <p>アプリケーションに渡す権限はタスク定義に書くタスクロールで決める。サーバーではなくタスクが単位なので、アプリケーションごとに権限を分けられる（イメージの取得などに ECS が使うタスク実行ロールとは別）。ただし、EC2 の上では同じホストのほかのタスクの認証情報に届く可能性が残る。きびしく分けたいものは、タスクごとに分離される Fargate で動かす。</p>
+  
+    <h4>主な機能</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機能</th><th>できること</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">4 つの容量</th><td>Fargate はサーバーレス。Managed Instances は EC2 の調達・パッチ・拡張を AWS が行う。EC2 は自分で管理する。Anywhere はオンプレミスのサーバーで動かす</td></tr>
+      <tr><th scope="row">ロードバランサーとの連携</th><td>ALB・NLB・GWLB から、動いているタスクに通信を振り分ける</td></tr>
+      <tr><th scope="row">オートスケーリング</th><td>Application Auto Scaling で、負荷に合わせてタスクの数を変える</td></tr>
+      <tr><th scope="row">Service Connect</th><td>名前空間を決めて、サービスどうしの通信をつなぐ</td></tr>
+      <tr><th scope="row">Container Insights</th><td>クラスターやタスクの性能を CloudWatch で見る。追加料金がかかる</td></tr>
+      <tr><th scope="row">ECS Exec</th><td>ポートも SSH 鍵も無しに、動いているコンテナでコマンドを実行する。Systems Manager の通信を使い、実行した内容をログに残せる</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>使うときに知っておくこと</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>内容</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">容量の選び方</th><td>多くの新しいワークロードには Managed Instances が勧められている。運用を最小にしたい、負荷の変動が大きいなら Fargate。特定のインスタンスタイプやカスタム AMI が要るなら EC2</td></tr>
+      <tr><th scope="row">管理の分担</th><td>EC2 を選ぶと、ホストの OS のパッチと台数は利用者の仕事になる。Fargate と Managed Instances では AWS が受け持つ</td></tr>
+      <tr><th scope="row">止まったとき</th><td>置き換えるのはサービス。単体で起動したタスクは、止まっても置き換わらない</td></tr>
+      <tr><th scope="row">料金の考え方</th><td>配置や維持をする機能（オーケストレーション）は無料で、動かす場所にかかる。Fargate はタスクが要求した vCPU・メモリ・ストレージに秒単位（最低 1 分）、EC2 はインスタンスなどの料金、Managed Instances はそれに管理料、Anywhere は登録したインスタンスの時間</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>できないこと</h4>
+    <ul>
+      <li>コンテナイメージの保管はしない。Amazon ECR などのレジストリに置く。</li>
+      <li>イメージの中の脆弱性は直さない。Amazon Inspector などで見つけ、イメージを作り直してデプロイする。</li>
+      <li>Kubernetes の API は使えない。Kubernetes の道具や設定を使いたいなら Amazon EKS を選ぶ。</li>
+    </ul>
+  
+    <p class="src"><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html">What is Amazon Elastic Container Service?</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html">Amazon ECS task definitions</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html">Amazon ECS task IAM role</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs_services.html">Amazon ECS services</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/clusters.html">Amazon ECS clusters</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html">Monitor Amazon ECS containers with ECS Exec</a>、<a href="https://aws.amazon.com/ecs/pricing/">Amazon ECS pricing</a>（確認 2026-12-28）</p>
+  </section>
+  
+  <section class="topic guide" id="guide-compute-lambda" data-note="lambda-basics">
+    <h3>AWS Lambda を理解する</h3>
+    <p class="gist">コードだけを預け、呼ばれたときだけ動かすサービス。サーバーの管理が無くなり、守る対象はコードと権限に絞られる。</p>
+  
+    <h4>何のためのサービスか</h4>
+    <p>「S3 に画像が届いたら縮小版を作る」という処理のためにサーバーを立てると、画像が来ない時間も動かし続け、OS のパッチも当て続けることになる。Lambda では処理のコード（関数）だけを登録しておくと、イベントが起きたときに AWS が環境を用意して動かす。要求が増えれば、上限の範囲で環境を増やして並行に処理し、来なければ動かない。</p>
+    <p>OS とランタイムの土台は AWS が保守する。利用者に残るのは、関数のコードと依存ライブラリ、関数に渡す権限、誰に呼び出しを許すかである。セキュリティのサービスとも相性がよく、検出結果を受けて対応する短い処理に使える。</p>
+  
+    <h4>部品と用語</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>用語</th><th>何を指すか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">関数</th><td>動かすコードと設定のまとまり。zip かコンテナイメージで登録する</td></tr>
+      <tr><th scope="row">ハンドラー</th><td>呼び出しのたびに実行される、コードの入口</td></tr>
+      <tr><th scope="row">実行環境</th><td>関数を動かす隔離された環境。VM の単位で分かれている</td></tr>
+      <tr><th scope="row">実行ロール</th><td>関数が S3 や DynamoDB などを使うときの IAM ロール</td></tr>
+      <tr><th scope="row">イベントソースマッピング</th><td>SQS や Kinesis などを Lambda が読みに行き、まとめて関数に渡す設定</td></tr>
+      <tr><th scope="row">同時実行数</th><td>同じ時点で処理している要求の数</td></tr>
+      <tr><th scope="row">バージョン</th><td>コードと設定を固定した版。編集中のものは $LATEST と呼ぶ</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>しくみ</h4>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="group"><span class="group-label">きっかけ</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUFQSS1HYXRld2F5XzQ4Ij4KPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L05ldHdvcmtpbmctQ29udGVudC1EZWxpdmVyeSI+CjxyZWN0IGlkPSJSZWN0YW5nbGUiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iIzhDNEZGRiIvPgo8L2c+CjxnIGlkPSJJY29uLVNlcnZpY2UvNDgvQW1hem9uLUFQSS1HYXRld2F5XzQ4Ij4KPHBhdGggaWQ9IkFtYXpvbi1BUEktR2F0ZXdheV9JY29uXzQ4X1NxdWlkIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTI4IDQzLjk5OTlIMzFWNDEuOTk5OUgyOFY0My45OTk5Wk0zMyA0My45OTk5SDM2VjQxLjk5OTlIMzNWNDMuOTk5OVpNMjggMjEuOTk5OEgzMVYxOS45OTk4SDI4VjIxLjk5OThaTTMzIDIxLjk5OThIMzZWMTkuOTk5OEgzM1YyMS45OTk4Wk0yMiAxMi43NDA4TDEyIDE4LjU3MzhWNDYuMzgyTDIyIDUxLjM4MlYxMi43NDA4Wk0yNCAxOS45OTk4SDI2VjIxLjk5OThIMjRWNDEuOTk5OUgyNlY0My45OTk5SDI0VjUzQzI0IDUzLjM0NyAyMy44MiA1My42NjggMjMuNTI1IDUzLjg1MUMyMy4zNjUgNTMuOTUgMjMuMTgzIDU0IDIzIDU0QzIyLjg0NyA1NCAyMi42OTQgNTMuOTY1IDIyLjU1MyA1My44OTVMMTAuNTUzIDQ3Ljg5NUMxMC4yMTQgNDcuNzI1IDEwIDQ3LjM3OSAxMCA0N1YxNy45OTk4QzEwIDE3LjY0NDggMTAuMTg4IDE3LjMxNDggMTAuNDk2IDE3LjEzNThMMjIuNDk2IDEwLjEzNThDMjIuODA1IDkuOTU1NzUgMjMuMTg4IDkuOTU0NzUgMjMuNDk4IDEwLjEzMjhDMjMuODA5IDEwLjMxMDggMjQgMTAuNjQxOCAyNCAxMC45OTk4VjE5Ljk5OThaTTUyIDE4LjU3MzhMNDIgMTIuNzQwOFY1MS4zODJMNTIgNDYuMzgyVjE4LjU3MzhaTTU0IDE3Ljk5OThWNDdDNTQgNDcuMzc5IDUzLjc4NiA0Ny43MjUgNTMuNDQ3IDQ3Ljg5NUw0MS40NDcgNTMuODk1QzQxLjMwNiA1My45NjUgNDEuMTUzIDU0IDQxIDU0QzQwLjgxNyA1NCA0MC42MzUgNTMuOTUgNDAuNDc1IDUzLjg1MUM0MC4xOCA1My42NjggNDAgNTMuMzQ3IDQwIDUzVjQzLjk5OTlIMzhWNDEuOTk5OUg0MFYyMS45OTk4SDM4VjE5Ljk5OThINDBWMTAuOTk5OEM0MCAxMC42NDE4IDQwLjE5MSAxMC4zMTA4IDQwLjUwMiAxMC4xMzI4QzQwLjgxMiA5Ljk1NTc1IDQxLjE5NSA5Ljk1NTc1IDQxLjUwNCAxMC4xMzU4TDUzLjUwNCAxNy4xMzU4QzUzLjgxMiAxNy4zMTQ4IDU0IDE3LjY0NDggNTQgMTcuOTk5OFpNMzQuOTM5IDI3LjM0MTlMMzMuMDYxIDI2LjY1NzhMMjkuMDYxIDM3LjY1NzlMMzAuOTM5IDM4LjM0MTlMMzQuOTM5IDI3LjM0MTlaTTM5LjcwNyAzMi43MDY5QzQwLjA5OCAzMi4zMTU5IDQwLjA5OCAzMS42ODM5IDM5LjcwNyAzMS4yOTI5TDM2LjcwNyAyOC4yOTI5TDM1LjI5MyAyOS43MDY5TDM3LjU4NiAzMS45OTk5TDM1LjI5MyAzNC4yOTI5TDM2LjcwNyAzNS43MDY5TDM5LjcwNyAzMi43MDY5Wk0yNy4yOTMgMzUuNzA2OUwyNC4yOTMgMzIuNzA2OUMyMy45MDIgMzIuMzE1OSAyMy45MDIgMzEuNjgzOSAyNC4yOTMgMzEuMjkyOUwyNy4yOTMgMjguMjkyOUwyOC43MDcgMjkuNzA2OUwyNi40MTQgMzEuOTk5OUwyOC43MDcgMzQuMjkyOUwyNy4yOTMgMzUuNzA2OVoiIGZpbGw9IndoaXRlIi8+CjwvZz4KPC9nPgo8L3N2Zz4K" alt=""><b>API Gateway など</b><small>同期。結果が返る</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L1N0b3JhZ2UiIGZpbGw9IiM3QUExMTYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV80OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuOTk5ODAwLCAxMC4wMDAyMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTM2Ljc1OSwyMy45NDggTDM2Ljk5MywyMi4xMzEgQzM5LjE2NiwyMy4zODUgMzkuODQyLDI0LjEyMSA0MC4wMzcsMjQuNDI0IEMzOS43MTMsMjQuNDg1IDM4LjgzMiwyNC41MDkgMzYuNzU5LDIzLjk0OCBMMzYuNzU5LDIzLjk0OCBaIE0xOS41LDExIEM5LjEyNSwxMSAyLjM4Miw4LjQ4OCAyLDYuNjk2IEwyLDYuNTExIEMyLjM0OSw1LjM5MiA4LjE0LDIgMTkuNSwyIEMzMC44NCwyIDM2LjYzMiw1LjM4MSAzNyw2LjUwNSBMMzcsNi42MTYgQzM2LjcyNCw4LjQ0NiAyOS45NjEsMTEgMTkuNSwxMSBMMTkuNSwxMSBaIE0zNC44MTgsMjMuMzYyIEMzMC4wNTMsMjEuNzk3IDIzLjkxMiwxOC45NzkgMjEuNTk0LDE3Ljg4OCBDMjEuNTM1LDE2Ljc4NiAyMC42MjgsMTUuOTA2IDE5LjUxMiwxNS45MDYgQzE4LjM1OCwxNS45MDYgMTcuNDE4LDE2Ljg0NSAxNy40MTgsMTggQzE3LjQxOCwxOS4xNTQgMTguMzU4LDIwLjA5NCAxOS41MTIsMjAuMDk0IEMxOS45NjksMjAuMDk0IDIwLjM4OSwxOS45NDIgMjAuNzMzLDE5LjY5MyBDMjMuMTMyLDIwLjgyMiAyOS42MTksMjMuNzk4IDM0LjU1OCwyNS4zOCBMMzIuODM3LDM4LjcyNCBDMzIuNTgzLDQwLjM1MiAyNy45MTksNDIgMTkuNDk3LDQyIEMxMS4wNzIsNDIgNi40MDUsNDAuMzUyIDYuMTU1LDM4Ljc1MSBMMi40MzUsOS44MTQgQzUuOTQ1LDExLjkxNSAxMi43NDksMTMgMTkuNSwxMyBDMjYuMjUsMTMgMzMuMDU0LDExLjkxNSAzNi41NjUsOS44MTUgTDM0LjgxOCwyMy4zNjIgWiBNMzksNi41IEMzOSwzLjQzMSAzMC42NjEsMCAxOS41LDAgQzguMzM5LDAgLTMuNTUyNzEzNjhlLTE1LDMuNDMxIC0zLjU1MjcxMzY4ZS0xNSw2LjUgTC0zLjU1MjcxMzY4ZS0xNSw3LjA0MyBMNC4xNzQsMzkuMDMzIEM0Ljg3NSw0My41MTYgMTUuMTIzLDQ0IDE5LjQ5Nyw0NCBDMjMuODY5LDQ0IDM0LjExMyw0My41MTYgMzQuODE4LDM5LjAwNyBMMzYuNTAxLDI1Ljk0NyBDMzcuNzc4LDI2LjI3OSAzOC44MTIsMjYuNDU2IDM5LjYxNiwyNi40NTUgQzQwLjYwNiwyNi40NTUgNDEuMjczLDI2LjIwMyA0MS42OTcsMjUuNjk3IEM0Mi4wNDcsMjUuMjgxIDQyLjE4NSwyNC43NTYgNDIuMDg1LDI0LjIyMSBDNDEuODU3LDIzIDQwLjQwMywyMS43MTIgMzcuMzcsMjAuMDQ0IEwzNy4yNywxOS45ODkgTDM5LDcuMDQ0IEwzOSw2LjUgWiIgaWQ9IkFtYXpvbi1TaW1wbGUtU3RvcmFnZS1TZXJ2aWNlLUljb25fNDhfU3F1aWQiPjwvcGF0aD4KICAgICAgICA8L2c+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>S3・SNS など</b><small>非同期。預けて先へ進む</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tU2ltcGxlLVF1ZXVlLVNlcnZpY2VfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLVNpbXBsZS1RdWV1ZS1TZXJ2aWNlXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQXBwbGljYXRpb24tSW50ZWdyYXRpb24iIGZpbGw9IiNFNzE1N0IiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTIzLjg0NjUzODQsMzUuNTEzODY5NSBMMjUuODQ2MDM4NSwzMi41NjQ0OTA5IEMyNi4wNzA5ODIzLDMyLjIzMjYxMTcgMjYuMDcxOTgyLDMxLjc5OTk4MzUgMjUuODQ4MDM4LDMxLjQ2ODEwNDQgTDIzLjg0ODUzNzksMjguNDkyMDU3IEwyMi4xODI5NTQzLDI5LjU4MzUwNDggTDIzLjE0MjcxNDMsMzEuMDEyNzU4MyBMMjAuMDE2NDk1OSwzMS4wMTI3NTgzIEwyMC4wMTY0OTU5LDMyLjk4ODIyOTUgTDIzLjE1MTcxMjEsMzIuOTg4MjI5NSBMMjIuMTg0OTUzOCwzNC40MTQ1MTk3IEwyMy44NDY1Mzg0LDM1LjUxMzg2OTUgWiBNNDEuODQzMDM5MiwzNS41MTE4OTQgTDQzLjg0MjUzOTQsMzIuNTQ3Njk5NCBDNDQuMDY2NDgzNCwzMi4yMTU4MjAyIDQ0LjA2NjQ4MzQsMzEuNzg0MTc5OCA0My44NDI1Mzk0LDMxLjQ1MjMwMDYgTDQxLjg0MzAzOTIsMjguNDkwMDgxNSBMNDAuMTc5NDU1MSwyOS41ODU0ODAzIEw0MS4xNDMyMTQyLDMxLjAxMzc0NiBMMzguMDExOTk3LDMxLjAxMzc0NiBMMzguMDExOTk3LDMyLjk4OTIxNzIgTDQxLjE0MjIxNDQsMzIuOTg5MjE3MiBMNDAuMTc5NDU1MSwzNC40MTY0OTUyIEw0MS44NDMwMzkyLDM1LjUxMTg5NCBaIE0yOC40OTQzNzY0LDMyLjAwMDQ5MzkgQzI4LjQ5NDM3NjQsMzMuNDg1MDYwNSAyOC4yNjI0MzQ0LDM0Ljg5NTU0NyAyNy44MjY1NDM0LDM2LjE1MzkyMjEgQzI5LjEzNzIxNTcsMzUuNzE4MzMwNyAzMC41NzU4NTYsMzUuNTAwMDQxMiAzMi4wMTU0OTYxLDM1LjUwMDA0MTIgQzMzLjQ1NDEzNjUsMzUuNTAwMDQxMiAzNC44OTM3NzY2LDM1LjcxODMzMDcgMzYuMjAzNDQ5MSwzNi4xNTM5MjIxIEMzNS43Njg1NTc5LDM0Ljg5NTU0NyAzNS41MzU2MTYxLDMzLjQ4NTA2MDUgMzUuNTM1NjE2MSwzMi4wMDA0OTM5IEMzNS41MzU2MTYxLDMwLjUxNjkxNSAzNS43Njg1NTc5LDI5LjEwNjQyODUgMzYuMjAzNDQ5MSwyNy44NDgwNTMzIEMzMy41ODMxMDQyLDI4LjcyMDIyMzkgMzAuNDQ3ODg4LDI4LjcyMDIyMzkgMjcuODI2NTQzNCwyNy44NDgwNTMzIEMyOC4yNjI0MzQ0LDI5LjEwNjQyODUgMjguNDk0Mzc2NCwzMC41MTY5MTUgMjguNDk0Mzc2NCwzMi4wMDA0OTM5IEwyOC40OTQzNzY0LDMyLjAwMDQ5MzkgWiBNMjQuMzAzNDI0MSwzOS42MTk4ODY0IEMyNC4xMDg0NzI5LDM5LjQyNzI3OCAyNC4wMTA0OTc0LDM5LjE3NDQxNzYgMjQuMDEwNDk3NCwzOC45MjE1NTczIEMyNC4wMTA0OTc0LDM4LjY2ODY5NyAyNC4xMDg0NzI5LDM4LjQxNTgzNjcgMjQuMzAzNDI0MSwzOC4yMjMyMjgyIEMyNS42NzYwODEsMzYuODY3MDY3MiAyNi40OTQ4NzYzLDM0LjU0MDk0OTkgMjYuNDk0ODc2MywzMi4wMDA0OTM5IEMyNi40OTQ4NzYzLDI5LjQ2MTAyNTYgMjUuNjc2MDgxLDI3LjEzNDkwODIgMjQuMzAzNDI0MSwyNS43Nzg3NDcyIEMyNC4xMDg0NzI5LDI1LjU4NjEzODggMjQuMDEwNDk3NCwyNS4zMzMyNzg1IDI0LjAxMDQ5NzQsMjUuMDgwNDE4MSBDMjQuMDEwNDk3NCwyNC44Mjc1NTc4IDI0LjEwODQ3MjksMjQuNTc0Njk3NSAyNC4zMDM0MjQxLDI0LjM4MjA4OTEgQzI0LjY5NDMyNjQsMjMuOTk1ODg0NCAyNS4zMjYxNjg1LDIzLjk5NTg4NDQgMjUuNzE3MDcwNywyNC4zODIwODkxIEMyOC42NTkzMzUyLDI3LjI4ODk5NSAzNS4zNzA2NTczLDI3LjI4ODk5NSAzOC4zMTM5MjE1LDI0LjM4MjA4OTEgQzM4LjcwMzgyNCwyMy45OTU4ODQ0IDM5LjMzNjY2NTgsMjMuOTk1ODg0NCAzOS43Mjc1NjgxLDI0LjM4MjA4OTEgQzM5LjkyMjUxOTQsMjQuNTc0Njk3NSA0MC4wMjA0OTQ5LDI0LjgyNzU1NzggNDAuMDIwNDk0OSwyNS4wODA0MTgxIEM0MC4wMjA0OTQ5LDI1LjMzMzI3ODUgMzkuOTIyNTE5NCwyNS41ODYxMzg4IDM5LjcyNzU2ODEsMjUuNzc4NzQ3MiBDMzguMzU0OTExMywyNy4xMzQ5MDgyIDM3LjUzNTExNjIsMjkuNDYxMDI1NiAzNy41MzUxMTYyLDMyLjAwMDQ5MzkgQzM3LjUzNTExNjIsMzQuNTQwOTQ5OSAzOC4zNTQ5MTEzLDM2Ljg2NzA2NzIgMzkuNzI3NTY4MSwzOC4yMjMyMjgyIEMzOS45MjI1MTk0LDM4LjQxNTgzNjcgNDAuMDIwNDk0OSwzOC42Njg2OTcgNDAuMDIwNDk0OSwzOC45MjE1NTczIEM0MC4wMjA0OTQ5LDM5LjE3NDQxNzYgMzkuOTIyNTE5NCwzOS40MjcyNzggMzkuNzI3NTY4MSwzOS42MTk4ODY0IEMzOS41MzE2MTcxLDM5LjgxMzQ4MjYgMzkuMjc2NjgwOCwzOS45MDkyOTI5IDM5LjAyMDc0NDgsMzkuOTA5MjkyOSBDMzguNzY0ODA4OCwzOS45MDkyOTI5IDM4LjUwODg3MjgsMzkuODEzNDgyNiAzOC4zMTM5MjE1LDM5LjYxOTg4NjQgQzM1LjM3MDY1NzMsMzYuNzEyOTgwNSAyOC42NTkzMzUyLDM2LjcxMjk4MDUgMjUuNzE3MDcwNywzOS42MTk4ODY0IEMyNS4zMjYxNjg1LDQwLjAwNjA5MSAyNC42OTQzMjY0LDQwLjAwNjA5MSAyNC4zMDM0MjQxLDM5LjYxOTg4NjQgTDI0LjMwMzQyNDEsMzkuNjE5ODg2NCBaIE01MS4yNzI2ODE4LDMwLjI2MzA2NjkgQzUwLjgwMTc5OTYsMjkuNzk2ODU1NyA1MC4xNzQ5NTYzLDI5LjU0MTAzMjIgNDkuNTA5MTIyNywyOS41NDEwMzIyIEM0OC44NDMyODkyLDI5LjU0MTAzMjIgNDguMjE2NDQ1OSwyOS43OTY4NTU3IDQ3Ljc0NTU2MzYsMzAuMjYzMDY2OSBDNDcuMjc0NjgxMywzMC43MjgyOTA0IDQ3LjAxNDc0NjMsMzEuMzQ2NjEyOSA0Ny4wMTQ3NDYzLDMyLjAwNDQ0NDggQzQ3LjAxNDc0NjMsMzIuNjYzMjY0NSA0Ny4yNzQ2ODEzLDMzLjI4MTU4NyA0Ny43NDU1NjM2LDMzLjc0NjgxMDQgQzQ4LjcxODMyMDQsMzQuNzA3ODc3MiA1MC4yOTk5MjUsMzQuNzA3ODc3MiA1MS4yNzI2ODE4LDMzLjc0NjgxMDQgQzUyLjI0NDQzODksMzIuNzg2NzMxNCA1Mi4yNDQ0Mzg5LDMxLjIyMzE0NTkgNTEuMjcyNjgxOCwzMC4yNjMwNjY5IEw1MS4yNzI2ODE4LDMwLjI2MzA2NjkgWiBNNTIuNjg2MzI4NCwzNS4xNDM0Njg2IEM1MS44MTA1NDc0LDM2LjAwODcyNSA1MC42NTg4MzUzLDM2LjQ0MjM0MDkgNDkuNTA5MTIyNywzNi40NDIzNDA5IEM0OC4zNTk0MTAxLDM2LjQ0MjM0MDkgNDcuMjA3Njk4MSwzNi4wMDg3MjUgNDYuMzMxOTE3LDM1LjE0MzQ2ODYgQzQ1LjQ4MzEyOTIsMzQuMzA1ODY4OCA0NS4wMTUyNDYyLDMzLjE5MDcxNTMgNDUuMDE1MjQ2MiwzMi4wMDQ0NDQ4IEM0NS4wMTUyNDYyLDMwLjgxOTE2MjEgNDUuNDgzMTI5MiwyOS43MDQwMDg2IDQ2LjMzMTkxNywyOC44NjU0MjEgQzQ3LjE4MDcwNDgsMjguMDI2ODMzNSA0OC4zMDk0MjI2LDI3LjU2NTU2MSA0OS41MDkxMjI3LDI3LjU2NTU2MSBDNTAuNzA4ODIyOCwyNy41NjU1NjEgNTEuODM3NTQwNiwyOC4wMjY4MzM1IDUyLjY4NjMyODQsMjguODY2NDA4OCBDNTQuNDM3ODkwNSwzMC41OTU5MzM4IDU0LjQzNzg5MDUsMzMuNDEyOTU1OCA1Mi42ODYzMjg0LDM1LjE0MzQ2ODYgTDUyLjY4NjMyODQsMzUuMTQzNDY4NiBaIE0xNi4yNTQ0MzY0LDMwLjI3OTg1ODQgQzE1Ljc4NDU1MzksMjkuODE0NjM0OSAxNS4xNTc3MTA2LDI5LjU1ODgxMTQgMTQuNDkxODc3LDI5LjU1ODgxMTQgQzEzLjgyNTA0MzcsMjkuNTU4ODExNCAxMy4xOTkyMDAyLDI5LjgxNDYzNDkgMTIuNzI3MzE4MiwzMC4yNzk4NTg0IEMxMS43NTU1NjExLDMxLjI0MDkyNTIgMTEuNzU1NTYxMSwzMi44MDM1MjI5IDEyLjcyNzMxODIsMzMuNzY0NTg5NyBDMTMuNjY5MDgyNywzNC42OTQwNDg5IDE1LjMxMjY3MTgsMzQuNjk1MDM2NiAxNi4yNTQ0MzY0LDMzLjc2NDU4OTcgQzE3LjIyNjE5MzUsMzIuODAzNTIyOSAxNy4yMjYxOTM1LDMxLjI0MDkyNTIgMTYuMjU0NDM2NCwzMC4yNzk4NTg0IEwxNi4yNTQ0MzY0LDMwLjI3OTg1ODQgWiBNMTcuNjY4MDgzLDM1LjE2MTI0NzggQzE2LjgyMDI5NDksMzUuOTk5ODM1NCAxNS42OTE1NzcxLDM2LjQ2MTEwNzkgMTQuNDkxODc3LDM2LjQ2MTEwNzkgQzEzLjI5MDE3NzUsMzYuNDYxMTA3OSAxMi4xNjI0NTk0LDM1Ljk5OTgzNTQgMTEuMzEzNjcxNiwzNS4xNjEyNDc4IEM5LjU2MjEwOTQ3LDMzLjQzMDczNSA5LjU2MjEwOTQ3LDMwLjYxNDcwMDggMTEuMzEzNjcxNiwyOC44ODMyMDAzIEMxMi4xNjI0NTk0LDI4LjA0NDYxMjcgMTMuMjkwMTc3NSwyNy41ODMzNDAyIDE0LjQ5MTg3NywyNy41ODMzNDAyIEMxNS42OTE1NzcxLDI3LjU4MzM0MDIgMTYuODIwMjk0OSwyOC4wNDQ2MTI3IDE3LjY2ODA4MywyOC44ODMyMDAzIEMxOS40MTk2NDUxLDMwLjYxNDcwMDggMTkuNDE5NjQ1MSwzMy40MzA3MzUgMTcuNjY4MDgzLDM1LjE2MTI0NzggTDE3LjY2ODA4MywzNS4xNjEyNDc4IFogTTQzLjQzMDY0MjMsNDMuMzM1NzQ3OCBDMzcuMTAyMjI0NCw0OS41ODkxMDIgMjYuODAzNzk5MSw0OS41ODkxMDIgMjAuNDc1MzgxMiw0My4zMzU3NDc4IEMxOC44NDA3ODk4LDQxLjcyMTc4NzggMTcuODI0MDQ0LDQwLjA2MTQwNDIgMTYuOTYyMjU5NCwzNy42MDM5MTggTDE1LjA3MjczMTgsMzguMjUwODg0OCBDMTYuMDQwNDg5OSw0MS4wMTI1OTM2IDE3LjE5NzIwMDcsNDIuODkxMjY2OCAxOS4wNjE3MzQ2LDQ0LjczMjQwNiBDMjIuNjE1ODQ2LDQ4LjI0NDc5MzggMjcuMjgzNjc5MSw1MCAzMS45NTI1MTE5LDUwIEMzNi42MjEzNDQ3LDUwIDQxLjI5MDE3NzUsNDguMjQ0NzkzOCA0NC44NDQyODg5LDQ0LjczMjQwNiBDNDYuODMyNzkxOCw0Mi43Njc3OTk4IDQ4LjA2MzQ4NDEsNDAuODI3ODg3MSA0OC45NTUyNjEyLDM4LjI0NjkzMzkgTDQ3LjA2MzczNDEsMzcuNjA3ODY5IEM0Ni4yNzU5MzEsMzkuODg1NTg3MyA0NS4xOTAyMDI0LDQxLjU5ODMyMDggNDMuNDMwNjQyMyw0My4zMzU3NDc4IEw0My40MzA2NDIzLDQzLjMzNTc0NzggWiBNMTYuOTYxMjU5NywyNi4zOTkwNDUyIEwxNS4wNzM3MzE2LDI1Ljc1MDEwMjkgQzE2LjAzMzQ5MTYsMjMuMDIxOTc3MSAxNy4yMjcxOTMyLDIxLjA4MzA1MjEgMTkuMDY2NzMzMywxOS4yNjU2MTg2IEMyNi4xNzE5NTcsMTIuMjQ0NzkzOCAzNy43MzQwNjY1LDEyLjI0NDc5MzggNDQuODM5MjkwMiwxOS4yNjU2MTg2IEM0Ni43ODE4MDQ1LDIxLjE4NDc4ODkgNDguMDUwNDg3NCwyMy4xODQ5NTM1IDQ4Ljk1MzI2MTcsMjUuNzUwMTAyOSBMNDcuMDY1NzMzNiwyNi4zOTkwNDUyIEM0Ni4yNTU5MzYsMjQuMDk4NjA4OSA0NS4xNjcyMDgyLDIyLjM4MjkxMjIgNDMuNDI1NjQzNiwyMC42NjIyNzY3IEMzNy4wOTkyMjUyLDE0LjQxMjg3MzUgMjYuODA2Nzk4MywxNC40MTI4NzM1IDIwLjQ4MDM3OTksMjAuNjYyMjc2NyBDMTguODQ2Nzg4MywyMi4yNzYyMzY3IDE3LjgyNzA0MzIsMjMuOTM4NTk1OCAxNi45NjEyNTk3LDI2LjM5OTA0NTIgTDE2Ljk2MTI1OTcsMjYuMzk5MDQ1MiBaIiBpZD0iQVdTLVNpbXBsZS1RdWV1ZS1TZXJ2aWNlX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt=""><b>SQS・Kinesis など</b><small>Lambda が読みに行く</small></div>
+        </div>
+        <div class="link"><span>イベント</span></div>
+        <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtTGFtYmRhXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FXUy1MYW1iZGFfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9Db21wdXRlIiBmaWxsPSIjRUQ3MTAwIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0yMi42Nzk0MDk0LDUyIEwxMy41NzQwNzAxLDUyIEwyMy44Mzc2MTg5LDMwLjQxIEwyOC4zOTk3NDk0LDM5Ljg2MSBMMjIuNjc5NDA5NCw1MiBaIE0yNC43MjY5NDA2LDI3LjY2NyBDMjQuNTYwNjI4NSwyNy4zMjEgMjQuMjEyMDcwMiwyNy4xMDMgMjMuODMwNjQ3OCwyNy4xMDMgTDIzLjgyNzY2MDEsMjcuMTAzIEMyMy40NDUyNDE4LDI3LjEwNCAyMy4wOTY2ODM1LDI3LjMyNSAyMi45MzIzNjMyLDI3LjY3MiBMMTEuMDk3MzE0Myw1Mi41NjkgQzEwLjk0OTkyMzksNTIuODc5IDEwLjk3MDgzNzQsNTMuMjQzIDExLjE1NDA3OTUsNTMuNTM0IEMxMS4zMzUzMjk4LDUzLjgyNCAxMS42NTQwMTE3LDU0IDExLjk5NTU5ODksNTQgTDIzLjMwOTgwMiw1NCBDMjMuNjk1MjA4LDU0IDI0LjA0NDc2MjIsNTMuNzc3IDI0LjIxMDA3ODQsNTMuNDI4IEwzMC40MDQ0NTc3LDQwLjI4NCBDMzAuNTMyOTI2NCw0MC4wMSAzMC41MzE5MzA1LDM5LjY5MiAzMC4zOTk0NzgzLDM5LjQyIEwyNC43MjY5NDA2LDI3LjY2NyBaIE01MS4wMDgyMzgyLDUyIEw0MS45ODU1NTcsNTIgTDI2Ljk1NDcyNjIsMTkuNTc4IEMyNi43OTE0MDE3LDE5LjIyNiAyNi40Mzg4NTk5LDE5IDI2LjA1MjQ1ODEsMTkgTDIwLjEyNzk2MjUsMTkgTDIwLjEzNDkzMzcsMTIgTDMxLjgxNDYyNTEsMTIgTDQ2Ljc3NDc0ODMsNDQuNDIgQzQ2LjkzODA3MjgsNDQuNzc0IDQ3LjI5MDYxNDcsNDUgNDcuNjc5MDA4Miw0NSBMNTEuMDA4MjM4Miw0NSBMNTEuMDA4MjM4Miw1MiBaIE01Mi4wMDQxMTkxLDQzIEw0OC4zMTQzODAzLDQzIEwzMy4zNTQyNTcsMTAuNTggQzMzLjE5MDkzMjYsMTAuMjI2IDMyLjgzODM5MDcsMTAgMzIuNDUwOTkzLDEwIEwxOS4xNDAwNDg2LDEwIEMxOC41OTEzMTgyLDEwIDE4LjE0NTE2MzYsMTAuNDQ3IDE4LjE0NDE2NzcsMTAuOTk5IEwxOC4xMzYyMDA2LDE5Ljk5OSBDMTguMTM2MjAwNiwyMC4yNjUgMTguMjQwNzY4MSwyMC41MTkgMTguNDI2OTk3OSwyMC43MDcgQzE4LjYxNDIyMzUsMjAuODk1IDE4Ljg2NzE3NzIsMjEgMTkuMTMxMDg1NywyMSBMMjUuNDE3MDg2MSwyMSBMNDAuNDQ3OTE2OCw1My40MjIgQzQwLjYxMTI0MTMsNTMuNzc0IDQwLjk2Mjc4NzMsNTQgNDEuMzUwMTg1LDU0IEw1Mi4wMDQxMTkxLDU0IEM1Mi41NTQ4NDEyLDU0IDUzLDUzLjU1MiA1Myw1MyBMNTMsNDQgQzUzLDQzLjQ0OCA1Mi41NTQ4NDEyLDQzIDUyLjAwNDExOTEsNDMgTDUyLjAwNDExOTEsNDMgWiIgaWQ9IkFXUy1MYW1iZGFfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>Lambda 関数</b><small>実行ロールの権限で動く</small></div>
+        <div class="link"><span>使う</span></div>
+        <div class="group"><span class="group-label">関数が使うもの</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRHluYW1vREJfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUR5bmFtb0RCXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvRGF0YWJhc2UiIGZpbGw9IiNDOTI1RDEiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTQ2LjU4NTgyODcsMjUuMjQ5Mjc2MyBMNDMuMDAwODQ3NSwyNS4yNDkyNzYzIEM0Mi42NzI4NDkzLDI1LjI0OTI3NjMgNDIuMzY1ODUwOSwyNS4wODY1MjMgNDIuMTc4ODUxOSwyNC44MTQ1OTM2IEM0MS45OTE4NTI4LDI0LjU0MTY1MzMgNDEuOTQ4ODUzMSwyNC4xOTM5MDcxIDQyLjA2NDg1MjUsMjMuODgzNTYzOCBMNDQuNTU3ODM5NCwxNy4xNjIxNTYgTDM1LjY0NDg4NjIsMTcuMTYyMTU2IEwzMS41NTM5MDc3LDI2LjI2MDE2NjMgTDM2LjAwMDg4NDMsMjYuMjYwMTY2MyBDMzYuMzIxODgyNywyNi4yNjAxNjYzIDM2LjYyMzg4MTEsMjYuNDE1ODQzNCAzNi44MTI4ODAxLDI2LjY4MDY5NjYgQzM2Ljk5OTg3OTEsMjYuOTQzNTI4IDM3LjA1MTg3ODgsMjcuMjgyMTc2MiAzNi45NDg4Nzk0LDI3LjU5MDQ5NzYgTDMzLjI4ODg5ODYsMzguNjkxMDgxMiBMNDYuNTg1ODI4NywyNS4yNDkyNzYzIFogTTQ5LjcwNjgxMjMsMjQuOTUzMDg1NSBMMzEuNzA3OTA2OSw0My4xNDkxMDYzIEMzMS41MTU5MDc5LDQzLjM0NDIwODEgMzEuMjU4OTA5Myw0My40NDUyOTcxIDMxLjAwMDkxMDYsNDMuNDQ1Mjk3MSBDMzAuODE4OTExNiw0My40NDUyOTcxIDMwLjYzNzkxMjUsNDMuMzk1NzYzNSAzMC40NzU5MTM0LDQzLjI5NDY3NDQgQzMwLjA4MDkxNTUsNDMuMDQ4MDE3MyAyOS45MDQ5MTY0LDQyLjU1OTc1NzQgMzAuMDUyOTE1Niw0Mi4xMTQ5NjU4IEwzNC42MTI4OTE2LDI4LjI4MTk0NjQgTDMwLjAwMDkxNTksMjguMjgxOTQ2NCBDMjkuNjYwOTE3NywyOC4yODE5NDY0IDI5LjM0NDkxOTMsMjguMTA3MDYyNCAyOS4xNTk5MjAzLDI3LjgxODk1ODggQzI4Ljk3NjkyMTMsMjcuNTI4ODMzMyAyOC45NDk5MjE0LDI3LjE2NTkyMzggMjkuMDkwOTIwNywyNi44NTI1NDc5IEwzNC4wOTA4OTQ0LDE1LjczMjc1NzQgQzM0LjI1Mjg5MzUsMTUuMzcxODY5NyAzNC42MDc4OTE3LDE1LjE0MDM3NTkgMzUuMDAwODg5NiwxNS4xNDAzNzU5IEw0Ni4wMDA4MzE4LDE1LjE0MDM3NTkgQzQ2LjMyODgzLDE1LjE0MDM3NTkgNDYuNjM1ODI4NCwxNS4zMDMxMjkyIDQ2LjgyMjgyNzQsMTUuNTc1MDU4NiBDNDcuMDA5ODI2NSwxNS44NDc5OTg5IDQ3LjA1MjgyNjIsMTYuMTk1NzQ1MSA0Ni45Mzc4MjY4LDE2LjUwNjA4ODMgTDQ0LjQ0Mzg0LDIzLjIyNzQ5NjIgTDQ4Ljk5OTgxNiwyMy4yMjc0OTYyIEM0OS40MDM4MTM5LDIzLjIyNzQ5NjIgNDkuNzY5ODEyLDIzLjQ3NDE1MzQgNDkuOTIzODExMSwyMy44NTEyMTU0IEM1MC4wNzg4MTAzLDI0LjIyOTI4ODIgNDkuOTkyODEwOCwyNC42NjM5NzEgNDkuNzA2ODEyMywyNC45NTMwODU1IEw0OS43MDY4MTIzLDI0Ljk1MzA4NTUgWiBNNDEuMDAwODU4MSw0NC4yMTk2Mzg4IEMzOC4yOTA4NzIzLDQ2LjEwNTk1OTcgMzMuMzEzODk4NSw0Ny4xMDE2ODYzIDI4LjUzMjkyMzYsNDcuMTAxNjg2MyBDMjMuNzE2OTQ4OSw0Ny4xMDE2ODYzIDE4LjY5NTk3NTMsNDYuMDkyODE4MSAxNS45OTk5ODk1LDQ0LjE3ODE5MjMgTDE2LjAwMDk4OTUsNDcuOTk0MzAyMyBDMTYuMDAwOTg5NSw0OS42NTgyMjczIDIwLjc2ODk2NDQsNTEuOTc4MjE5OSAyOC41MzI5MjM2LDUxLjk3ODIxOTkgQzM2LjAyNzg4NDIsNTEuOTc4MjE5OSA0MS4wMDA4NTgxLDQ5LjI3NjExMDggNDEuMDAwODU4MSw0Ny40ODg4NTcyIEw0MS4wMDA4NTgxLDQ0LjIxOTYzODggWiBNNDMuMDY0ODQ3Miw0MC45NTA0MjA0IEM0My4wNjQ4NDcyLDQxLjEzNzQzNTEgNDMuMDMyODQ3NCw0MS4zMTczNzM1IDQzLjAwMDg0NzUsNDEuNDk2MzAxMSBMNDMuMDAwODQ3NSw0Ny40ODg4NTcyIEM0My4wMDA4NDc1LDUxLjA3OTUzODcgMzYuNTEwODgxNyw1NCAyOC41MzI5MjM2LDU0IEMyMS42Mjk5NTk5LDU0IDE0LjY2MTk5NjUsNTIuMTEwNjQ2NSAxNC4wNTk5OTk3LDQ4LjQ5OTc0NzMgTDE0LjAwMSw0OC40OTk3NDczIEwxNCw0My40NDUyOTcxIEwxNCwzMC4zMDM3MjY1IEwxNCwxNi4xNTEyNjU5IEwxNC4wMDEsMTYuMTUxMjY1OSBDMTQuMDAxLDEyLjE1NTIxNzYgMjEuNDg3OTYwNiwxMCAyOC41MzI5MjM2LDEwIEMzMi40NzM5MDI5LDEwIDM2LjI2Mjg4MywxMC42Mzk4OTM0IDM4LjkyOTg2ODksMTEuNzU1OTE2IEwzOC4xNjM4NzMsMTMuNjI0MDQwOCBDMzUuNzMxODg1OCwxMi42MDUwNjM2IDMyLjIyMDkwNDIsMTIuMDIxNzgwMSAyOC41MzI5MjM2LDEyLjAyMTc4MDEgQzIwLjc2ODk2NDQsMTIuMDIxNzgwMSAxNi4wMDA5ODk1LDE0LjQyNjY4NzUgMTYuMDAwOTg5NSwxNi4xNTEyNjU5IEMxNi4wMDA5ODk1LDE3Ljg3NTg0NDMgMjAuNzY4OTY0NCwyMC4yODA3NTE3IDI4LjUzMjkyMzYsMjAuMjgwNzUxNyBDMjguNzI3OTIyNiwyMC4yODA3NTE3IDI4LjkzMTkyMTUsMjAuMjgxNzYyNiAyOS4xMjg5MjA1LDIwLjI3MzY3NTUgTDI5LjIwNjkyMDEsMjIuMjkzNDMzOCBDMjguOTgxOTIxMiwyMi4zMDI1MzE4IDI4Ljc1NzkyMjQsMjIuMzAyNTMxOCAyOC41MzI5MjM2LDIyLjMwMjUzMTggQzIzLjcxNTk0ODksMjIuMzAyNTMxOCAxOC42OTU5NzUzLDIxLjI5MzY2MzYgMTUuOTk5OTg5NSwxOS4zNzkwMzc4IEwxNS45OTk5ODk1LDIzLjczNjk4NDggTDE2LjAwMDk4OTUsMjMuNzM2OTg0OCBMMTYuMDAwOTg5NSwyMy43NTQxNjk5IEMxNi4wMDU5ODk1LDI0LjI4Mzg3NjMgMTYuNDg5OTg2OSwyNC44OTc0ODY2IDE3LjM2NDk4MjMsMjUuNDczNjkzOSBDMTkuMzQ2OTcxOSwyNi43NjE1Njc4IDIyLjkxNDk1MzEsMjcuNjQyMDUzIDI2LjkwMzkzMjIsMjcuODI1MDI0MSBMMjYuODEyOTMyNiwyOS44NDQ3ODI0IEMyMi42ODY5NTQzLDI5LjY1NDczNTEgMTkuMDYyOTczNCwyOC43NzYyNzE3IDE2LjcyNjk4NTcsMjcuNDI4NzU1MiBDMTYuNDE2OTg3MywyNy43MjY5Njc4IDE2LjAwMDk4OTUsMjguNDg1MTM1MyAxNi4wMDA5ODk1LDI4Ljg5NTU1NjcgQzE2LjAwMDk4OTUsMzAuNjIwMTM1MSAyMC43Njg5NjQ0LDMzLjAyNTA0MjUgMjguNTMyOTIzNiwzMy4wMjUwNDI1IEMyOS4yNzA5MTk3LDMzLjAyNTA0MjUgMjkuOTk3OTE1OSwzMi45OTk3NzAzIDMwLjY5NDkxMjIsMzIuOTUwMjM2NiBMMzAuODM1OTExNSwzNC45NjY5NjIzIEMzMC4wOTE5MTU0LDM1LjAyMDUzOTQgMjkuMzE2OTE5NSwzNS4wNDY4MjI2IDI4LjUzMjkyMzYsMzUuMDQ2ODIyNiBDMjMuNzE1OTQ4OSwzNS4wNDY4MjI2IDE4LjY5NTk3NTMsMzQuMDM3OTU0MyAxNS45OTk5ODk1LDMyLjEyMzMyODYgTDE1Ljk5OTk4OTUsMzUuNzkyODU5NCBMMTYuMDAwOTg5NSwzNS43OTI4NTk0IEMxNi4wMDU5ODk1LDM2LjMzOTc1MSAxNi40ODk5ODY5LDM2Ljk1MzM2MTIgMTcuMzY0OTgyMywzNy41Mjk1Njg1IEMxOS42MzI5NzA0LDM5LjAwNDQ1NzEgMjMuOTEzOTQ3OSwzOS45MjMzNTYyIDI4LjUzMjkyMzYsMzkuOTIzMzU2MiBMMjguODYyOTIxOSwzOS45MjMzNTYyIEwyOC44NjI5MjE5LDQxLjk0NTEzNjIgTDI4LjUzMjkyMzYsNDEuOTQ1MTM2MiBDMjMuNzU0OTQ4Nyw0MS45NDUxMzYyIDE4LjY3Mjk3NTQsNDAuOTM3Mjc4OSAxNi4wMDA5ODk1LDM5LjQwMTczNjkgQzE1LjY3ODk5MTIsMzkuNjk5OTQ5NSAxNi4wMDA5ODk1LDQwLjQxMjYyNjkgMTYuMDAwOTg5NSw0MC45NTA0MjA0IEMxNi4wMDA5ODk1LDQyLjY3NDk5ODkgMjAuNzY4OTY0NCw0NS4wNzk5MDYzIDI4LjUzMjkyMzYsNDUuMDc5OTA2MyBDMzYuMjk3ODgyOCw0NS4wNzk5MDYzIDQxLjA2NDg1NzcsNDIuNjc0OTk4OSA0MS4wNjQ4NTc3LDQwLjk1MDQyMDQgQzQxLjA2NDg1NzcsNDAuMzQwODUzNyA0MC40NjU4NjA5LDM5Ljc3NTc2NjIgMzkuOTcyODYzNSwzOS40MTE4NDU4IEMzOS41NjM4NjU2LDM5LjY1ODUwMyAzOS4xMTM4NjgsMzkuODk1MDUxMiAzOC42MDA4NzA3LDQwLjExMTM4MTcgTDM3LjgzMjg3NDcsMzguMjQ0MjY3OCBDMzguMzYzODcxOSwzOC4wMjA4NjExIDM4LjgyMjg2OTUsMzcuNzgxMjgwMiAzOS4xOTY4Njc1LDM3LjUzMjYwMTIgQzQwLjI5Nzg2MTcsMzYuNzk4Njk1IDQxLjAwMDg1ODEsMzUuNzU0NDQ1NiA0MS4wMDA4NTgxLDM1LjM1ODE3NjcgTDQzLjAwMDg0NzUsMzUuMzU4MTc2NyBDNDMuMDAwODQ3NSwzNi4yOTgzMDQ1IDQyLjM3OTg1MDgsMzcuMzA1MTUwOSA0MS41ODM4NTUsMzguMTMzMDY5OSBDNDIuNzc1ODQ4NywzOS4xNzMyNzU3IDQzLjA2NDg0NzIsNDAuMjExNDU5OCA0My4wNjQ4NDcyLDQwLjk1MDQyMDQgTDQzLjA2NDg0NzIsNDAuOTUwNDIwNCBaIE0xNy4xNDE5ODM1LDQ4LjM4ODU0OTQgQzE3LjkzMjk3OTMsNDguNzk2OTQ5IDE4Ljg1Nzk3NDUsNDkuMTYwODY5NCAxOS44OTM5NjksNDkuNDY5MTkwOCBMMjAuNDU3OTY2LDQ3LjUyOTI5MjggQzE5LjU0MTk3MDksNDcuMjU3MzYzNCAxOC43MzE5NzUxLDQ2LjkzOTk0MzkgMTguMDUxOTc4Nyw0Ni41ODgxNTQyIEwxNy4xNDE5ODM1LDQ4LjM4ODU0OTQgWiBNMTkuODkzOTY5LDM3LjMzODUxMDMgTDIwLjQ1Nzk2NiwzNS4zOTk2MjMyIEMxOS41NDE5NzA5LDM1LjEyNjY4MjkgMTguNzMxOTc1MSwzNC44MTAyNzQzIDE4LjA1MTk3ODcsMzQuNDU4NDg0NiBMMTcuMTQxOTgzNSwzNi4yNTc4Njg5IEMxNy45MzI5NzkzLDM2LjY2NzI3OTMgMTguODU3OTc0NSwzNy4wMzAxODg5IDE5Ljg5Mzk2OSwzNy4zMzg1MTAzIEwxOS44OTM5NjksMzcuMzM4NTEwMyBaIE0xNy4xNDE5ODM1LDI0LjEyODE5OTIgTDE4LjA1MTk3ODcsMjIuMzI3ODA0MSBDMTguNzMxOTc1MSwyMi42Nzk1OTM4IDE5LjU0MTk3MDksMjIuOTk2MDAyNCAyMC40NTc5NjYsMjMuMjY4OTQyNyBMMTkuODkzOTY5LDI1LjIwODg0MDcgQzE4Ljg1Nzk3NDUsMjQuOTAwNTE5MiAxNy45MzI5NzkzLDI0LjUzNjU5ODggMTcuMTQxOTgzNSwyNC4xMjgxOTkyIEwxNy4xNDE5ODM1LDI0LjEyODE5OTIgWiIgaWQ9IkFtYXpvbi1EeW5hbW9EQl9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>DynamoDB など</b><small>データの読み書き</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9NYW5hZ2VtZW50LUdvdmVybmFuY2UvUmVzX0FtYXpvbi1DbG91ZFdhdGNoX0xvZ3NfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvTWFuYWdlbWVudC1Hb3Zlcm5hbmNlL1Jlc19BbWF6b24tQ2xvdWRXYXRjaF9Mb2dzXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNMjkuNDk5OCwxNy4wMDA0IEMyNi4yNDE4LDE3LjAwMDQgMjMuNDcwOCwxOS4wOTI0IDIyLjQzNzgsMjIuMDAwNCBMMjQuNjA2OCwyMi4wMDA0IEMyNS41MTk4LDIwLjIyMjQgMjcuMzY3OCwxOS4wMDA0IDI5LjQ5OTgsMTkuMDAwNCBDMzIuNTMxOCwxOS4wMDA0IDM0Ljk5OTgsMjEuNDY3NCAzNC45OTk4LDI0LjUwMDQgQzM0Ljk5OTgsMjcuNTMyNCAzMi41MzE4LDMwLjAwMDQgMjkuNDk5OCwzMC4wMDA0IEMyNy43OTU4LDMwLjAwMDQgMjYuMjcwOCwyOS4yMjE0IDI1LjI2MDgsMjguMDAwNCBMMjIuODcxOCwyOC4wMDA0IEMyNC4xMzE4LDMwLjM3NjQgMjYuNjI4OCwzMi4wMDA0IDI5LjQ5OTgsMzIuMDAwNCBDMzMuNjM1OCwzMi4wMDA0IDM2Ljk5OTgsMjguNjM2NCAzNi45OTk4LDI0LjUwMDQgQzM2Ljk5OTgsMjAuMzY0NCAzMy42MzU4LDE3LjAwMDQgMjkuNDk5OCwxNy4wMDA0IEwyOS40OTk4LDE3LjAwMDQgWiBNMS45OTk4LDMzLjAwMDQgTDE0Ljk5OTgsMzMuMDAwNCBMMTQuOTk5OCwzMS4wMDA0IEwxLjk5OTgsMzEuMDAwNCBMMS45OTk4LDMzLjAwMDQgWiBNMS45OTk4LDE4LjAwMDQgTDE0Ljk5OTgsMTguMDAwNCBMMTQuOTk5OCwxNi4wMDA0IEwxLjk5OTgsMTYuMDAwNCBMMS45OTk4LDE4LjAwMDQgWiBNMS45OTk4LDI2LjAwMDQgTDI4Ljk5OTgsMjYuMDAwNCBMMjguOTk5OCwyNC4wMDA0IEwxLjk5OTgsMjQuMDAwNCBMMS45OTk4LDI2LjAwMDQgWiBNNDMuODQyOCwzNS43Mzg0IEwzOC44MTc4LDMxLjIxMzQgQzM4LjM5OTgsMzEuNzkyNCAzNy45MzE4LDMyLjMzMDQgMzcuNDE0OCwzMi44MjE0IEw0Mi40MTE4LDM3LjMyOTQgQzQyLjg0NzgsMzcuNzIyNCA0My41Mjc4LDM3LjY4NzQgNDMuOTIyOCwzNy4yNDk0IEM0NC4zMTQ4LDM2LjgxMjQgNDQuMjc5OCwzNi4xMzQ0IDQzLjg0MjgsMzUuNzM4NCBMNDMuODQyOCwzNS43Mzg0IFogTTQ1LjQwODgsMzguNTg4NCBDNDQuODAyOCwzOS4yNTk0IDQzLjk2NTgsMzkuNjAwNCA0My4xMjQ4LDM5LjYwMDQgQzQyLjM5MzgsMzkuNjAwNCA0MS42NTg4LDM5LjM0MTQgNDEuMDczOCwzOC44MTU0IEwzNS44MzM4LDM0LjA4OTQgQzM0LjAxNjgsMzUuMjkzNCAzMS44Mzk4LDM2LjAwMDQgMjkuNDk5OCwzNi4wMDA0IEMyNC4zNzk4LDM2LjAwMDQgMjAuMDMyOCwzMi42MzQ0IDE4LjU0ODgsMjguMDAwNCBMMjAuNjc2OCwyOC4wMDA0IEMyMi4wNzM4LDMxLjUwOTQgMjUuNDk4OCwzNC4wMDA0IDI5LjQ5OTgsMzQuMDAwNCBDMzQuNzM3OCwzNC4wMDA0IDM4Ljk5OTgsMjkuNzM4NCAzOC45OTk4LDI0LjUwMDQgQzM4Ljk5OTgsMTkuMjYyNCAzNC43Mzc4LDE1LjAwMDQgMjkuNDk5OCwxNS4wMDA0IEMyNS4xMjc4LDE1LjAwMDQgMjEuNDQ1OCwxNy45NzM0IDIwLjM0NDgsMjIuMDAwNCBMMTguMjgxOCwyMi4wMDA0IEMxOS40Mjc4LDE2Ljg1NzQgMjQuMDE4OCwxMy4wMDA0IDI5LjQ5OTgsMTMuMDAwNCBDMzUuODQwOCwxMy4wMDA0IDQwLjk5OTgsMTguMTU4NCA0MC45OTk4LDI0LjUwMDQgQzQwLjk5OTgsMjYuMjc3NCA0MC41ODI4LDI3Ljk1NTQgMzkuODU4OCwyOS40NjA0IEw0NS4xODI4LDM0LjI1NDQgQzQ2LjQzNjgsMzUuMzg4NCA0Ni41Mzc4LDM3LjMzMTQgNDUuNDA4OCwzOC41ODg0IEw0NS40MDg4LDM4LjU4ODQgWiBNMS45OTk4LDQxLjAwMDQgTDIwLjk5OTgsNDEuMDAwNCBMMjAuOTk5OCwzOS4wMDA0IEwxLjk5OTgsMzkuMDAwNCBMMS45OTk4LDQxLjAwMDQgWiBNMS45OTk4LDEwLjAwMDQgTDIyLjk5OTgsMTAuMDAwNCBMMjIuOTk5OCw4LjAwMDQgTDEuOTk5OCw4LjAwMDQgTDEuOTk5OCwxMC4wMDA0IFoiIGlkPSJBbWF6b24tQ2xvdWR3YXRjaF9Mb2dzX1Jlc291cmNlLUljb25fbGlnaHQtYmciIGZpbGw9IiNFNzE1N0IiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt=""><b>CloudWatch Logs</b><small>既定のログの出力先</small></div>
+        </div>
+      </div>
+      <figcaption>関数が呼ばれるきっかけは 3 通りある。同期では結果が呼び出し元に返り、残りの 2 つでは返らない。</figcaption>
+    </figure>
+    <p>同期の呼び出しでは、失敗したら呼び出し側が再試行する。非同期では Lambda がいったんキューに入れ、失敗すると自分で再試行し、結果の記録を宛先に送ることもできる。キューやストリームから読む場合は、同じレコードが 2 度渡ることがあるので、重複しても結果が変わらないように書く。</p>
+    <p>空いている実行環境が無いときは、新しい環境を作り、ハンドラーの外側のコードを動かす初期化が入る。この遅れがコールドスタートである。処理が終わった環境はしばらく残り、次の呼び出しで再利用されることがある。そのときは速くなる一方で、グローバル変数や /tmp の中身も引き継がれるので、利用者ごとの秘密の情報をそこに残してはいけない。</p>
+  
+    <h4>主な機能</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機能</th><th>できること</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">3 つの基本形</th><td>従来の関数にあたる Event Functions、HTTP サーバーをそのまま動かす Web Functions、隔離環境を長めに動かす MicroVMs</td></tr>
+      <tr><th scope="row">予約済みの同時実行</th><td>関数の取り分を確保する。同時にその関数の上限にもなる</td></tr>
+      <tr><th scope="row">プロビジョニングされた同時実行・SnapStart</th><td>前者は環境を先に用意し、後者は初期化済みの状態から再開して、コールドスタートを短くする</td></tr>
+      <tr><th scope="row">VPC への接続</th><td>サブネットとセキュリティグループを指定し、VPC の中のデータベースなどに届くようにする</td></tr>
+      <tr><th scope="row">関数 URL</th><td>関数に HTTPS の入口を直接付ける</td></tr>
+      <tr><th scope="row">レイヤー</th><td>ライブラリなどを、関数のコードと別に配る</td></tr>
+      <tr><th scope="row">コード署名</th><td>信頼した発行元が署名した zip のコードかを、デプロイのときに確かめる。既定は警告だけで、止めるなら Enforce にする。すでに動いているコードは止まらない</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>使うときに知っておくこと</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>内容</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">実行時間</th><td>1 回の実行は、通常は最長 30 分。Lambda Managed Instances（関数を自分のアカウントの EC2 で動かす構成）では、非同期の呼び出しと多くのイベントソースマッピングで最長 90 分（いずれも確認日時点）</td></tr>
+      <tr><th scope="row">大きさ</th><td>選ぶのはメモリ。CPU はそれに比例して増える</td></tr>
+      <tr><th scope="row">同時実行の上限</th><td>既定ではリージョンごとに、全関数の合計で 1,000。新しいアカウントではもっと少ない。この枠は共有なので、1 つの関数が使い切るとほかの関数も動けなくなることがある。大事な関数には予約済みの同時実行で枠を取っておく</td></tr>
+      <tr><th scope="row">VPC につなぐとき</th><td>実行ロールに、ネットワークインターフェイスを扱う権限が要る</td></tr>
+      <tr><th scope="row">ログ</th><td>既定で CloudWatch Logs に出る。実行ロールに書き込みの権限が無いと残らない</td></tr>
+      <tr><th scope="row">ランタイムの更新</th><td>言語のメジャーバージョンを上げるのは利用者の仕事</td></tr>
+      <tr><th scope="row">料金の考え方</th><td>要求の数と、メモリの大きさに応じた実行時間でかかる</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>できないこと</h4>
+    <ul>
+      <li>選んだ構成の上限を超える処理は 1 回の実行では終わらない。Step Functions で分けるか、ECS のタスクで動かす。</li>
+      <li>呼び出しをまたいでデータを確実に残すことはできない。/tmp に残っていることがあっても当てにせず、DynamoDB や S3 に置く。</li>
+      <li>コードの中の脆弱性は防いでくれない。Amazon Inspector などで依存ライブラリとコードを調べる。</li>
+    </ul>
+  
+    <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/welcome.html">What is AWS Lambda?</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html">Understanding the Lambda execution environment lifecycle</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-invocation.html">Understanding Lambda function invocation methods</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-async.html">Invoking a Lambda function asynchronously</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-eventsourcemapping.html">How Lambda processes records from stream and queue-based event sources</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html">Understanding Lambda function scaling</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/scaling-behavior.html">Event Function scaling behavior</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html">Giving Lambda functions access to resources in an Amazon VPC</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-versions.html">Manage Lambda function versions</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html">Using code signing to verify code integrity with Lambda</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html">Sending Lambda function logs to CloudWatch Logs</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html">Defining Lambda function permissions with an execution role</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html">Lambda runtimes</a>、<a href="https://aws.amazon.com/lambda/pricing/">AWS Lambda pricing</a>（確認 2026-12-28）</p>
+  </section>
+
+  <section class="topic" id="t-3-2-roles" data-skills="3.2.2" data-note="compute-roles-admin-access">
+    <h3>ワークロードの権限は、動かす場所ごとのロールで渡す</h3>
+    <p><span class="tag">3.2.2</span></p>
+    <p class="gist">EC2 はインスタンスプロファイル、ECS はタスクロールとタスク実行ロール、Lambda は実行ロール。「誰がその権限を使うのか」で、直すロールが決まる。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>動かす場所</th><th>ロール</th><th>誰が使うか</th><th>何に使うか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1FQzJfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9Db21wdXRlIiBmaWxsPSIjRUQ3MTAwIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0yMiw0MSBMNDEsNDEgTDQxLDIzIEwyMiwyMyBMMjIsNDEgWiBNNDMsMjMgTDQ2LDIzIEw0NiwyNSBMNDMsMjUgTDQzLDI3IEw0NiwyNyBMNDYsMjkgTDQzLDI5IEw0MywzMSBMNDYsMzEgTDQ2LDMzIEw0MywzMyBMNDMsMzYgTDQ2LDM2IEw0NiwzOCBMNDMsMzggTDQzLDQwIEw0Niw0MCBMNDYsNDIgTDQyLjg2Myw0MiBDNDIuNjA4LDQyLjU4NyA0Mi4wMjMsNDMgNDEuMzQ0LDQzIEw0MSw0MyBMNDEsNDYgTDM5LDQ2IEwzOSw0MyBMMzcsNDMgTDM3LDQ2IEwzNSw0NiBMMzUsNDMgTDMzLDQzIEwzMyw0NiBMMzEsNDYgTDMxLDQzIEwyOSw0MyBMMjksNDYgTDI3LDQ2IEwyNyw0MyBMMjQsNDMgTDI0LDQ2IEwyMiw0NiBMMjIsNDMgTDIxLjY1Niw0MyBDMjAuOTc3LDQzIDIwLjM5Miw0Mi41ODcgMjAuMTM3LDQyIEwxOCw0MiBMMTgsNDAgTDIwLDQwIEwyMCwzOCBMMTgsMzggTDE4LDM2IEwyMCwzNiBMMjAsMzMgTDE4LDMzIEwxOCwzMSBMMjAsMzEgTDIwLDI5IEwxOCwyOSBMMTgsMjcgTDIwLDI3IEwyMCwyNSBMMTgsMjUgTDE4LDIzIEwyMCwyMyBMMjAsMjIuNjU2IEMyMCwyMS43NDMgMjAuNzQzLDIxIDIxLjY1NiwyMSBMMjIsMjEgTDIyLDE4IEwyNCwxOCBMMjQsMjEgTDI3LDIxIEwyNywxOCBMMjksMTggTDI5LDIxIEwzMSwyMSBMMzEsMTggTDMzLDE4IEwzMywyMSBMMzUsMjEgTDM1LDE4IEwzNywxOCBMMzcsMjEgTDM5LDIxIEwzOSwxOCBMNDEsMTggTDQxLDIxIEw0MS4zNDQsMjEgQzQyLjI1NywyMSA0MywyMS43NDMgNDMsMjIuNjU2IEw0MywyMyBaIE0zMiw1MiBMMTIsNTIgTDEyLDMyIEwxNiwzMiBMMTYsMzAgTDExLjg0MywzMCBDMTAuODI2LDMwIDEwLDMwLjgyNyAxMCwzMS44NDMgTDEwLDUyLjE1NyBDMTAsNTMuMTczIDEwLjgyNiw1NCAxMS44NDMsNTQgTDMyLjE1Nyw1NCBDMzMuMTc0LDU0IDM0LDUzLjE3MyAzNCw1Mi4xNTcgTDM0LDQ4IEwzMiw0OCBMMzIsNTIgWiBNNTQsMTEuODQzIEw1NCwzMi4xNTcgQzU0LDMzLjE3MyA1My4xNzQsMzQgNTIuMTU3LDM0IEw0OCwzNCBMNDgsMzIgTDUyLDMyIEw1MiwxMiBMMzIsMTIgTDMyLDE2IEwzMCwxNiBMMzAsMTEuODQzIEMzMCwxMC44MjcgMzAuODI2LDEwIDMxLjg0MywxMCBMNTIuMTU3LDEwIEM1My4xNzQsMTAgNTQsMTAuODI3IDU0LDExLjg0MyBMNTQsMTEuODQzIFoiIGlkPSJBbWF6b24tRUMyX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt="">EC2</span></th><td>インスタンスプロファイルのロール</td><td>インスタンスで動くすべてのアプリケーション</td><td>AWS の API の呼び出し。1 インスタンスに 1 つだけ</td></tr>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1Db250YWluZXItU2VydmljZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1Db250YWluZXItU2VydmljZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0NvbXB1dGUiIGZpbGw9IiNFRDcxMDAiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTUwLDM2LjM4MjI0NjYgTDQ0LDMzLjM4MjI4ODUgTDQ0LDI1LjAwMDQwNTggQzQ0LDI0LjYzNzQxMDkgNDMuODAzLDI0LjMwMjQxNTYgNDMuNDg1LDI0LjEyNjQxODEgTDM1LDE5LjQxMjQ4NCBMMzUsMTIuNzQ5NTc3MyBMNTAsMjEuNTcyNDUzOCBMNTAsMzYuMzgyMjQ2NiBaIE01MS41MDcsMjAuMTM4NDczOSBMMzQuNTA3LDEwLjEzODYxMzggQzM0LjE5OSw5Ljk1NzYxNjM3IDMzLjgxNSw5Ljk1NDYxNjQxIDMzLjUwNCwxMC4xMzI2MTM5IEMzMy4xOTIsMTAuMzEwNjExNCAzMywxMC42NDE2MDY4IDMzLDExLjAwMDYwMTggTDMzLDIwLjAwMDQ3NTggQzMzLDIwLjM2MzQ3MDcgMzMuMTk3LDIwLjY5ODQ2NjEgMzMuNTE1LDIwLjg3NDQ2MzYgTDQyLDI1LjU4ODM5NzYgTDQyLDM0LjAwMDI3OTkgQzQyLDM0LjM3OTI3NDYgNDIuMjE0LDM0LjcyNTI2OTcgNDIuNTUzLDM0Ljg5NTI2NzQgTDUwLjU1MywzOC44OTUyMTE0IEM1MC42OTQsMzguOTY1MjEwNCA1MC44NDcsMzkuMDAwMjA5OSA1MSwzOS4wMDAyMDk5IEM1MS4xODMsMzkuMDAwMjA5OSA1MS4zNjUsMzguOTUwMjEwNiA1MS41MjUsMzguODUxMjEyIEM1MS44MiwzOC42NjgyMTQ2IDUyLDM4LjM0NzIxOTEgNTIsMzguMDAwMjIzOSBMNTIsMjEuMDAwNDYxOCBDNTIsMjAuNjQ2NDY2OCA1MS44MTIsMjAuMzE4NDcxNCA1MS41MDcsMjAuMTM4NDczOSBMNTEuNTA3LDIwLjEzODQ3MzkgWiBNMzIsNTEuODI4MDMwNCBMMTUsNDEuNDM5MTc1OCBMMTUsMjEuNTU0NDU0MSBMMjksMTIuODA0NTc2NSBMMjksMTkuNDQ2NDgzNiBMMjEuNDcsMjQuMTUyNDE3NyBDMjEuMTc4LDI0LjMzNTQxNTIgMjEsMjQuNjU1NDEwNyAyMSwyNS4wMDA0MDU4IEwyMSwzOC4wMDAyMjM5IEMyMSwzOC4zNTEyMTkgMjEuMTg1LDM4LjY3NzIxNDQgMjEuNDg1LDM4Ljg1NzIxMTkgTDMxLjQ4NSw0NC44NTcxMjggQzMxLjc4OSw0NS4wNDAxMjU0IDMyLjE2Nyw0NS4wNDgxMjUzIDMyLjQ3OSw0NC44NzgxMjc3IEw0Mi45ODgsMzkuMTQ2MjA3OSBMNDguMDM1LDQyLjAyOTE2NzUgTDMyLDUxLjgyODAzMDQgWiBNNTAuNDk2LDQxLjEzMjE4MDEgTDQzLjQ5NiwzNy4xMzIyMzYxIEM0My4xOTQsMzYuOTU5MjM4NSA0Mi44MjUsMzYuOTU2MjM4NSA0Mi41MjEsMzcuMTIyMjM2MiBMMzIuMDIzLDQyLjg0ODE1NjEgTDIzLDM3LjQzNDIzMTggTDIzLDI1LjU1NDM5ODEgTDMwLjUzLDIwLjg0ODQ2NCBDMzAuODIyLDIwLjY2NTQ2NjUgMzEsMjAuMzQ1NDcxIDMxLDIwLjAwMDQ3NTggTDMxLDExLjAwMDYwMTggQzMxLDEwLjYzNjYwNjkgMzAuODAzLDEwLjMwMjYxMTUgMzAuNDg0LDEwLjEyNTYxNCBDMzAuMTY4LDkuOTQ4NjE2NSAyOS43NzgsOS45NTk2MTYzNCAyOS40NywxMC4xNTI2MTM2IEwxMy40NywyMC4xNTI0NzM3IEMxMy4xNzgsMjAuMzM1NDcxMSAxMywyMC42NTU0NjY3IDEzLDIxLjAwMDQ2MTggTDEzLDQyLjAwMDE2NzkgQzEzLDQyLjM0ODE2MzEgMTMuMTgyLDQyLjY3MTE1ODUgMTMuNDc5LDQyLjg1NDE1NiBMMzEuNDc5LDUzLjg1NDAwMiBDMzEuNjM5LDUzLjk1MTAwMDcgMzEuODE5LDU0IDMyLDU0IEMzMi4xODEsNTQgMzIuMzYxLDUzLjk1MTAwMDcgMzIuNTIxLDUzLjg1NDAwMiBMNTAuNTIxLDQyLjg1NDE1NiBDNTAuODIzLDQyLjY2OTE1ODYgNTEuMDA1LDQyLjMzOTE2MzIgNTEuMDAwMTAwNCw0MS45ODUxNjgxIEM1MC45OTUsNDEuNjMyMTczMSA1MC44MDMsNDEuMzA3MTc3NiA1MC40OTYsNDEuMTMyMTgwMSBMNTAuNDk2LDQxLjEzMjE4MDEgWiIgaWQ9IkFtYXpvbi1FbGFzdGljLUNvbnRhaW5lci1TZXJ2aWNlX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt="">ECS</span></th><td>タスクロール</td><td>コンテナで動くアプリケーションのコード</td><td>S3 など、ほかの AWS サービスの利用</td></tr>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1Db250YWluZXItU2VydmljZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1Db250YWluZXItU2VydmljZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0NvbXB1dGUiIGZpbGw9IiNFRDcxMDAiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTUwLDM2LjM4MjI0NjYgTDQ0LDMzLjM4MjI4ODUgTDQ0LDI1LjAwMDQwNTggQzQ0LDI0LjYzNzQxMDkgNDMuODAzLDI0LjMwMjQxNTYgNDMuNDg1LDI0LjEyNjQxODEgTDM1LDE5LjQxMjQ4NCBMMzUsMTIuNzQ5NTc3MyBMNTAsMjEuNTcyNDUzOCBMNTAsMzYuMzgyMjQ2NiBaIE01MS41MDcsMjAuMTM4NDczOSBMMzQuNTA3LDEwLjEzODYxMzggQzM0LjE5OSw5Ljk1NzYxNjM3IDMzLjgxNSw5Ljk1NDYxNjQxIDMzLjUwNCwxMC4xMzI2MTM5IEMzMy4xOTIsMTAuMzEwNjExNCAzMywxMC42NDE2MDY4IDMzLDExLjAwMDYwMTggTDMzLDIwLjAwMDQ3NTggQzMzLDIwLjM2MzQ3MDcgMzMuMTk3LDIwLjY5ODQ2NjEgMzMuNTE1LDIwLjg3NDQ2MzYgTDQyLDI1LjU4ODM5NzYgTDQyLDM0LjAwMDI3OTkgQzQyLDM0LjM3OTI3NDYgNDIuMjE0LDM0LjcyNTI2OTcgNDIuNTUzLDM0Ljg5NTI2NzQgTDUwLjU1MywzOC44OTUyMTE0IEM1MC42OTQsMzguOTY1MjEwNCA1MC44NDcsMzkuMDAwMjA5OSA1MSwzOS4wMDAyMDk5IEM1MS4xODMsMzkuMDAwMjA5OSA1MS4zNjUsMzguOTUwMjEwNiA1MS41MjUsMzguODUxMjEyIEM1MS44MiwzOC42NjgyMTQ2IDUyLDM4LjM0NzIxOTEgNTIsMzguMDAwMjIzOSBMNTIsMjEuMDAwNDYxOCBDNTIsMjAuNjQ2NDY2OCA1MS44MTIsMjAuMzE4NDcxNCA1MS41MDcsMjAuMTM4NDczOSBMNTEuNTA3LDIwLjEzODQ3MzkgWiBNMzIsNTEuODI4MDMwNCBMMTUsNDEuNDM5MTc1OCBMMTUsMjEuNTU0NDU0MSBMMjksMTIuODA0NTc2NSBMMjksMTkuNDQ2NDgzNiBMMjEuNDcsMjQuMTUyNDE3NyBDMjEuMTc4LDI0LjMzNTQxNTIgMjEsMjQuNjU1NDEwNyAyMSwyNS4wMDA0MDU4IEwyMSwzOC4wMDAyMjM5IEMyMSwzOC4zNTEyMTkgMjEuMTg1LDM4LjY3NzIxNDQgMjEuNDg1LDM4Ljg1NzIxMTkgTDMxLjQ4NSw0NC44NTcxMjggQzMxLjc4OSw0NS4wNDAxMjU0IDMyLjE2Nyw0NS4wNDgxMjUzIDMyLjQ3OSw0NC44NzgxMjc3IEw0Mi45ODgsMzkuMTQ2MjA3OSBMNDguMDM1LDQyLjAyOTE2NzUgTDMyLDUxLjgyODAzMDQgWiBNNTAuNDk2LDQxLjEzMjE4MDEgTDQzLjQ5NiwzNy4xMzIyMzYxIEM0My4xOTQsMzYuOTU5MjM4NSA0Mi44MjUsMzYuOTU2MjM4NSA0Mi41MjEsMzcuMTIyMjM2MiBMMzIuMDIzLDQyLjg0ODE1NjEgTDIzLDM3LjQzNDIzMTggTDIzLDI1LjU1NDM5ODEgTDMwLjUzLDIwLjg0ODQ2NCBDMzAuODIyLDIwLjY2NTQ2NjUgMzEsMjAuMzQ1NDcxIDMxLDIwLjAwMDQ3NTggTDMxLDExLjAwMDYwMTggQzMxLDEwLjYzNjYwNjkgMzAuODAzLDEwLjMwMjYxMTUgMzAuNDg0LDEwLjEyNTYxNCBDMzAuMTY4LDkuOTQ4NjE2NSAyOS43NzgsOS45NTk2MTYzNCAyOS40NywxMC4xNTI2MTM2IEwxMy40NywyMC4xNTI0NzM3IEMxMy4xNzgsMjAuMzM1NDcxMSAxMywyMC42NTU0NjY3IDEzLDIxLjAwMDQ2MTggTDEzLDQyLjAwMDE2NzkgQzEzLDQyLjM0ODE2MzEgMTMuMTgyLDQyLjY3MTE1ODUgMTMuNDc5LDQyLjg1NDE1NiBMMzEuNDc5LDUzLjg1NDAwMiBDMzEuNjM5LDUzLjk1MTAwMDcgMzEuODE5LDU0IDMyLDU0IEMzMi4xODEsNTQgMzIuMzYxLDUzLjk1MTAwMDcgMzIuNTIxLDUzLjg1NDAwMiBMNTAuNTIxLDQyLjg1NDE1NiBDNTAuODIzLDQyLjY2OTE1ODYgNTEuMDA1LDQyLjMzOTE2MzIgNTEuMDAwMTAwNCw0MS45ODUxNjgxIEM1MC45OTUsNDEuNjMyMTczMSA1MC44MDMsNDEuMzA3MTc3NiA1MC40OTYsNDEuMTMyMTgwMSBMNTAuNDk2LDQxLjEzMjE4MDEgWiIgaWQ9IkFtYXpvbi1FbGFzdGljLUNvbnRhaW5lci1TZXJ2aWNlX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt="">ECS</span></th><td>タスク実行ロール</td><td>ECS のコンテナエージェントと Fargate のエージェント</td><td>ECR からのイメージの取得、<code>awslogs</code> ログドライバーでのログの送信、タスク定義が参照するシークレットの取得</td></tr>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtTGFtYmRhXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FXUy1MYW1iZGFfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9Db21wdXRlIiBmaWxsPSIjRUQ3MTAwIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0yMi42Nzk0MDk0LDUyIEwxMy41NzQwNzAxLDUyIEwyMy44Mzc2MTg5LDMwLjQxIEwyOC4zOTk3NDk0LDM5Ljg2MSBMMjIuNjc5NDA5NCw1MiBaIE0yNC43MjY5NDA2LDI3LjY2NyBDMjQuNTYwNjI4NSwyNy4zMjEgMjQuMjEyMDcwMiwyNy4xMDMgMjMuODMwNjQ3OCwyNy4xMDMgTDIzLjgyNzY2MDEsMjcuMTAzIEMyMy40NDUyNDE4LDI3LjEwNCAyMy4wOTY2ODM1LDI3LjMyNSAyMi45MzIzNjMyLDI3LjY3MiBMMTEuMDk3MzE0Myw1Mi41NjkgQzEwLjk0OTkyMzksNTIuODc5IDEwLjk3MDgzNzQsNTMuMjQzIDExLjE1NDA3OTUsNTMuNTM0IEMxMS4zMzUzMjk4LDUzLjgyNCAxMS42NTQwMTE3LDU0IDExLjk5NTU5ODksNTQgTDIzLjMwOTgwMiw1NCBDMjMuNjk1MjA4LDU0IDI0LjA0NDc2MjIsNTMuNzc3IDI0LjIxMDA3ODQsNTMuNDI4IEwzMC40MDQ0NTc3LDQwLjI4NCBDMzAuNTMyOTI2NCw0MC4wMSAzMC41MzE5MzA1LDM5LjY5MiAzMC4zOTk0NzgzLDM5LjQyIEwyNC43MjY5NDA2LDI3LjY2NyBaIE01MS4wMDgyMzgyLDUyIEw0MS45ODU1NTcsNTIgTDI2Ljk1NDcyNjIsMTkuNTc4IEMyNi43OTE0MDE3LDE5LjIyNiAyNi40Mzg4NTk5LDE5IDI2LjA1MjQ1ODEsMTkgTDIwLjEyNzk2MjUsMTkgTDIwLjEzNDkzMzcsMTIgTDMxLjgxNDYyNTEsMTIgTDQ2Ljc3NDc0ODMsNDQuNDIgQzQ2LjkzODA3MjgsNDQuNzc0IDQ3LjI5MDYxNDcsNDUgNDcuNjc5MDA4Miw0NSBMNTEuMDA4MjM4Miw0NSBMNTEuMDA4MjM4Miw1MiBaIE01Mi4wMDQxMTkxLDQzIEw0OC4zMTQzODAzLDQzIEwzMy4zNTQyNTcsMTAuNTggQzMzLjE5MDkzMjYsMTAuMjI2IDMyLjgzODM5MDcsMTAgMzIuNDUwOTkzLDEwIEwxOS4xNDAwNDg2LDEwIEMxOC41OTEzMTgyLDEwIDE4LjE0NTE2MzYsMTAuNDQ3IDE4LjE0NDE2NzcsMTAuOTk5IEwxOC4xMzYyMDA2LDE5Ljk5OSBDMTguMTM2MjAwNiwyMC4yNjUgMTguMjQwNzY4MSwyMC41MTkgMTguNDI2OTk3OSwyMC43MDcgQzE4LjYxNDIyMzUsMjAuODk1IDE4Ljg2NzE3NzIsMjEgMTkuMTMxMDg1NywyMSBMMjUuNDE3MDg2MSwyMSBMNDAuNDQ3OTE2OCw1My40MjIgQzQwLjYxMTI0MTMsNTMuNzc0IDQwLjk2Mjc4NzMsNTQgNDEuMzUwMTg1LDU0IEw1Mi4wMDQxMTkxLDU0IEM1Mi41NTQ4NDEyLDU0IDUzLDUzLjU1MiA1Myw1MyBMNTMsNDQgQzUzLDQzLjQ0OCA1Mi41NTQ4NDEyLDQzIDUyLjAwNDExOTEsNDMgTDUyLjAwNDExOTEsNDMgWiIgaWQ9IkFXUy1MYW1iZGFfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">Lambda</span></th><td>実行ロール</td><td>関数</td><td>関数が AWS のリソースにアクセスする権限</td></tr>
+      </tbody>
+    </table></div>
+    <p>インスタンスプロファイルを使うと、アプリケーションはインスタンスメタデータから一時的な認証情報を取る。長期のアクセスキーを配らなくてよく、認証情報は AWS が自動でローテーションする。</p>
+    <p>Fargate のタスクでは EC2 のインスタンスプロファイルをコンテナから使えない。タスクロールを使えば、起動タイプに関係なく、コンテナに権限を渡せる。タスクロールの認証情報にはタスクの ARN が付くので、CloudTrail で、どのタスクに渡した認証情報かがわかる。</p>
+    <p>コンテナはセキュリティの境界ではない。EC2 のコンテナインスタンスでは、タスクどうしが分離されず、コンテナがほかのタスクの認証情報に届く可能性がある。Fargate ではタスクごとに分離の境界がある。分離の要件が厳しいワークロードには Fargate を使う。</p>
+    <p>Lambda では、関数が何を呼べるかは実行ロールが決める。誰が関数を呼べるか（AWS のサービスやほかのアカウントからの呼び出し）は、関数のリソースベースのポリシーで許可する。ほかのアカウントの IAM プリンシパルが直接呼び出す場合は、呼び出す側のアイデンティティベースのポリシーの許可も要る。</p>
+    <ol class="checks">
+      <li>失敗しているのが、タスクの起動の前か後かを見る。<span class="then">イメージを取れない、タスク定義のシークレットを取れない、<code>awslogs</code> ログドライバーでログを送れないなら、タスク実行ロール。</span></li>
+      <li>アプリケーションのコードが AWS の API でエラーになっているかを見る。<span class="then">ECS ならタスクロール、Lambda なら実行ロール、EC2 ならインスタンスプロファイルのロール。</span></li>
+      <li>Lambda 関数が呼び出されないなら、呼び出す側を見る。<span class="then">AWS のサービスやほかのアカウントからの呼び出しは、関数のリソースベースのポリシー。ほかのアカウントの IAM プリンシパルなら、呼び出す側のポリシーも見る。</span></li>
+    </ol>
+    <div class="trap"><p>EC2 起動タイプの ECS で、コンテナインスタンスのインスタンスプロファイルに広い権限を付けると、そのインスタンスで動くすべてのタスクが、その権限を使える。タスクごとの権限はタスクロールに分ける。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture-identity-management/m2m-identity-management.html">Machine-to-machine identity management</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html">Amazon ECS task IAM role</a>、<a href="https://docs.aws.amazon.com/help-panel/AmazonECS/latest/console/hp-taskdef-env-task-exec-role.html">Task execution role</a>、<a href="https://docs.aws.amazon.com/help-panel/lambda/latest/console/functions-permissions.html">Function permissions</a>（確認 2026-12-26）</p>
+    <p class="origin"><a href="../../domains/d3-infrastructure-security/task-3-2.html#t-3-2-roles">分野 3 のページで見る</a></p>
+  </section>
+
+  <section class="topic" id="t-2-2-evidence" data-skills="2.2.1" data-note="ec2-forensic-evidence">
+    <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt="">EC2 の証拠は決まった順で取り、メモリは止める前に取る</h3>
+    <p><span class="tag">2.2.1</span></p>
+    <p class="gist">メタデータ、保護とタグ、ディスク、メモリの順に取り、そのあとで切り離しと隔離に進む。停止は最後。</p>
+    <p>AWS Security Incident Response Guide は、EC2 インスタンスから最も多くのデータを取得して保全するための順番を示している。</p>
+    <ol class="checks">
+      <li>インスタンスのメタデータを取得する。<span class="then">インスタンス ID、タイプ、IP アドレス、VPC とサブネットの ID、AMI の ID、セキュリティグループ、起動時刻。</span></li>
+      <li>保護とタグを有効にする。<span class="then">終了保護を有効にし、シャットダウン時の動作を停止にし、EBS ボリュームの Delete on Termination を無効にする。タグは対応の自動化のきっかけにも使える。</span></li>
+      <li>ディスクを取得する。<span class="then">アタッチされた EBS ボリュームの、EBS スナップショットを取る。</span></li>
+      <li>メモリを取得する。<span class="then">サードパーティのツールで、メモリイメージを取る。隔離やシャットダウンの前に行う。</span></li>
+      <li>（任意）ライブレスポンスで、対象を絞ってデータを集める。<span class="then">ディスクやメモリをほかの方法で取得できない場合か、業務上・運用上の正当な理由がある場合に限る。システムのデータと痕跡が書き換わる。</span></li>
+      <li>インスタンスを切り離す。<span class="then">Auto Scaling グループからデタッチし、ロードバランサーから登録を解除し、権限を最小にしたインスタンスプロファイルに付け替える。</span></li>
+      <li>インスタンスを隔離する。<span class="then">現在と今後の接続を終わらせて防ぎ、実際に隔離されていることを確かめる。</span></li>
+      <li>シャットダウンするか、監視できるようにした隔離環境で動かし続けるかを選ぶ。<span class="then">証拠を取り終えたら、シャットダウンが勧められている。</span></li>
+    </ol>
+    <div class="table-wrap"><table>
+      <thead><tr><th>証拠</th><th>何が入るか</th><th class="c">停止したあとに取れるか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TdG9yYWdlL1Jlc19BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV9TbmFwc2hvdF80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9TdG9yYWdlL1Jlc19BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV9TbmFwc2hvdF80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTM2LjE5OTIsMzAuNzkxIEwzNi4yNzgyLDMwLjIwOCBDMzYuNzkwMiwzMC41MzcgMzcuMTQwMiwzMC44MDIgMzcuMzQ5MiwzMC45OTEgQzM3LjA0ODIsMzAuOTcxIDM2LjY1NDIsMzAuODk5IDM2LjE5OTIsMzAuNzkxIEwzNi4xOTkyLDMwLjc5MSBaIE0yMi43MzcyLDI2LjUzNSBDMjIuNzM3MiwyNi40MjkgMjIuODIzMiwyNi4zNDIgMjIuOTI5MiwyNi4zNDIgQzIyLjk2MDIsMjYuMzQyIDIyLjk4MjIsMjYuMzYyIDIzLjAwODIsMjYuMzc1IEwyMi44NjEyLDI2LjY3NCBDMjIuNzk1MiwyNi42NTMgMjIuNzM3MiwyNi42MTQgMjIuNzM3MiwyNi41MzUgTDIyLjczNzIsMjYuNTM1IFogTTMyLjcwNDIsNDEuODM1IEMzMi43MDMyLDQxLjgzOSAzMi41MjcyLDQyLjIwOCAzMS4zNDIyLDQyLjY3NiBDMzAuODAzMiw0Mi44ODkgMzAuMTYyMiw0My4wODIgMjkuNDM1Miw0My4yNDkgQzI3LjU1MzIsNDMuNjg0IDI1LjI0MTIsNDMuOTI0IDIyLjkyODIsNDMuOTI0IEMxNy4xNDcyLDQzLjkyNCAxMy40MzkyLDQyLjU0NCAxMy4xNjIyLDQxLjg4MiBDMTMuMTYyMiw0MS44MzcgMTMuMTU5Miw0MS43OTMgMTMuMTUzMiw0MS43NDkgTDEwLjM4OTIsMjEuMjI4IEMxMC40MzcyLDIxLjI1MiAxMC40OTcyLDIxLjI3MSAxMC41NDYyLDIxLjI5NCBDMTAuODczMiwyMS40NTEgMTEuMjE5MiwyMS42MDEgMTEuNTkxMiwyMS43MzggQzExLjYyMDIsMjEuNzQ5IDExLjY0NTIsMjEuNzYxIDExLjY3NjIsMjEuNzcxIEMxMi4wODAyLDIxLjkxNyAxMi41MTMyLDIyLjA1IDEyLjk2MDIsMjIuMTc0IEMxMy4wODIyLDIyLjIwOCAxMy4yMDYyLDIyLjI0IDEzLjMzMDIsMjIuMjcyIEMxMy43MDUyLDIyLjM3IDE0LjA4ODIsMjIuNDYxIDE0LjQ4MjIsMjIuNTQ1IEMxNC41NzcyLDIyLjU2NSAxNC42NjkyLDIyLjU4NyAxNC43NjQyLDIyLjYwNyBDMTUuMjQzMiwyMi43MDQgMTUuNzMyMiwyMi43OSAxNi4yMjgyLDIyLjg2OCBDMTYuMzQ5MiwyMi44ODcgMTYuNDcxMiwyMi45MDMgMTYuNTk0MiwyMi45MjEgQzE2Ljk5OTIsMjIuOTggMTcuNDA2MiwyMy4wMzQgMTcuODE0MiwyMy4wODIgQzE3LjkzODIsMjMuMDk2IDE4LjA2MTIsMjMuMTExIDE4LjE4NTIsMjMuMTI0IEMxOC42ODcyLDIzLjE3OSAxOS4xODYyLDIzLjIyNSAxOS42ODAyLDIzLjI2MSBDMTkuNzY2MiwyMy4yNjggMTkuODQ5MiwyMy4yNzEgMTkuOTM1MiwyMy4yNzcgQzIwLjM1NTIsMjMuMzA2IDIwLjc2ODIsMjMuMzI5IDIxLjE3NTIsMjMuMzQ2IEMyMS4zMDMyLDIzLjM1MSAyMS40MjkyLDIzLjM1NiAyMS41NTYyLDIzLjM2IEMyMi4wMjcyLDIzLjM3NiAyMi40OTAyLDIzLjM4NiAyMi45MjgyLDIzLjM4NiBDMjMuMzY3MiwyMy4zODYgMjMuODMwMiwyMy4zNzYgMjQuMzAxMiwyMy4zNiBDMjQuNDI4MiwyMy4zNTYgMjQuNTU0MiwyMy4zNTEgMjQuNjgzMiwyMy4zNDYgQzI1LjA5MTIsMjMuMzI5IDI1LjUwNTIsMjMuMzA2IDI1LjkyNzIsMjMuMjc3IEMyNi4wMTEyLDIzLjI3MSAyNi4wOTIyLDIzLjI2OCAyNi4xNzcyLDIzLjI2MSBDMjYuNjcwMiwyMy4yMjUgMjcuMTY4MiwyMy4xNzkgMjcuNjY5MiwyMy4xMjUgQzI3Ljc5NzIsMjMuMTExIDI3LjkyNDIsMjMuMDk1IDI4LjA1MjIsMjMuMDgxIEMyOC40NTcyLDIzLjAzNCAyOC44NTkyLDIyLjk4IDI5LjI2MjIsMjIuOTIxIEMyOS4zODYyLDIyLjkwMyAyOS41MDkyLDIyLjg4NyAyOS42MzIyLDIyLjg2NyBDMzAuMTI3MiwyMi43OSAzMC42MTYyLDIyLjcwNCAzMS4wOTUyLDIyLjYwNyBDMzEuMTkxMiwyMi41ODcgMzEuMjgzMiwyMi41NjUgMzEuMzc5MiwyMi41NDQgQzMxLjc3MjIsMjIuNDYxIDMyLjE1NTIsMjIuMzcgMzIuNTMwMiwyMi4yNzIgQzMyLjY1NDIsMjIuMjQgMzIuNzc3MiwyMi4yMDggMzIuODk4MiwyMi4xNzQgQzMzLjM0NTIsMjIuMDQ5IDMzLjc3ODIsMjEuOTE3IDM0LjE4MzIsMjEuNzcxIEMzNC4yMTUyLDIxLjc2IDM0LjI0MTIsMjEuNzQ4IDM0LjI3MTIsMjEuNzM2IEMzNC42NDIyLDIxLjYgMzQuOTg3MiwyMS40NTEgMzUuMzE0MiwyMS4yOTQgQzM1LjM2MzIsMjEuMjcxIDM1LjQyMzIsMjEuMjUyIDM1LjQ3MDIsMjEuMjI4IEwzNC4yNjIyLDMwLjIyOCBDMzEuNjUzMiwyOS4zNjUgMjguMDc2MiwyNy44NzcgMjQuNzEyMiwyNi4yODMgQzI0LjU4ODIsMjUuNDA2IDIzLjg0MDIsMjQuNzI4IDIyLjkyOTIsMjQuNzI4IEMyMS45MzIyLDI0LjcyOCAyMS4xMjIyLDI1LjUzOSAyMS4xMjIyLDI2LjUzNSBDMjEuMTIyMiwyNy41MzIgMjEuOTMyMiwyOC4zNDIgMjIuOTI5MiwyOC4zNDIgQzIzLjI2MjIsMjguMzQyIDIzLjU3MTIsMjguMjQ2IDIzLjgzOTIsMjguMDg4IEMyOC4wNjcyLDMwLjExNiAzMS40NTIyLDMxLjUwMSAzMy45OTEyLDMyLjI0OSBMMzIuNzA0Miw0MS44MzUgWiBNMjIuOTI4MiwxNC45MjIgQzMwLjU5NjIsMTQuOTIyIDM1LjcxNDIsMTcuMzI2IDM1Ljg1NjIsMTguMzU0IEwzNS44NDQyLDE4LjQ1MSBDMzUuODMzMiwxOC40ODUgMzUuODA5MiwxOC41MjEgMzUuNzg5MiwxOC41NTcgQzM1Ljc3MTIsMTguNTg4IDM1Ljc1NzIsMTguNjE5IDM1LjczMTIsMTguNjUxIEMzNS43MDMyLDE4LjY4NyAzNS42NjMyLDE4LjcyNSAzNS42MjYyLDE4Ljc2MiBDMzUuNTkxMiwxOC43OTcgMzUuNTU5MiwxOC44MzIgMzUuNTE2MiwxOC44NjggQzM1LjQ3MTIsMTguOTA2IDM1LjQxNjIsMTguOTQ0IDM1LjM2MzIsMTguOTgzIEMzNS4zMTAyLDE5LjAyMSAzNS4yNjIyLDE5LjA1OSAzNS4yMDAyLDE5LjA5OSBDMzUuMTQxMiwxOS4xMzYgMzUuMDcxMiwxOS4xNzUgMzUuMDA1MiwxOS4yMTMgQzM0LjkzMzIsMTkuMjU0IDM0Ljg2NjIsMTkuMjk1IDM0Ljc4NjIsMTkuMzM3IEMzNC43MTQyLDE5LjM3NSAzNC42MzAyLDE5LjQxNCAzNC41NTAyLDE5LjQ1MiBDMzQuNDYwMiwxOS40OTUgMzQuMzc0MiwxOS41MzggMzQuMjc1MiwxOS41ODEgQzM0LjE5MDIsMTkuNjE4IDM0LjA5NDIsMTkuNjU1IDM0LjAwMzIsMTkuNjkyIEMzMy44OTQyLDE5LjczNyAzMy43ODkyLDE5Ljc4MSAzMy42NzEyLDE5LjgyNSBDMzMuNTcyMiwxOS44NjIgMzMuNDYzMiwxOS44OTggMzMuMzU3MiwxOS45MzUgQzMzLjIzMTIsMTkuOTc4IDMzLjExMDIsMjAuMDIyIDMyLjk3NTIsMjAuMDY1IEMzMi44NjMyLDIwLjEwMiAzMi43MzkyLDIwLjEzNiAzMi42MjIyLDIwLjE3MSBDMzIuNDc5MiwyMC4yMTQgMzIuMzQxMiwyMC4yNTcgMzIuMTg5MiwyMC4yOTggQzMyLjA2MjIsMjAuMzMzIDMxLjkyNDIsMjAuMzY2IDMxLjc5MDIsMjAuNCBDMzEuNjM0MiwyMC40NCAzMS40ODIyLDIwLjQ4MSAzMS4zMTcyLDIwLjUxOSBDMzEuMTc0MiwyMC41NTIgMzEuMDE5MiwyMC41ODMgMzAuODcwMiwyMC42MTYgQzMwLjcwMDIsMjAuNjUyIDMwLjUzNjIsMjAuNjg5IDMwLjM1ODIsMjAuNzI0IEMzMC4xOTkyLDIwLjc1NSAzMC4wMjcyLDIwLjc4NCAyOS44NjEyLDIwLjgxMyBDMjkuNjgwMiwyMC44NDUgMjkuNTA1MiwyMC44NzkgMjkuMzE3MiwyMC45MDkgQzI5LjEzNzIsMjAuOTM4IDI4Ljk0NTIsMjAuOTYzIDI4Ljc1ODIsMjAuOTg5IEMyOC41NzAyLDIxLjAxNiAyOC4zODgyLDIxLjA0NSAyOC4xOTQyLDIxLjA2OSBDMjcuOTkwMiwyMS4wOTUgMjcuNzczMiwyMS4xMTYgMjcuNTYxMiwyMS4xNCBDMjcuMzcyMiwyMS4xNiAyNy4xODcyLDIxLjE4MyAyNi45OTIyLDIxLjIwMiBDMjYuNzYyMiwyMS4yMjMgMjYuNTIwMiwyMS4yMzkgMjYuMjgyMiwyMS4yNTcgQzI2LjA5MjIsMjEuMjcyIDI1LjkwNzIsMjEuMjg5IDI1LjcxMTIsMjEuMzAxIEMyNS40NDYyLDIxLjMxOCAyNS4xNjgyLDIxLjMyOCAyNC44OTQyLDIxLjMzOSBDMjQuNzE0MiwyMS4zNDcgMjQuNTQwMiwyMS4zNTggMjQuMzU2MiwyMS4zNjQgQzIzLjg5MjIsMjEuMzc4IDIzLjQxNjIsMjEuMzg2IDIyLjkyODIsMjEuMzg2IEMyMi40NDAyLDIxLjM4NiAyMS45NjUyLDIxLjM3OCAyMS41MDEyLDIxLjM2NCBDMjEuMzIzMiwyMS4zNTkgMjEuMTU1MiwyMS4zNDggMjAuOTc5MiwyMS4zNCBDMjAuNzAwMiwyMS4zMjggMjAuNDE3MiwyMS4zMTggMjAuMTQ1MiwyMS4zMDEgQzE5Ljk2NTIsMjEuMjkgMTkuNzk1MiwyMS4yNzQgMTkuNjE5MiwyMS4yNjEgQzE5LjM2NTIsMjEuMjQyIDE5LjEwNzIsMjEuMjI0IDE4Ljg2MzIsMjEuMjAxIEMxOC42ODgyLDIxLjE4NSAxOC41MjUyLDIxLjE2NCAxOC4zNTUyLDIxLjE0NiBDMTguMTIzMiwyMS4xMjEgMTcuODg2MiwyMS4wOTcgMTcuNjYxMiwyMS4wNjkgQzE3LjQ4ODIsMjEuMDQ3IDE3LjMyNzIsMjEuMDIxIDE3LjE1OTIsMjAuOTk4IEMxNi45NTAyLDIwLjk2OCAxNi43MzcyLDIwLjk0IDE2LjUzNjIsMjAuOTA4IEMxNi4zNzEyLDIwLjg4MSAxNi4yMTcyLDIwLjg1MiAxNi4wNTYyLDIwLjgyMyBDMTUuODY4MiwyMC43OTEgMTUuNjc2MiwyMC43NTggMTUuNDk2MiwyMC43MjMgQzE1LjMzODIsMjAuNjkyIDE1LjE5MjIsMjAuNjU5IDE1LjA0MTIsMjAuNjI2IEMxNC44NzEyLDIwLjU5IDE0LjY5NzIsMjAuNTU1IDE0LjUzNjIsMjAuNTE4IEMxNC4zOTEyLDIwLjQ4NCAxNC4yNjAyLDIwLjQ0OCAxNC4xMjIyLDIwLjQxNCBDMTMuOTY4MiwyMC4zNzUgMTMuODA5MiwyMC4zMzYgMTMuNjYzMiwyMC4yOTYgQzEzLjUyOTIsMjAuMjYgMTMuNDA3MiwyMC4yMjIgMTMuMjgwMiwyMC4xODQgQzEzLjE0NTIsMjAuMTQ0IDEzLjAwNjIsMjAuMTA0IDEyLjg3OTIsMjAuMDY0IEMxMi43NTkyLDIwLjAyNSAxMi42NTEyLDE5Ljk4NiAxMi41MzgyLDE5Ljk0NyBDMTIuNDE4MiwxOS45MDYgMTIuMjk0MiwxOS44NjUgMTIuMTgxMiwxOS44MjMgQzEyLjA3NzIsMTkuNzg0IDExLjk4NTIsMTkuNzQ0IDExLjg4NzIsMTkuNzA1IEMxMS43ODQyLDE5LjY2MyAxMS42NzYyLDE5LjYyMSAxMS41ODAyLDE5LjU3OSBDMTEuNDkwMiwxOS41NCAxMS40MTIyLDE5LjUgMTEuMzMwMiwxOS40NjEgQzExLjI0MjIsMTkuNDE5IDExLjE0OTIsMTkuMzc3IDExLjA2OTIsMTkuMzM1IEMxMC45OTYyLDE5LjI5NyAxMC45MzQyLDE5LjI1OSAxMC44NjkyLDE5LjIyMSBDMTAuNzk2MiwxOS4xOCAxMC43MjAyLDE5LjEzOCAxMC42NTYyLDE5LjA5NyBDMTAuNTk5MiwxOS4wNiAxMC41NTMyLDE5LjAyNCAxMC41MDQyLDE4Ljk4OCBDMTAuNDQ3MiwxOC45NDcgMTAuMzg4MiwxOC45MDYgMTAuMzQyMiwxOC44NjcgQzEwLjMwMTIsMTguODMzIDEwLjI3MDIsMTguNzk5IDEwLjIzNzIsMTguNzY2IEMxMC4xOTgyLDE4LjcyNyAxMC4xNTYyLDE4LjY4OCAxMC4xMjgyLDE4LjY1IEMxMC4xMDIyLDE4LjYxOSAxMC4wODkyLDE4LjU4OSAxMC4wNzEyLDE4LjU1OSBDMTAuMDUwMiwxOC41MjIgMTAuMDI2MiwxOC40ODUgMTAuMDE1MiwxOC40NSBMMTAuMDAzMiwxOC4zNTQgQzEwLjE0NTIsMTcuMzI2IDE1LjI2MjIsMTQuOTIyIDIyLjkyODIsMTQuOTIyIEwyMi45MjgyLDE0LjkyMiBaIE0zOS42NjkyLDMxLjAxNyBDMzkuNDk4MiwzMC4xIDM4LjU1MzIsMjkuMTk0IDM2LjU2OTIsMjguMDQzIEwzNy44MTIyLDE4LjgxNyBMMzcuODEyMiwxOC44MTYgTDM3LjgxMjIsMTguODE2IEwzNy44NTAyLDE4LjUyOSBDMzcuODU2MiwxOC40ODUgMzcuODU5MiwxOC40NDEgMzcuODU5MiwxOC4zOTcgQzM3Ljg1OTIsMTUuMTIzIDMwLjEzOTIsMTIuOTIyIDIyLjkyODIsMTIuOTIyIEMxNS43MTkyLDEyLjkyMiA4LjAwMDIsMTUuMTIzIDguMDAwMiwxOC4zOTcgQzguMDAwMiwxOC40NDEgOC4wMDMyLDE4LjQ4NSA4LjAwOTIsMTguNTI5IEw4LjA0NzIsMTguODE2IEw4LjA0NzIsMTguODE2IEw4LjA0NzIsMTguODE3IEwxMS4xNjQyLDQxLjk2MiBDMTEuMjg5Miw0NC44NjcgMTguMjQxMiw0NS45MjQgMjIuOTI4Miw0NS45MjQgQzI1LjM4ODIsNDUuOTI0IDI3Ljg1OTIsNDUuNjY2IDI5Ljg4NjIsNDUuMTk4IEMzMC43MDgyLDQ1LjAwOCAzMS40NDUyLDQ0Ljc4NyAzMi4wNzcyLDQ0LjUzNyBDMzMuNzcyMiw0My44NjYgMzQuNjUzMiw0Mi45OTkgMzQuNjk1Miw0MS45NjEgTDM1LjkzODIsMzIuNzMxIEMzNi41NTMyLDMyLjg0NiAzNy4wOTcyLDMyLjkwNyAzNy41NTkyLDMyLjkwNyBDMzguNDA5MiwzMi45MDcgMzguOTk4MiwzMi43MTIgMzkuMzI1MiwzMi4zMjIgQzM5LjYzNTIsMzEuOTU0IDM5Ljc1NzIsMzEuNDkxIDM5LjY2OTIsMzEuMDE3IEwzOS42NjkyLDMxLjAxNyBaIE0xMi42MjEyLDEzLjQ4MSBMMTAuNjIxMiwxMy40ODEgTDEwLjYyMTIsMTAuODYxIEMxMC42MjEyLDEwLjMwOSAxMS4wNjgyLDkuODYxIDExLjYyMTIsOS44NjEgTDM0LjMzMDIsOS44NjEgQzM0Ljg4MzIsOS44NjEgMzUuMzMwMiwxMC4zMDkgMzUuMzMwMiwxMC44NjEgTDM1LjMzMDIsMTMuNDgxIEwzMy4zMzAyLDEzLjQ4MSBMMzMuMzMwMiwxMS44NjEgTDEyLjYyMTIsMTEuODYxIEwxMi42MjEyLDEzLjQ4MSBaIE0xNi4wOTUyLDQgTDI5Ljg1NTIsNCBMMzIuMDQ0Miw2LjM2NyBMMTMuOTA3Miw2LjM2NyBMMTYuMDk1Miw0IFogTTExLjYyMTIsOC4zNjcgTDM0LjMzMDIsOC4zNjcgQzM0LjcyNzIsOC4zNjcgMzUuMDg3Miw4LjEzMiAzNS4yNDYyLDcuNzY4IEMzNS40MDUyLDcuNDA0IDM1LjMzNDIsNi45OCAzNS4wNjQyLDYuNjg4IEwzMS4wMjcyLDIuMzIxIEMzMC44MzgyLDIuMTE2IDMwLjU3MjIsMiAzMC4yOTMyLDIgTDE1LjY1ODIsMiBDMTUuMzc5MiwyIDE1LjExMzIsMi4xMTYgMTQuOTI0MiwyLjMyMSBMMTAuODg3Miw2LjY4OCBDMTAuNjE3Miw2Ljk4IDEwLjU0NjIsNy40MDQgMTAuNzA1Miw3Ljc2OCBDMTAuODY0Miw4LjEzMiAxMS4yMjMyLDguMzY3IDExLjYyMTIsOC4zNjcgTDExLjYyMTIsOC4zNjcgWiIgaWQ9IkFXUy1BbWF6b24tRWxhc3RpYy1CbG9jay1TdG9yZV9TbmFwc2hvdF9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjN0FBMTE2Ij48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt="">EBS スナップショット</span></th><td>EBS ボリュームに書き込まれたデータ。取った時点の状態を、新しいボリュームに復元できる</td><td class="c"><span class="yes">取れる</span></td></tr>
+      <tr><th scope="row">メモリイメージ</th><td>アプリケーションや OS がメモリに持っているデータ。EBS スナップショットが捉えるのは、ボリュームに書き込まれたデータだけ</td><td class="c"><span class="no">取れない</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>ログも証拠になる。調査に関係しうるデータには、サービスとコントロールプレーンのログ（CloudTrail、S3 のデータイベント、VPC Flow Logs）、データ（S3 のメタデータとオブジェクト）、リソース（データベース、EC2 インスタンス）がある。フォレンジックの収集の段階では、CloudTrail、AWS Config、VPC Flow Logs、ホストのログと、スナップショット、バックアップ、メモリダンプを集める。</p>
+    <p>調査のために EC2 インスタンスを残す必要があるなら、インスタンスを削除する前に EBS スナップショットを作る。</p>
+    <div class="point"><p>「メモリにだけ存在するマルウェア」「揮発性のデータ」という言葉が出たら、停止や隔離の前にメモリを取得する選択肢を選ぶ。</p></div>
+    <div class="trap"><p>「まず停止して被害を止める」はメモリの証拠を失う。「インスタンスにログインして調べる」は証拠を書き換える。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/whitepapers/latest/aws-security-incident-response-guide/collect-relevant-artifacts.html">Collect relevant artifacts</a>、<a href="https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_incident_response_prepare_forensic.html">SEC10-BP03 Prepare forensic capabilities</a>、<a href="https://docs.aws.amazon.com/whitepapers/latest/aws-security-incident-response-guide/destination-containment.html">Destination containment</a>、<a href="https://docs.aws.amazon.com/whitepapers/latest/aws-security-incident-response-guide/eradication.html">Eradication</a>（確認 2026-12-26）</p>
+    <p class="origin"><a href="../../domains/d2-incident-response/task-2-2.html#t-2-2-evidence">分野 2 のページで見る</a></p>
+  </section>
+
+  <section class="topic" id="t-2-1-forensics-orchestrator" data-skills="2.1.4" data-note="ir-automated-remediation">
+    <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtU3RlcC1GdW5jdGlvbnNfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLVN0ZXAtRnVuY3Rpb25zXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQXBwbGljYXRpb24tSW50ZWdyYXRpb24iIGZpbGw9IiNFNzE1N0IiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTM3LDM0IEw1MiwzNCBMNTIsMzAgTDM3LDMwIEwzNywzNCBaIE01MywyOCBMMzYsMjggQzM1LjQ0NywyOCAzNSwyOC40NDggMzUsMjkgTDM1LDM1IEMzNSwzNS41NTIgMzUuNDQ3LDM2IDM2LDM2IEw1MywzNiBDNTMuNTUzLDM2IDU0LDM1LjU1MiA1NCwzNSBMNTQsMjkgQzU0LDI4LjQ0OCA1My41NTMsMjggNTMsMjggTDUzLDI4IFogTTM0LjUsNDkuNSBDMzQuNSw1MC44NzggMzMuMzc5LDUyIDMyLDUyIEMzMC42MjEsNTIgMjkuNSw1MC44NzggMjkuNSw0OS41IEMyOS41LDQ4LjEyMiAzMC42MjEsNDcgMzIsNDcgQzMzLjM3OSw0NyAzNC41LDQ4LjEyMiAzNC41LDQ5LjUgTDM0LjUsNDkuNSBaIE0xMiwzOCBMMTIsMzUgTDI1LDM1IEwyNSwzOCBMMjAsMzggTDE4LDM4IEwxMiwzOCBaIE0xMiwyOSBMMTIsMjYgTDE4LDI2IEwyMCwyNiBMMjUsMjYgTDI1LDI5IEwxMiwyOSBaIE0yOS41LDE0LjUgQzI5LjUsMTMuMTIyIDMwLjYyMSwxMiAzMiwxMiBDMzMuMzc5LDEyIDM0LjUsMTMuMTIyIDM0LjUsMTQuNSBDMzQuNSwxNS44NzggMzMuMzc5LDE3IDMyLDE3IEMzMC42MjEsMTcgMjkuNSwxNS44NzggMjkuNSwxNC41IEwyOS41LDE0LjUgWiBNNDQsNDIgTDIwLDQyIEwyMCw0MCBMMjYsNDAgQzI2LjU1Myw0MCAyNywzOS41NTIgMjcsMzkgTDI3LDM0IEMyNywzMy40NDggMjYuNTUzLDMzIDI2LDMzIEwyMCwzMyBMMjAsMzEgTDI2LDMxIEMyNi41NTMsMzEgMjcsMzAuNTUyIDI3LDMwIEwyNywyNSBDMjcsMjQuNDQ4IDI2LjU1MywyNCAyNiwyNCBMMjAsMjQgTDIwLDIyIEw0NCwyMiBMNDQsMjYgTDQ2LDI2IEw0NiwyMSBDNDYsMjAuNDQ4IDQ1LjU1MywyMCA0NSwyMCBMMzMsMjAgTDMzLDE4Ljg3OSBDMzUsMTguNDIyIDM2LjUsMTYuNjM3IDM2LjUsMTQuNSBDMzYuNSwxMi4wMTkgMzQuNDgxLDEwIDMyLDEwIEMyOS41MTksMTAgMjcuNSwxMi4wMTkgMjcuNSwxNC41IEMyNy41LDE2LjYzNyAyOSwxOC40MjIgMzEsMTguODc5IEwzMSwyMCBMMTksMjAgQzE4LjQ0NywyMCAxOCwyMC40NDggMTgsMjEgTDE4LDI0IEwxMSwyNCBDMTAuNDQ3LDI0IDEwLDI0LjQ0OCAxMCwyNSBMMTAsMzAgQzEwLDMwLjU1MiAxMC40NDcsMzEgMTEsMzEgTDE4LDMxIEwxOCwzMyBMMTEsMzMgQzEwLjQ0NywzMyAxMCwzMy40NDggMTAsMzQgTDEwLDM5IEMxMCwzOS41NTIgMTAuNDQ3LDQwIDExLDQwIEwxOCw0MCBMMTgsNDMgQzE4LDQzLjU1MiAxOC40NDcsNDQgMTksNDQgTDMxLDQ0IEwzMSw0NS4xMjEgQzI5LDQ1LjU3OCAyNy41LDQ3LjM2MyAyNy41LDQ5LjUgQzI3LjUsNTEuOTgxIDI5LjUxOSw1NCAzMiw1NCBDMzQuNDgxLDU0IDM2LjUsNTEuOTgxIDM2LjUsNDkuNSBDMzYuNSw0Ny4zNjMgMzUsNDUuNTc4IDMzLDQ1LjEyMSBMMzMsNDQgTDQ1LDQ0IEM0NS41NTMsNDQgNDYsNDMuNTUyIDQ2LDQzIEw0NiwzOCBMNDQsMzggTDQ0LDQyIFoiIGlkPSJBV1NfU3RlcF9GdW5jdGlvbnNfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">Automated Forensics Orchestrator は、取得と隔離を自動でつなぐ</h3>
+    <p><span class="tag">2.1.4</span></p>
+    <p class="gist">自分でデプロイするガイダンス。検出結果をきっかけに、振り分けの結果に応じてメモリとディスクの取得とインスタンスの隔離を行い、調査を始める。</p>
+    <figure class="diagram">
+      <ol class="seq" data-actors="Security Hub|EventBridge|Step Functions|対象の EC2 インスタンス" data-icons="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtU2VjdXJpdHktSHViXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FXUy1TZWN1cml0eS1IdWJfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9TZWN1cml0eS1JZGVudGl0eS1Db21wbGlhbmNlIiBmaWxsPSIjREQzNDRDIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0zMi43NTksMzYuMTU2IEwzMi43NTksMjguOTIgTDM0Ljc1OSwyOS45MiBMMzQuNzYsMzMuMzI1IEMzNC43NTUsMzMuNDMgMzQuNjIsMzUuNTc3IDMyLjc1OSwzNi4xNTYgTTI4Ljc1OSwzMy4zNjQgTDI4Ljc1OSwyOS45MiBMMzAuNzU5LDI4LjkyIEwzMC43NTksMzYuMTU2IEMyOC45NTgsMzUuNTk4IDI4Ljc3NCwzMy41OCAyOC43NTksMzMuMzY0IE0zNi4yMDYsMjguNDA3IEwzMi4yMDYsMjYuNDA3IEMzMS45MjUsMjYuMjY2IDMxLjU5MywyNi4yNjYgMzEuMzEyLDI2LjQwNyBMMjcuMzEyLDI4LjQwNyBDMjYuOTczLDI4LjU3NiAyNi43NTksMjguOTIzIDI2Ljc1OSwyOS4zMDIgTDI2Ljc2LDMzLjQxMyBDMjYuODQ0LDM1LjEwNCAyNy45OTYsMzguMzAyIDMxLjc1OSwzOC4zMDIgQzM1LjUyMSwzOC4zMDIgMzYuNjc0LDM1LjExMiAzNi43NTksMzMuMzc1IEwzNi43NTksMjkuMzAyIEMzNi43NTksMjguOTIzIDM2LjU0NSwyOC41NzYgMzYuMjA2LDI4LjQwNyBNNDYuMTg0LDQzLjI4MSBDNDQuOTUsNDMuMjgxIDQzLjk0Nyw0Mi4yNzggNDMuOTQ3LDQxLjA0NSBDNDMuOTQ3LDM5LjgxMSA0NC45NSwzOC44MDggNDYuMTg0LDM4LjgwOCBDNDcuNDE3LDM4LjgwOCA0OC40MiwzOS44MTEgNDguNDIsNDEuMDQ1IEM0OC40Miw0Mi4yNzggNDcuNDE3LDQzLjI4MSA0Ni4xODQsNDMuMjgxIE0zMS43NTksNDAuMDQ1IEMyNy42OTMsNDAuMDQ1IDI0LjM4NSwzNi43MDMgMjQuMzg1LDMyLjU5NiBDMjQuMzg1LDI4LjQ4OSAyNy42OTMsMjUuMTQ4IDMxLjc1OSwyNS4xNDggQzM1LjkwNiwyNS4xNDggMzkuMjgxLDI4LjQ4OSAzOS4yODEsMzIuNTk2IEMzOS4yODEsMzYuNzAzIDM1LjkwNiw0MC4wNDUgMzEuNzU5LDQwLjA0NSBNMzMuOTk1LDQ5LjM2NiBDMzMuOTk1LDUwLjU5OSAzMi45OTIsNTEuNjAzIDMxLjc1OSw1MS42MDMgQzMwLjUyNiw1MS42MDMgMjkuNTIzLDUwLjU5OSAyOS41MjMsNDkuMzY2IEMyOS41MjMsNDguMTMzIDMwLjUyNiw0Ny4xMyAzMS43NTksNDcuMTMgQzMyLjk5Miw0Ny4xMyAzMy45OTUsNDguMTMzIDMzLjk5NSw0OS4zNjYgTTI5LjUyMywxNS4yMzcgQzI5LjUyMywxNC4wMDQgMzAuNTI2LDEzIDMxLjc1OSwxMyBDMzIuOTkyLDEzIDMzLjk5NSwxNC4wMDQgMzMuOTk1LDE1LjIzNyBDMzMuOTk1LDE2LjQ3IDMyLjk5MiwxNy40NzMgMzEuNzU5LDE3LjQ3MyBDMzAuNTI2LDE3LjQ3MyAyOS41MjMsMTYuNDcgMjkuNTIzLDE1LjIzNyBNMTcuMjM3LDQyLjM0NyBDMTYuMDAzLDQyLjM0NyAxNSw0MS4zNDQgMTUsNDAuMTExIEMxNSwzOC44NzggMTYuMDAzLDM3Ljg3NSAxNy4yMzcsMzcuODc1IEMxOC40NywzNy44NzUgMTkuNDczLDM4Ljg3OCAxOS40NzMsNDAuMTExIEMxOS40NzMsNDEuMzQ0IDE4LjQ3LDQyLjM0NyAxNy4yMzcsNDIuMzQ3IE0xOC4wNzcsMjYuMTg2IEMxNi44NDQsMjYuMTg2IDE1Ljg0MSwyNS4xODIgMTUuODQxLDIzLjk0OSBDMTUuODQxLDIyLjcxNyAxNi44NDQsMjEuNzEzIDE4LjA3NywyMS43MTMgQzE5LjMxMSwyMS43MTMgMjAuMzE0LDIyLjcxNyAyMC4zMTQsMjMuOTQ5IEMyMC4zMTQsMjUuMTgyIDE5LjMxMSwyNi4xODYgMTguMDc3LDI2LjE4NiBNNDYuMjgxLDIxLjEwNiBDNDcuNTE1LDIxLjEwNiA0OC41MTgsMjIuMTA5IDQ4LjUxOCwyMy4zNDIgQzQ4LjUxOCwyNC41NzUgNDcuNTE1LDI1LjU3OCA0Ni4yODEsMjUuNTc4IEM0NS4wNDgsMjUuNTc4IDQ0LjA0NSwyNC41NzUgNDQuMDQ1LDIzLjM0MiBDNDQuMDQ1LDIyLjEwOSA0NS4wNDgsMjEuMTA2IDQ2LjI4MSwyMS4xMDYgTTQ2LjE4NCwzNi44MDggQzQ1LjA4MSwzNi44MDggNDQuMDg1LDM3LjI0MSA0My4zMzEsMzcuOTM0IEw0MC41ODksMzYuMTE3IEM0MS4wMzEsMzUuMDI4IDQxLjI4MSwzMy44NDEgNDEuMjgxLDMyLjU5NiBDNDEuMjgxLDMwLjk2MSA0MC44NiwyOS40MjMgNDAuMTIsMjguMDggTDQzLjIyOSwyNi4yNjUgQzQ0LDI3LjA3MSA0NS4wOCwyNy41NzggNDYuMjgxLDI3LjU3OCBDNDguNjE3LDI3LjU3OCA1MC41MTgsMjUuNjc4IDUwLjUxOCwyMy4zNDIgQzUwLjUxOCwyMS4wMDYgNDguNjE3LDE5LjEwNiA0Ni4yODEsMTkuMTA2IEM0My45NDYsMTkuMTA2IDQyLjA0NSwyMS4wMDYgNDIuMDQ1LDIzLjM0MiBDNDIuMDQ1LDIzLjc1NyA0Mi4xMjQsMjQuMTUgNDIuMjM2LDI0LjUzIEwzOC45NjUsMjYuNDM4IEMzNy40MjMsMjQuNjY0IDM1LjIzNCwyMy40NTkgMzIuNzU5LDIzLjIwMSBMMzIuNzU5LDE5LjM0MiBDMzQuNjEyLDE4Ljg4OSAzNS45OTUsMTcuMjI3IDM1Ljk5NSwxNS4yMzcgQzM1Ljk5NSwxMi45MDEgMzQuMDk1LDExIDMxLjc1OSwxMSBDMjkuNDIzLDExIDI3LjUyMywxMi45MDEgMjcuNTIzLDE1LjIzNyBDMjcuNTIzLDE3LjIyNyAyOC45MDYsMTguODg5IDMwLjc1OSwxOS4zNDIgTDMwLjc1OSwyMy4yMDQgQzI4LjE2MSwyMy40ODMgMjUuODg0LDI0Ljg0IDI0LjM2MSwyNi44MTYgTDIyLjA2NywyNS4zMiBDMjIuMjE2LDI0Ljg4NyAyMi4zMTQsMjQuNDMxIDIyLjMxNCwyMy45NDkgQzIyLjMxNCwyMS42MTQgMjAuNDEzLDE5LjcxMyAxOC4wNzcsMTkuNzEzIEMxNS43NDEsMTkuNzEzIDEzLjg0MSwyMS42MTQgMTMuODQxLDIzLjk0OSBDMTMuODQxLDI2LjI4NSAxNS43NDEsMjguMTg2IDE4LjA3NywyOC4xODYgQzE5LjIwOSwyOC4xODYgMjAuMjM0LDI3LjczMyAyMC45OTQsMjcuMDA4IEwyMy4zMTUsMjguNTIxIEMyMi43MjUsMjkuNzU3IDIyLjM4NSwzMS4xMzUgMjIuMzg1LDMyLjU5NiBDMjIuMzg1LDMzLjY5NSAyMi41ODEsMzQuNzQ2IDIyLjkyNSwzNS43MjggTDIwLjMxMiwzNy4yMTUgQzE5LjUzOCwzNi4zOTQgMTguNDUsMzUuODc1IDE3LjIzNywzNS44NzUgQzE0LjkwMSwzNS44NzUgMTMsMzcuNzc1IDEzLDQwLjExMSBDMTMsNDIuNDQ3IDE0LjkwMSw0NC4zNDcgMTcuMjM3LDQ0LjM0NyBDMTkuNTcyLDQ0LjM0NyAyMS40NzMsNDIuNDQ3IDIxLjQ3Myw0MC4xMTEgQzIxLjQ3MywzOS43MDggMjEuMzk5LDM5LjMyNiAyMS4yOTMsMzguOTU3IEwyMy43ODUsMzcuNTM5IEMyNS4yNzIsMzkuOTY3IDI3LjgwOSw0MS42NzIgMzAuNzU5LDQxLjk4OSBMMzAuNzU5LDQ1LjI2MSBDMjguOTA2LDQ1LjcxNCAyNy41MjMsNDcuMzc2IDI3LjUyMyw0OS4zNjYgQzI3LjUyMyw1MS43MDIgMjkuNDIzLDUzLjYwMyAzMS43NTksNTMuNjAzIEMzNC4wOTUsNTMuNjAzIDM1Ljk5NSw1MS43MDIgMzUuOTk1LDQ5LjM2NiBDMzUuOTk1LDQ3LjM3NiAzNC42MTIsNDUuNzE0IDMyLjc1OSw0NS4yNjEgTDMyLjc1OSw0MS45OTEgQzM1LjYxOCw0MS42OTQgMzguMTA1LDQwLjEzNiAzOS42NDMsMzcuODg5IEw0Mi4yMTksMzkuNTk2IEM0Mi4wNTIsNDAuMDUgNDEuOTQ3LDQwLjUzNCA0MS45NDcsNDEuMDQ1IEM0MS45NDcsNDMuMzgxIDQzLjg0OCw0NS4yODEgNDYuMTg0LDQ1LjI4MSBDNDguNTIsNDUuMjgxIDUwLjQyLDQzLjM4MSA1MC40Miw0MS4wNDUgQzUwLjQyLDM4LjcwOCA0OC41MiwzNi44MDggNDYuMTg0LDM2LjgwOCIgaWQ9IkFXUy1TZWN1cml0eS1IdWJfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRXZlbnRCcmlkZ2VfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUV2ZW50QnJpZGdlXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQXBwbGljYXRpb24tSW50ZWdyYXRpb24iIGZpbGw9IiNFNzE1N0IiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTQzLjI2MTc3NTIsNTIgQzQxLjY5NjExNDcsNTIgNDAuNDIyNjMwMiw1MC43MzYgNDAuNDIyNjMwMiw0OS4xODIgQzQwLjQyMjYzMDIsNDcuNjI4IDQxLjY5NjExNDcsNDYuMzY0IDQzLjI2MTc3NTIsNDYuMzY0IEM0NC44Mjc0MzU3LDQ2LjM2NCA0Ni4xMDA5MjAyLDQ3LjYyOCA0Ni4xMDA5MjAyLDQ5LjE4MiBDNDYuMTAwOTIwMiw1MC43MzYgNDQuODI3NDM1Nyw1MiA0My4yNjE3NzUyLDUyIEw0My4yNjE3NzUyLDUyIFogTTM2LjU0Mzc0MTUsMzkgTDI4LjQwMDA5MDIsMzkgTDI0LjMyNzc2MDgsMzIgTDI4LjQwMDA5MDIsMjUgTDM2LjU0Mzc0MTUsMjUgTDQwLjYxNjA3MDksMzIgTDM2LjU0Mzc0MTUsMzkgWiBNMjIuNzQ1OTgwMiwxNy42MzYgQzIxLjE4MDMxOTcsMTcuNjM2IDE5LjkwNTgyNzcsMTYuMzcyIDE5LjkwNTgyNzcsMTQuODE4IEMxOS45MDU4Mjc3LDEzLjI2NCAyMS4xODAzMTk3LDEyIDIyLjc0NTk4MDIsMTIgQzI0LjMxMDYzMzMsMTIgMjUuNTg1MTI1MywxMy4yNjQgMjUuNTg1MTI1MywxNC44MTggQzI1LjU4NTEyNTMsMTYuMzcyIDI0LjMxMDYzMzMsMTcuNjM2IDIyLjc0NTk4MDIsMTcuNjM2IEwyMi43NDU5ODAyLDE3LjYzNiBaIE00My4yNjE3NzUyLDQ0LjM2NCBDNDIuNzE5NzM4Myw0NC4zNjQgNDIuMjA2OTE5LDQ0LjQ3MyA0MS43MTkyODcyLDQ0LjYzNiBMMzguNjE2MTc2MywzOS40MzggTDQyLjY1MjIzNTUsMzIuNSBDNDIuODMxNTcxMiwzMi4xOSA0Mi44MzE1NzEyLDMxLjgxIDQyLjY1MjIzNTUsMzEuNSBMMzcuOTk3NTY5MSwyMy41IEMzNy44MTgyMzM1LDIzLjE5IDM3LjQ4NTc1NzMsMjMgMzcuMTI1MDcxLDIzIEwyOC44MDEwNzY2LDIzIEwyNi4wMjQzOTY4LDE4LjM0OSBDMjYuOTg2NTYyNywxNy40NjggMjcuNjAwMTMyNCwxNi4yMTcgMjcuNjAwMTMyNCwxNC44MTggQzI3LjYwMDEzMjQsMTIuMTYyIDI1LjQyMjkxNzIsMTAgMjIuNzQ1OTgwMiwxMCBDMjAuMDY4MDM1OCwxMCAxNy44OTA4MjA2LDEyLjE2MiAxNy44OTA4MjA2LDE0LjgxOCBDMTcuODkwODIwNiwxNy40NzUgMjAuMDY4MDM1OCwxOS42MzYgMjIuNzQ1OTgwMiwxOS42MzYgQzIzLjI4ODAxNzIsMTkuNjM2IDIzLjgwMDgzNjUsMTkuNTI3IDI0LjI4ODQ2ODIsMTkuMzY0IEwyNi44NTM1NzIyLDIzLjY1OSBMMjIuMjkyNjAzNiwzMS41IEMyMi4xMTIyNjA1LDMxLjgxIDIyLjExMjI2MDUsMzIuMTkgMjIuMjkyNjAzNiwzMi41IEwyNi45NDYyNjI2LDQwLjUgQzI3LjEyNTU5ODIsNDAuODEgMjcuNDU4MDc0NCw0MSAyNy44MTg3NjA3LDQxIEwzNy4xMjUwNzEsNDEgQzM3LjE1MTI2NjEsNDEgMzcuMTc1NDQ2Miw0MC45OTIgMzcuMTk5NjI2Myw0MC45OSBMMzkuOTgzMzU4Niw0NS42NTEgQzM5LjAyMTE5MjcsNDYuNTMyIDM4LjQwNzYyMzEsNDcuNzgzIDM4LjQwNzYyMzEsNDkuMTgyIEMzOC40MDc2MjMxLDUxLjgzOCA0MC41ODQ4MzgyLDU0IDQzLjI2MTc3NTIsNTQgQzQ1LjkzODcxMjIsNTQgNDguMTE1OTI3Myw1MS44MzggNDguMTE1OTI3Myw0OS4xODIgQzQ4LjExNTkyNzMsNDYuNTI1IDQ1LjkzODcxMjIsNDQuMzY0IDQzLjI2MTc3NTIsNDQuMzY0IEw0My4yNjE3NzUyLDQ0LjM2NCBaIE00Ny45MzM1NjkyLDI1LjYzNiBDNDYuMzY3OTA4NywyNS42MzYgNDUuMDkzNDE2NywyNC4zNzIgNDUuMDkzNDE2NywyMi44MTggQzQ1LjA5MzQxNjcsMjEuMjY0IDQ2LjM2NzkwODcsMjAgNDcuOTMzNTY5MiwyMCBDNDkuNDk4MjIyMiwyMCA1MC43NzI3MTQyLDIxLjI2NCA1MC43NzI3MTQyLDIyLjgxOCBDNTAuNzcyNzE0MiwyNC4zNzIgNDkuNDk4MjIyMiwyNS42MzYgNDcuOTMzNTY5MiwyNS42MzYgTDQ3LjkzMzU2OTIsMjUuNjM2IFogTTUwLjk3OTI1MjUsMjYuNTM5IEM1Mi4wNzM0MDEzLDI1LjY1NSA1Mi43ODc3MjEzLDI0LjMyNSA1Mi43ODc3MjEzLDIyLjgxOCBDNTIuNzg3NzIxMywyMC4xNjIgNTAuNjEwNTA2MiwxOCA0Ny45MzM1NjkyLDE4IEM0Ny4yOTU4MTk0LDE4IDQ2LjY5MDMwOTgsMTguMTMgNDYuMTMzMTYwMywxOC4zNTMgTDQzLjQwNDg0MDcsMTQuNDMyIEM0My4yMTU0MywxNC4xNjIgNDIuOTA1MTE4OSwxNCA0Mi41NzQ2NTc4LDE0IEwzMy41MDcxMjU3LDE0IEwzMy41MDcxMjU3LDE2IEw0Mi4wNDY3MjU5LDE2IEw0NC40NTc2ODE5LDE5LjQ2NiBDNDMuNjA4MzU2NCwyMC4zMzQgNDMuMDc4NDA5NiwyMS41MTUgNDMuMDc4NDA5NiwyMi44MTggQzQzLjA3ODQwOTYsMjUuNDc1IDQ1LjI1NTYyNDcsMjcuNjM2IDQ3LjkzMzU2OTIsMjcuNjM2IEM0OC4zNjc4MDMyLDI3LjYzNiA0OC43ODE4ODcyLDI3LjU2MSA0OS4xODM4ODExLDI3LjQ1NCBMNTEuODI5NTg1NSwzMiBMNDcuOTgwOTIxOSwzOC42MTYgTDQ5LjcyNTkxOCwzOS42MTYgTDUzLjg2NDc0MjYsMzIuNSBDNTQuMDQ1MDg1OCwzMi4xOSA1NC4wNDUwODU4LDMxLjgxIDUzLjg2NDc0MjYsMzEuNSBMNTAuOTc5MjUyNSwyNi41MzkgWiBNMTcuNzA4NDYyNCw0My42MzYgQzE2LjE0MjgwMTksNDMuNjM2IDE0Ljg2ODMwOTksNDIuMzcyIDE0Ljg2ODMwOTksNDAuODE4IEMxNC44NjgzMDk5LDM5LjI2NCAxNi4xNDI4MDE5LDM4IDE3LjcwODQ2MjQsMzggQzE5LjI3MzExNTUsMzggMjAuNTQ3NjA3NSwzOS4yNjQgMjAuNTQ3NjA3NSw0MC44MTggQzIwLjU0NzYwNzUsNDIuMzcyIDE5LjI3MzExNTUsNDMuNjM2IDE3LjcwODQ2MjQsNDMuNjM2IEwxNy43MDg0NjI0LDQzLjYzNiBaIE0yMC42MjIxNjI3LDQ0LjY0NyBDMjEuNzkyODgxOSw0My43NjcgMjIuNTYyNjE0Niw0Mi4zODYgMjIuNTYyNjE0Niw0MC44MTggQzIyLjU2MjYxNDYsMzguMTYyIDIwLjM4NTM5OTQsMzYgMTcuNzA4NDYyNCwzNiBDMTcuMDA3MjQsMzYgMTYuMzQ0MzAyNiwzNi4xNTUgMTUuNzQyODIzLDM2LjQyMSBMMTMuMTcwNjY2NCwzMiBMMTcuNjQyOTc0NywyNC4zMTEgTDE1Ljg5Nzk3ODUsMjMuMzExIEwxMS4xMzQ1MDE3LDMxLjUgQzEwLjk1NTE2NjEsMzEuODEgMTAuOTU1MTY2MSwzMi4xOSAxMS4xMzQ1MDE3LDMyLjUgTDE0LjEwODY1MjIsMzcuNjE0IEMxMy4zMzc5MTIsMzguNDY4IDEyLjg1MzMwMjgsMzkuNTgzIDEyLjg1MzMwMjgsNDAuODE4IEMxMi44NTMzMDI4LDQzLjQ3NSAxNS4wMzA1MTgsNDUuNjM2IDE3LjcwODQ2MjQsNDUuNjM2IEMxOC4wNzYyMDEyLDQ1LjYzNiAxOC40MzA4NDI1LDQ1LjU4OCAxOC43NzQ0MDEyLDQ1LjUxMSBMMjEuNTk1NDExMiw0OS41NjggQzIxLjc4MzgxNDMsNDkuODM4IDIyLjA5MzExNzksNTAgMjIuNDI0NTg2Niw1MCBMMzEuNDkyMTE4Niw1MCBMMzEuNDkyMTE4Niw0OCBMMjIuOTU0NTMzNSw0OCBMMjAuNjIyMTYyNyw0NC42NDcgWiIgaWQ9IkFXUy1FdmVudEJyaWRnZV9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtU3RlcC1GdW5jdGlvbnNfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLVN0ZXAtRnVuY3Rpb25zXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQXBwbGljYXRpb24tSW50ZWdyYXRpb24iIGZpbGw9IiNFNzE1N0IiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTM3LDM0IEw1MiwzNCBMNTIsMzAgTDM3LDMwIEwzNywzNCBaIE01MywyOCBMMzYsMjggQzM1LjQ0NywyOCAzNSwyOC40NDggMzUsMjkgTDM1LDM1IEMzNSwzNS41NTIgMzUuNDQ3LDM2IDM2LDM2IEw1MywzNiBDNTMuNTUzLDM2IDU0LDM1LjU1MiA1NCwzNSBMNTQsMjkgQzU0LDI4LjQ0OCA1My41NTMsMjggNTMsMjggTDUzLDI4IFogTTM0LjUsNDkuNSBDMzQuNSw1MC44NzggMzMuMzc5LDUyIDMyLDUyIEMzMC42MjEsNTIgMjkuNSw1MC44NzggMjkuNSw0OS41IEMyOS41LDQ4LjEyMiAzMC42MjEsNDcgMzIsNDcgQzMzLjM3OSw0NyAzNC41LDQ4LjEyMiAzNC41LDQ5LjUgTDM0LjUsNDkuNSBaIE0xMiwzOCBMMTIsMzUgTDI1LDM1IEwyNSwzOCBMMjAsMzggTDE4LDM4IEwxMiwzOCBaIE0xMiwyOSBMMTIsMjYgTDE4LDI2IEwyMCwyNiBMMjUsMjYgTDI1LDI5IEwxMiwyOSBaIE0yOS41LDE0LjUgQzI5LjUsMTMuMTIyIDMwLjYyMSwxMiAzMiwxMiBDMzMuMzc5LDEyIDM0LjUsMTMuMTIyIDM0LjUsMTQuNSBDMzQuNSwxNS44NzggMzMuMzc5LDE3IDMyLDE3IEMzMC42MjEsMTcgMjkuNSwxNS44NzggMjkuNSwxNC41IEwyOS41LDE0LjUgWiBNNDQsNDIgTDIwLDQyIEwyMCw0MCBMMjYsNDAgQzI2LjU1Myw0MCAyNywzOS41NTIgMjcsMzkgTDI3LDM0IEMyNywzMy40NDggMjYuNTUzLDMzIDI2LDMzIEwyMCwzMyBMMjAsMzEgTDI2LDMxIEMyNi41NTMsMzEgMjcsMzAuNTUyIDI3LDMwIEwyNywyNSBDMjcsMjQuNDQ4IDI2LjU1MywyNCAyNiwyNCBMMjAsMjQgTDIwLDIyIEw0NCwyMiBMNDQsMjYgTDQ2LDI2IEw0NiwyMSBDNDYsMjAuNDQ4IDQ1LjU1MywyMCA0NSwyMCBMMzMsMjAgTDMzLDE4Ljg3OSBDMzUsMTguNDIyIDM2LjUsMTYuNjM3IDM2LjUsMTQuNSBDMzYuNSwxMi4wMTkgMzQuNDgxLDEwIDMyLDEwIEMyOS41MTksMTAgMjcuNSwxMi4wMTkgMjcuNSwxNC41IEMyNy41LDE2LjYzNyAyOSwxOC40MjIgMzEsMTguODc5IEwzMSwyMCBMMTksMjAgQzE4LjQ0NywyMCAxOCwyMC40NDggMTgsMjEgTDE4LDI0IEwxMSwyNCBDMTAuNDQ3LDI0IDEwLDI0LjQ0OCAxMCwyNSBMMTAsMzAgQzEwLDMwLjU1MiAxMC40NDcsMzEgMTEsMzEgTDE4LDMxIEwxOCwzMyBMMTEsMzMgQzEwLjQ0NywzMyAxMCwzMy40NDggMTAsMzQgTDEwLDM5IEMxMCwzOS41NTIgMTAuNDQ3LDQwIDExLDQwIEwxOCw0MCBMMTgsNDMgQzE4LDQzLjU1MiAxOC40NDcsNDQgMTksNDQgTDMxLDQ0IEwzMSw0NS4xMjEgQzI5LDQ1LjU3OCAyNy41LDQ3LjM2MyAyNy41LDQ5LjUgQzI3LjUsNTEuOTgxIDI5LjUxOSw1NCAzMiw1NCBDMzQuNDgxLDU0IDM2LjUsNTEuOTgxIDM2LjUsNDkuNSBDMzYuNSw0Ny4zNjMgMzUsNDUuNTc4IDMzLDQ1LjEyMSBMMzMsNDQgTDQ1LDQ0IEM0NS41NTMsNDQgNDYsNDMuNTUyIDQ2LDQzIEw0NiwzOCBMNDQsMzggTDQ0LDQyIFoiIGlkPSJBV1NfU3RlcF9GdW5jdGlvbnNfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==">
+        <li data-from="1" data-to="2">検出結果を送る</li>
+        <li data-from="2" data-to="3">指定したイベントで、ワークフローを起動する</li>
+        <li data-from="3" data-to="3">振り分ける（隔離と取得が必要かを判断する）</li>
+        <li data-from="3" data-to="4">メモリを取得して、S3 に保存する</li>
+        <li data-from="3" data-to="4">メモリと並行して、EBS スナップショットを取り、フォレンジック用のアカウントと共有する</li>
+        <li data-from="3" data-to="4">メモリの取得のあと、セキュリティグループで隔離する</li>
+      </ol>
+      <figcaption>4〜6 の矢印は対象のインスタンスへの操作を表す。取得と隔離は振り分けで必要と判断されたときに行われる。メモリの取得とディスクの取得は並行して始まる。順番が決まっているのは、メモリの取得と隔離のあいだ（メモリが先）で、隔離はスナップショットの共有を待たない。</figcaption>
+    </figure>
+    <p>Automated Forensics Orchestrator for Amazon EC2 は、AWS のマネージドサービスではなく、利用者が自分のアカウントにデプロイするガイダンス。EC2 インスタンスと、アタッチされたボリュームのデータを、フォレンジックの証拠として取得して調べるワークフローを組む。複数のアカウントと複数のリージョンに分散した EC2 インスタンスに対応し、EC2 インスタンスで動く EKS クラスターにも対応する。</p>
+    <p>振り分けでは、Security Hub のアクションから隔離が必要かを、インスタンスのタグから取得が必要かを判断する。隔離では新しいセキュリティグループを対象のインスタンスに付け、利用者・管理者・開発者のアクセスを取り除く。セキュリティグループによる隔離には、追跡されている既存の接続が切れないという制約がある（タスク 2.2 の「セキュリティグループを替えても、追跡中の接続は切れない」）。</p>
+    <p>取得が済むと、調査の Step Functions がフォレンジック用の AMI からインスタンスを起動する。S3 のメモリのデータを読み込み、スナップショットから作った EBS ボリュームをアタッチし、Systems Manager のドキュメント（Run Command）で調査を実行する。調査の詳細は SNS で通知される。</p>
+    <div class="point"><p>「検出されたら、人の手を待たずにメモリとディスクを取得し、インスタンスを隔離し、調査用の環境に証拠を運ぶ」がそろったら、Automated Forensics Orchestrator for Amazon EC2。</p></div>
+    <div class="trap"><p>図の「Security Hub」はガイダンスの文書の表記に合わせている。このガイダンスで取得した証拠が法廷で使えることを、AWS は保証していない。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/solutions/latest/automated-forensics-orchestrator-for-amazon-ec2/welcome.html">Automated Forensics Orchestrator for Amazon EC2 and EKS（概要）</a>、<a href="https://docs.aws.amazon.com/solutions/latest/automated-forensics-orchestrator-for-amazon-ec2/architecture-overview.html">Architecture overview（Automated Forensics Orchestrator for Amazon EC2）</a>（確認 2026-12-26）</p>
+    <p class="origin"><a href="../../domains/d2-incident-response/task-2-1.html#t-2-1-forensics-orchestrator">分野 2 のページで見る</a></p>
+  </section>
+
+  <section class="topic" id="t-5-1-inter-node" data-skills="5.1.3" data-note="encryption-in-transit-enforcement">
+    <h3>リソースどうしの通信はサービスごとの設定か Nitro で暗号化する</h3>
+    <p><span class="tag">5.1.3</span></p>
+    <p class="gist">VPC の中の通信にも暗号化の設計が要る。Nitro は条件を満たせば自動、EMR と SageMaker AI は設定で有効にする。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>どこの通信か</th><th>暗号化のしかた</th><th>条件・注意</th></tr></thead>
+      <tbody>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt="">EC2 インスタンス間</span></th><td>Nitro System が自動で暗号化する（設定は無い）</td><td>両端が対応するインスタンスタイプ。同じリージョンの、同じ VPC かピアリングした VPC。間に中継（ロードバランサー、Transit Gateway）を通らない</td></tr>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRU1SXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1FTVJfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9BbmFseXRpY3MiIGZpbGw9IiM4QzRGRkYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTUwLjE1MTc5NjYsMzguMTM5NDU3MiBDNDkuMDU0NzE4MiwzNy4wMzQ0MzE4IDQ3LjE0MjU4MTYsMzcuMDMzNDIzNiA0Ni4wNDQ1MDMyLDM4LjEzOTQ1NzIgQzQ0LjkxMjQyMjMsMzkuMjgwNzc5MSA0NC45MTI0MjIzLDQxLjEzODk1NiA0Ni4wNDQ1MDMyLDQyLjI4MDI3NzggQzQ3LjE0MjU4MTYsNDMuMzg3MzE5NyA0OS4wNTQ3MTgyLDQzLjM4NjMxMTUgNTAuMTUxNzk2Niw0Mi4yODAyNzc4IEM1MS4yODM4Nzc0LDQxLjEzODk1NiA1MS4yODM4Nzc0LDM5LjI4MDc3OTEgNTAuMTUxNzk2NiwzOC4xMzk0NTcyIEw1MC4xNTE3OTY2LDM4LjEzOTQ1NzIgWiBNNDEuMzQ1MTY3NSwzNy41Mzg1NDkyIEw0My42MDEzMjg3LDM4LjI1NzQyMDcgQzQzLjgxMDM0MzYsMzcuNzY4NDI2OCA0NC4xMDczNjQ4LDM3LjMxMjcwNDYgNDQuNDc5MzkxNCwzNi44OTkzMjgzIEw0My4wODYyOTE5LDM0LjIyNDQ4MTIgTDQxLjM0NTE2NzUsMzcuNTM4NTQ5MiBaIE0zOC40NTU5NjExLDM4LjczMzMwNzYgTDMwLjEwODM2NDksMzYuMDc0NTkyMiBDMjkuNDg3MzIwNSwzNy40NTg4OTg3IDI4LjU2OTI1NDksMzguNjc4ODYyOSAyNy40MjkxNzM1LDM5LjY0NTc2MDEgTDMxLjEzMTQzOCw0NC44MjYwNzA5IEMzMS44ODQ0OTE3LDQ0LjM3MDM0ODcgMzIuNzQwNTUyOSw0NC4xMTEyMzI0IDMzLjY0MDYxNzIsNDQuMTExMjMyNCBDMzQuMjY5NjYyMSw0NC4xMTEyMzI0IDM0Ljg3ODcwNTYsNDQuMjM2MjUzNSAzNS40NDY3NDYyLDQ0LjQ2MzEwNjMgTDM4LjQ1NTk2MTEsMzguNzMzMzA3NiBaIE0zNS42OTQ3NjM5LDQ2Ljk4NTcxIEMzNS4xNDU3MjQ3LDQ2LjQzMzE5NzMgMzQuNDE2NjcyNiw0Ni4xMjc3MDIxIDMzLjY0MDYxNzIsNDYuMTI3NzAyMSBDMzIuODY0NTYxOCw0Ni4xMjc3MDIxIDMyLjEzNTUwOTcsNDYuNDMyMTg5IDMxLjU4NzQ3MDUsNDYuOTg1NzEgQzMwLjQ1NTM4OTcsNDguMTI3MDMxOSAzMC40NTUzODk3LDQ5Ljk4NTIwODcgMzEuNTg3NDcwNSw1MS4xMjY1MzA2IEMzMi42ODQ1NDg5LDUyLjIzMjU2NDMgMzQuNTk2Njg1NSw1Mi4yMzM1NzI1IDM1LjY5NDc2MzksNTEuMTI2NTMwNiBDMzYuODI2ODQ0OCw0OS45ODUyMDg3IDM2LjgyNjg0NDgsNDguMTI3MDMxOSAzNS42OTQ3NjM5LDQ2Ljk4NTcxIEwzNS42OTQ3NjM5LDQ2Ljk4NTcxIFogTTIxLjAwMDcxNDMsNDAuMDAwNjU4OCBDMjUuNDEyMDI5NCw0MC4wMDA2NTg4IDI5LjAwMTI4NTgsMzYuMzgyMTAzOCAyOS4wMDEyODU4LDMxLjkzNDc3OTggQzI5LjAwMTI4NTgsMjcuNDg3NDU1OCAyNS40MTIwMjk0LDIzLjg2ODkwMDggMjEuMDAwNzE0MywyMy44Njg5MDA4IEMxNi41ODgzOTkyLDIzLjg2ODkwMDggMTMuMDAwMTQyOSwyNy40ODc0NTU4IDEzLjAwMDE0MjksMzEuOTM0Nzc5OCBDMTMuMDAwMTQyOSwzNi4zODIxMDM4IDE2LjU4ODM5OTIsNDAuMDAwNjU4OCAyMS4wMDA3MTQzLDQwLjAwMDY1ODggTDIxLjAwMDcxNDMsNDAuMDAwNjU4OCBaIE0yNy40MzkxNzQyLDI0LjIzMTg2NTQgQzI4LjU2ODI1NDksMjUuMTkyNzEzMiAyOS40NzgzMTk5LDI2LjQwMDU3ODYgMzAuMDk4MzY0MiwyNy43NzE3NzggTDM4LjM3OTk1NTcsMjUuMTkzNzIxNSBMMzUuNDMxNzQ1MSwxOS41Mzg1MzIxIEMzNC44Njg3MDQ5LDE5Ljc2MTM1MiAzNC4yNjQ2NjE4LDE5Ljg4NjM3MzEgMzMuNjQwNjE3MiwxOS44ODYzNzMxIEMzMi43MzM1NTI0LDE5Ljg4NjM3MzEgMzEuODcxNDkwOCwxOS42MjUyNDAzIDMxLjExNTQzNjgsMTkuMTYzNDY4NyBMMjcuNDM5MTc0MiwyNC4yMzE4NjU0IFogTTMxLjU4NzQ3MDUsMTcuMDExODk1NSBDMzIuNjg0NTQ4OSwxOC4xMTg5Mzc0IDM0LjU5NjY4NTUsMTguMTE4OTM3NCAzNS42OTQ3NjM5LDE3LjAxMTg5NTUgQzM2LjgyNjg0NDgsMTUuODcwNTczNiAzNi44MjY4NDQ4LDE0LjAxMzQwNSAzNS42OTQ3NjM5LDEyLjg3MTA3NDkgQzM1LjEyODcyMzUsMTIuMzAxNDIyMiAzNC4zODM2NzAzLDEyLjAxNTA4MzQgMzMuNjQwNjE3MiwxMi4wMTUwODM0IEMzMi44OTY1NjQsMTIuMDE1MDgzNCAzMi4xNTM1MTEsMTIuMzAxNDIyMiAzMS41ODc0NzA1LDEyLjg3MTA3NDkgQzMwLjQ1NTM4OTcsMTQuMDEzNDA1IDMwLjQ1NTM4OTcsMTUuODcwNTczNiAzMS41ODc0NzA1LDE3LjAxMTg5NTUgTDMxLjU4NzQ3MDUsMTcuMDExODk1NSBaIE0zMS4wMDE0Mjg3LDMxLjkzNDc3OTggQzMxLjAwMTQyODcsMzIuNzAxMDM4MyAzMC45MDg0MjIsMzMuNDQ1MTE1NyAzMC43NDc0MTA1LDM0LjE2Mjk3ODkgTDM5LjQwNzAyOTEsMzYuOTIxNTA5NSBMNDEuOTU5MjExNCwzMi4wNjE4MTc0IEwzOS4zMjYwMjMzLDI3LjAwOTU1MjUgTDMwLjc0MDQxLDI5LjY4MjM4MzEgQzMwLjkwNTQyMTgsMzAuNDA4MzEyMiAzMS4wMDE0Mjg3LDMxLjE1OTQ0NzIgMzEuMDAxNDI4NywzMS45MzQ3Nzk4IEwzMS4wMDE0Mjg3LDMxLjkzNDc3OTggWiBNNDEuMjcwMTYyMiwyNi40MDQ2MTE1IEw0My4wOTIyOTIzLDI5LjkwMTE3MDEgTDQ0LjgzNjQxNjksMjYuNTgwMDQ0NCBDNDQuNzY5NDEyMSwyNi41MTk1NTAzIDQ0LjY5NDQwNjcsMjYuNDc1MTg4IDQ0LjYzMDQwMjIsMjYuNDA5NjUyNyBMNDQuNjMwNDAyMiwyNi40MDk2NTI3IEM0NC4zNzEzODM3LDI2LjE0ODUxOTkgNDQuMTU1MzY4MiwyNS44NjQxOTc3IDQzLjk2NjM1NDcsMjUuNTY0NzUxOSBMNDEuMjcwMTYyMiwyNi40MDQ2MTE1IFogTTQ2LjA0NDUwMzIsMjQuOTg0MDA4NiBDNDcuMTc2NTg0LDI2LjEyNTMzMDUgNDkuMDE4NzE1NiwyNi4xMjQzMjIyIDUwLjE1MTc5NjYsMjQuOTg0MDA4NiBDNTEuMjgzODc3NCwyMy44NDE2Nzg1IDUxLjI4Mzg3NzQsMjEuOTg0NTA5OSA1MC4xNTE3OTY2LDIwLjg0MjE3OTggQzQ5LjAxODcxNTYsMTkuNzAxODY2MSA0Ny4xNzY1ODQsMTkuNjk5ODQ5NiA0Ni4wNDQ1MDMyLDIwLjg0MzE4OCBDNDQuOTEyNDIyMywyMS45ODQ1MDk5IDQ0LjkxMjQyMjMsMjMuODQxNjc4NSA0Ni4wNDQ1MDMyLDI0Ljk4NDAwODYgTDQ2LjA0NDUwMzIsMjQuOTg0MDA4NiBaIE01MS41NjU4OTc2LDM2LjcxMzgxMzEgQzUzLjQ3ODAzNDEsMzguNjQxNTU4MiA1My40NzgwMzQxLDQxLjc3ODE3NjkgNTEuNTY1ODk3Niw0My43MDU5MjIgQzUwLjYzOTgzMTQsNDQuNjM5NTQ3NCA0OS40MDg3NDM1LDQ1LjE1NDc1NTUgNDguMDk3NjQ5OCw0NS4xNTQ3NTU1IEM0Ni43ODg1NTYzLDQ1LjE1NDc1NTUgNDUuNTU2NDY4Myw0NC42Mzk1NDc0IDQ0LjYzMDQwMjIsNDMuNzA1OTIyIEM0My42ODIzMzQ1LDQyLjc1MTEyMzUgNDMuMjA3MzAwNSw0MS40OTg4OTU4IDQzLjE5OTI5OTksNDAuMjQzNjQzNCBMNDAuMzk0MDk5NiwzOS4zNTAzNDczIEwzNy4xMjQ4NjYxLDQ1LjU3OTIyMjMgQzM5LjAxOTAwMTQsNDcuNTA3OTc1NyAzOS4wMTUwMDExLDUwLjYzMDQ3OTEgMzcuMTA4ODY0OSw1Mi41NTIxNzQ3IEMzNi4xODE3OTg3LDUzLjQ4NTgwMDIgMzQuOTUwNzEwOCw1NCAzMy42NDA2MTcyLDU0IEMzMi4zMzA1MjM2LDU0IDMxLjA5ODQzNTYsNTMuNDg1ODAwMiAzMC4xNzIzNjk1LDUyLjU1MjE3NDcgQzI4LjQ1OTI0NzEsNTAuODI1MDY4NCAyOC4yOTQyMzUzLDQ4LjEzMzA4MTMgMjkuNjUxMzMyMiw0Ni4yMDQzMjggTDI1Ljc4MDA1NTcsNDAuNzg4MDkwMiBDMjQuMzU4OTU0Miw0MS41NzA0ODA1IDIyLjczMDgzNzksNDIuMDE3MTI4NSAyMS4wMDA3MTQzLDQyLjAxNzEyODUgQzE1LjQ4NjMyMDUsNDIuMDE3MTI4NSAxMSwzNy40OTQxODY5IDExLDMxLjkzNDc3OTggQzExLDI2LjM3NTM3MjcgMTUuNDg2MzIwNSwyMS44NTI0MzExIDIxLjAwMDcxNDMsMjEuODUyNDMxMSBDMjIuNzM0ODM4MiwyMS44NTI0MzExIDI0LjM2Njk1NDgsMjIuMzAxMDk1NiAyNS43OTEwNTY1LDIzLjA4NzUxODggTDI5LjYzOTMzMTQsMTcuNzgwMTcwNCBDMjguMjk0MjM1MywxNS44NTE0MTcxIDI4LjQ2MzI0NzQsMTMuMTY4NTA0MSAzMC4xNzIzNjk1LDExLjQ0NTQzMDcgQzMyLjA4NTUwNjEsOS41MTc2ODU2NyAzNS4xOTY3MjgzLDkuNTE4NjkzOSAzNy4xMDg4NjQ5LDExLjQ0NTQzMDcgQzM5LjAxOTAwMTQsMTMuMzcyMTY3NiAzOS4wMjAwMDE0LDE2LjUwMjczNjkgMzcuMTE0ODY1MywxOC40MzE0OTAyIEw0MC4zMjQwOTQ2LDI0LjU4ODc4MDUgTDQzLjI2NzMwNDgsMjMuNjcyMjk1IEM0My4wMzcyODg0LDIyLjE2NTk5MjEgNDMuNDgyMzIwMiwyMC41NzM5ODkzIDQ0LjYzMDQwMjIsMTkuNDE2NTM1NiBDNDYuNTQzNTM4OCwxNy40ODg3OTA2IDQ5LjY1NDc2MTEsMTcuNDg5Nzk4OCA1MS41NjU4OTc2LDE5LjQxNjUzNTYgQzUzLjQ3ODAzNDEsMjEuMzQ0MjgwNyA1My40NzgwMzQxLDI0LjQ4MTkwNzYgNTEuNTY1ODk3NiwyNi40MDk2NTI3IEM1MC42MDk4MjkzLDI3LjM3MjUxNyA0OS4zNTM3Mzk2LDI3Ljg1NDQ1MzMgNDguMDk3NjQ5OCwyNy44NTQ0NTMzIEM0Ny41ODA2MTI5LDI3Ljg1NDQ1MzMgNDcuMDY2NTc2MiwyNy43NTI2MjE2IDQ2LjU3MDU0MDgsMjcuNTg4Mjc5MyBMNDQuMjE5MzcyOCwzMi4wNjQ4NDIxIEw0Ni4xMTM1MDgxLDM1LjY5NzUxMjQgQzQ2LjczMTU1MjMsMzUuNDIwMjQ3OCA0Ny40MDE2MDAxLDM1LjI2NDk3OTYgNDguMDk3NjQ5OCwzNS4yNjQ5Nzk2IEM0OS40MDg3NDM1LDM1LjI2NDk3OTYgNTAuNjM5ODMxNCwzNS43ODAxODc2IDUxLjU2NTg5NzYsMzYuNzEzODEzMSBMNTEuNTY1ODk3NiwzNi43MTM4MTMxIFogTTIyLjAwMDc4NTgsMzAuOTI2NTQ0OSBMMjUuMDAxMDAwMSwzMC45MjY1NDQ5IEwyNS4wMDEwMDAxLDMyLjk0MzAxNDcgTDIyLjAwMDc4NTgsMzIuOTQzMDE0NyBMMjIuMDAwNzg1OCwzNS45Njc3MTkzIEwyMC4wMDA2NDI5LDM1Ljk2NzcxOTMgTDIwLjAwMDY0MjksMzIuOTQzMDE0NyBMMTcuMDAwNDI4NiwzMi45NDMwMTQ3IEwxNy4wMDA0Mjg2LDMwLjkyNjU0NDkgTDIwLjAwMDY0MjksMzAuOTI2NTQ0OSBMMjAuMDAwNjQyOSwyNy45MDE4NDAzIEwyMi4wMDA3ODU4LDI3LjkwMTg0MDMgTDIyLjAwMDc4NTgsMzAuOTI2NTQ0OSBaIiBpZD0iQW1hem9uLUVNUl9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt="">Amazon EMR のノード間</span></th><td>セキュリティ設定で、転送中の暗号化を有効にする</td><td>対応の範囲はアプリケーションとリリースで違う。SASL のエンドポイントは Kerberos も要る</td></tr>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tU2FnZU1ha2VyXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1TYWdlTWFrZXJfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9NYWNoaW5lLUxlYXJuaW5nIiBmaWxsPSIjMDFBODhEIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik00My4wMDA3NSwxOS45OTk5MDYgQzQzLjAwMDc1LDIwLjU1MDkxMDEgNDIuNTUyNzM5OCwyMC45OTk5MDYgNDIuMDAwNzI3MywyMC45OTk5MDYgQzQxLjQ0ODcxNDcsMjAuOTk5OTA2IDQxLjAwMDcwNDYsMjAuNTUwOTEwMSA0MS4wMDA3MDQ2LDE5Ljk5OTkwNiBDNDEuMDAwNzA0NiwxOS40NDg5MDcyIDQxLjQ0ODcxNDcsMTguOTk5OTA2IDQyLjAwMDcyNzMsMTguOTk5OTA2IEM0Mi41NTI3Mzk4LDE4Ljk5OTkwNiA0My4wMDA3NSwxOS40NDg5MDcyIDQzLjAwMDc1LDE5Ljk5OTkwNiBMNDMuMDAwNzUsMTkuOTk5OTA2IFogTTM5LjAwMDY1OTEsMjcuOTk5OTMwMSBDMzkuNTUyNjcxNywyNy45OTk5MzAxIDQwLjAwMDY4MTgsMjguNDQ4OTMxMyA0MC4wMDA2ODE4LDI4Ljk5OTkzMDEgQzQwLjAwMDY4MTgsMjkuNTUwOTM0MyAzOS41NTI2NzE3LDI5Ljk5OTkzMDEgMzkuMDAwNjU5MSwyOS45OTk5MzAxIEMzOC40NDg2NDY2LDI5Ljk5OTkzMDEgMzguMDAwNjM2NCwyOS41NTA5MzQzIDM4LjAwMDYzNjQsMjguOTk5OTMwMSBDMzguMDAwNjM2NCwyOC40NDg5MzEzIDM4LjQ0ODY0NjYsMjcuOTk5OTMwMSAzOS4wMDA2NTkxLDI3Ljk5OTkzMDEgTDM5LjAwMDY1OTEsMjcuOTk5OTMwMSBaIE0zOS4wMDA2NTkxLDQyLjk5OTk2NzggQzM5LjAwMDY1OTEsNDIuNDQ4OTY5IDM5LjQ0ODY2OTMsNDEuOTk5OTY3OCA0MC4wMDA2ODE4LDQxLjk5OTk2NzggQzQwLjU1MjY5NDQsNDEuOTk5OTY3OCA0MS4wMDA3MDQ2LDQyLjQ0ODk2OSA0MS4wMDA3MDQ2LDQyLjk5OTk2NzggQzQxLjAwMDcwNDYsNDMuNTUwOTcxOSA0MC41NTI2OTQ0LDQzLjk5OTk2NzggNDAuMDAwNjgxOCw0My45OTk5Njc4IEMzOS40NDg2NjkzLDQzLjk5OTk2NzggMzkuMDAwNjU5MSw0My41NTA5NzE5IDM5LjAwMDY1OTEsNDIuOTk5OTY3OCBMMzkuMDAwNjU5MSw0Mi45OTk5Njc4IFogTTQ2LjA1ODgxOTUsMzIuOTY3OTQwOCBDNDYuMDU4ODE5NSwzMy41MTk5NDUgNDUuNjA5ODA5MywzMy45Njc5NDA4IDQ1LjA1ODc5NjgsMzMuOTY3OTQwOCBDNDQuNTA2Nzg0MiwzMy45Njc5NDA4IDQ0LjA1ODc3NDEsMzMuNTE5OTQ1IDQ0LjA1ODc3NDEsMzIuOTY3OTQwOCBDNDQuMDU4Nzc0MSwzMi40MTY5NDIgNDQuNTA2Nzg0MiwzMS45Njc5NDA4IDQ1LjA1ODc5NjgsMzEuOTY3OTQwOCBDNDUuNjA5ODA5MywzMS45Njc5NDA4IDQ2LjA1ODgxOTUsMzIuNDE2OTQyIDQ2LjA1ODgxOTUsMzIuOTY3OTQwOCBMNDYuMDU4ODE5NSwzMi45Njc5NDA4IFogTTUxLjk5OTk1NDUsMzUuMzY2OTQ5OSBMNDguMDIxODY0MSwzMy4zMzY5NDQ1IEM0OC4wMzU4NjQ1LDMzLjIxNDk0NDIgNDguMDU4ODY1LDMzLjA5NDk0MzggNDguMDU4ODY1LDMyLjk2Nzk0MzUgQzQ4LjA1ODg2NSwzMS4zMTM5MzkgNDYuNzEyODM0NCwyOS45Njc5MzU0IDQ1LjA1ODc5NjgsMjkuOTY3OTM1NCBDNDMuNDAzNzU5MiwyOS45Njc5MzU0IDQyLjA1ODcyODYsMzEuMzEzOTM5IDQyLjA1ODcyODYsMzIuOTY3OTQzNSBDNDIuMDU4NzI4NiwzNC42MjI5NDc5IDQzLjQwMzc1OTIsMzUuOTY3OTUxNiA0NS4wNTg3OTY4LDM1Ljk2Nzk1MTYgQzQ1Ljg2MjgxNTEsMzUuOTY3OTUxNiA0Ni41OTE4MzE2LDM1LjY0NTk1MDcgNDcuMTMxODQzOSwzNS4xMjc5NDkzIEw1MC45Mzc5MzA0LDM3LjA3MDk1NDUgTDQ3LjQ4NTg1MiwzOS4xNDI5NjAxIEM0Ny4xODU4NDUxLDM5LjMyMjk2MDYgNDcuMDAwODQwOSwzOS42NDg5NjE0IDQ3LjAwMDg0MDksMzkuOTk5OTYyNCBMNDcuMDAwODQwOSw0Ni40MzM5Nzk3IEwzNy45NTY2MzU0LDUxLjg1OTk5NDMgTDMzLjAwMDUyMjcsNDkuMzgxOTg3NiBMMzMuMDAwNTIyNyw0My45OTk5NzMxIEwzNy4xODU2MTc5LDQzLjk5OTk3MzEgQzM3LjU5OTYyNzMsNDUuMTYxOTc2MyAzOC42OTg2NTIyLDQ1Ljk5OTk3ODUgNDAuMDAwNjgxOCw0NS45OTk5Nzg1IEM0MS42NTQ3MTk0LDQ1Ljk5OTk3ODUgNDMuMDAwNzUsNDQuNjUzOTc0OSA0My4wMDA3NSw0Mi45OTk5NzA0IEM0My4wMDA3NSw0MS4zNDU5NjYgNDEuNjU0NzE5NCwzOS45OTk5NjI0IDQwLjAwMDY4MTgsMzkuOTk5OTYyNCBDMzguNjk4NjUyMiwzOS45OTk5NjI0IDM3LjU5OTYyNzMsNDAuODM3OTY0NiAzNy4xODU2MTc5LDQxLjk5OTk2NzggTDMzLjAwMDUyMjcsNDEuOTk5OTY3OCBMMzMuMDAwNTIyNywzMS45OTk5NDA5IEMzMy4wMDA1MjI3LDMxLjY4NDk0IDMyLjg1MjUxOTQsMzEuMzg4OTM5MiAzMi42MDA1MTM2LDMxLjE5OTkzODcgTDI4LjYwMDQyMjcsMjguMTk5OTMwNyBMMjcuNDAwMzk1NSwyOS43OTk5MzUgTDMxLjAwMDQ3NzMsMzIuNDk5OTQyMiBMMzEuMDAwNDc3MywzNi40NTA5NTI4IEwyNy4wMDAzODY0LDM4Ljk5NTk1OTcgTDI3LjAwMDM4NjQsMzMuOTgwOTQ2MiBDMjcuMDAwMzg2NCwzMy42MDA5NDUyIDI2Ljc4NDM4MTUsMzMuMjUyOTQ0MyAyNi40NDMzNzM3LDMzLjA4NDk0MzggTDIzLjAwMDI5NTUsMzEuMzc5OTM5MiBMMjMuMDAwMjk1NSwyNy41NjU5MjkgTDI3LjUxNTM5ODEsMjQuODU2OTIxNyBDMjcuODE1NDA0OSwyNC42NzY5MjEyIDI4LjAwMDQwOTEsMjQuMzUwOTIwMyAyOC4wMDA0MDkxLDIzLjk5OTkxOTQgTDI4LjAwMDQwOTEsMTguOTk5OTA2IEwyNi4wMDAzNjM2LDE4Ljk5OTkwNiBMMjYuMDAwMzYzNiwyMy40MzM5MTc5IEwyMi4wMDAyNzI3LDI1LjgzMzkyNDMgTDE4LjAwMDE4MTgsMjMuNDMzOTE3OSBMMTguMDAwMTgxOCwxNi41ODc4OTk1IEwyMS4wMDAyNSwxNC45MjE4OTUgTDIxLjAwMDI1LDIwLjk5OTkxMTMgTDIzLjAwMDI5NTUsMjAuOTk5OTExMyBMMjMuMDAwMjk1NSwxMy44MTA4OTIgTDI2LjAyNDM2NDIsMTIuMTI5ODg3NSBMMzEuMDAwNDc3MywxNC42MTU4OTQyIEwzMS4wMDE0NzczLDIzLjk5OTkxOTQgQzMxLjAwMTQ3NzMsMjQuMzM2OTIwMyAzMS4xNzE0ODEyLDI0LjY1MDkyMTEgMzEuNDUyNDg3NiwyNC44MzU5MjE2IEwzNi4xOTk1OTU0LDI3Ljk1MTkzIEMzNi4wNzY1OTI2LDI4LjI3OTkzMDkgMzYuMDAwNTkwOSwyOC42Mjk5MzE4IDM2LjAwMDU5MDksMjguOTk5OTMyOCBDMzYuMDAwNTkwOSwzMC42NTM5MzczIDM3LjM0NjYyMTUsMzEuOTk5OTQwOSAzOS4wMDA2NTkxLDMxLjk5OTk0MDkgQzQwLjY1NDY5NjcsMzEuOTk5OTQwOSA0Mi4wMDA3MjczLDMwLjY1MzkzNzMgNDIuMDAwNzI3MywyOC45OTk5MzI4IEM0Mi4wMDA3MjczLDI3LjM0NTkyODQgNDAuNjU0Njk2NywyNS45OTk5MjQ4IDM5LjAwMDY1OTEsMjUuOTk5OTI0OCBDMzguNDUyNjQ2NywyNS45OTk5MjQ4IDM3Ljk0NTYzNTEsMjYuMTU3OTI1MiAzNy41MDM2MjUxLDI2LjQxNTkyNTkgTDMzLjAwMTUyMjgsMjMuNDU5OTE3OSBMMzMuMDAwNTIyNywxNC42MTc4OTQyIEwzNy45Mjg2MzQ3LDEyLjE1Mzg4NzYgTDQ2LjAwMDgxODIsMTcuNTM0OTAyIEw0Ni4wMDA4MTgyLDE4Ljk5OTkwNiBMNDQuODE1NzkxMywxOC45OTk5MDYgQzQ0LjQwMTc4MTksMTcuODM3OTAyOCA0My4zMDI3NTY5LDE2Ljk5OTkwMDYgNDIuMDAwNzI3MywxNi45OTk5MDA2IEM0MC4zNDY2ODk3LDE2Ljk5OTkwMDYgMzkuMDAwNjU5MSwxOC4zNDU5MDQyIDM5LjAwMDY1OTEsMTkuOTk5OTA4NiBDMzkuMDAwNjU5MSwyMS42NTM5MTMxIDQwLjM0NjY4OTcsMjIuOTk5OTE2NyA0Mi4wMDA3MjczLDIyLjk5OTkxNjcgQzQzLjMwMjc1NjksMjIuOTk5OTE2NyA0NC40MDE3ODE5LDIyLjE2MTkxNDUgNDQuODE1NzkxMywyMC45OTk5MTEzIEw0Ni4wMDA4MTgyLDIwLjk5OTkxMTMgTDQ2LjAwMDgxODIsMjMuOTk5OTE5NCBDNDYuMDAwODE4MiwyNC4zNzg5MjA0IDQ2LjIxNDgyMzEsMjQuNzI0OTIxMyA0Ni41NTM4MzA4LDI0Ljg5NDkyMTggTDUxLjk5OTk1NDUsMjcuNjE3OTI5MSBMNTEuOTk5OTU0NSwzNS4zNjY5NDk5IFogTTI2Ljk3NzM4NTgsNTEuODQ3OTk0MiBMMjMuNzc0MzEzMSw1MC4xMDE5ODk1IEwyNy41MTUzOTgxLDQ3Ljg1Njk4MzUgTDI2LjQ4NTM3NDcsNDYuMTQyOTc4OSBMMjEuNzM4MjY2OCw0OC45OTA5ODY1IEwxNy4wMDAxNTkxLDQ2LjQwNTk3OTYgTDE3LjAwMDE1OTEsNDAuNTY1OTYzOSBMMjEuNTE1MjYxNywzNy44NTY5NTY2IEwyMC40ODUyMzgzLDM2LjE0Mjk1MiBMMTYuMDAwMTM2NCwzOC44MzM5NTkzIEwxMi4wMDAwNDU1LDM2LjQzMzk1MjggTDEyLjAwMDA0NTUsMzIuNTY1OTQyNCBMMTYuNTE1MTQ4MSwyOS44NTY5MzUxIEwxNS40ODUxMjQ3LDI4LjE0MjkzMDUgTDEyLjAwMDA0NTUsMzAuMjMzOTM2MSBMMTIuMDAwMDQ1NSwyNy42MTc5MjkxIEwxNi45NTYxNTgxLDI1LjEzOTkyMjUgTDIxLjAwMDI1LDI3LjU2NTkyOSBMMjEuMDAwMjUsMzEuMzgxOTM5MiBMMTcuNTUzMTcxNywzMy4xMDQ5NDM5IEwxOC40NDcxOTIsMzQuODk0OTQ4NyBMMjIuMDAzMjcyOCwzMy4xMTY5NDM5IEwyNS4wMDAzNDA5LDM0LjYwMTk0NzkgTDI1LjAwMDM0MDksNDAuMjY4OTYzMSBMMjAuNDYzMjM3OCw0My4xNTU5NzA5IEwyMS41MzcyNjIyLDQ0Ljg0Mzk3NTQgTDMxLjAwMDQ3NzMsMzguODIxOTU5MiBMMzEuMDAwNDc3Myw0OS40MzM5ODc3IEwyNi45NzczODU4LDUxLjg0Nzk5NDIgWiBNNTMuNDQ2OTg3NCwyNi4xMDQ5MjUxIEw0OC4wMDA4NjM3LDIzLjM4MTkxNzcgTDQ4LjAwMDg2MzcsMTYuOTk5OTAwNiBDNDguMDAwODYzNywxNi42NjU4OTk3IDQ3LjgzMzg1OTksMTYuMzUzODk4OSA0Ny41NTU4NTM1LDE2LjE2Nzg5ODQgTDM4LjU1NTY0OSwxMC4xNjc4ODIyIEMzOC4yNTc2NDIyLDkuOTY5ODgxNyAzNy44NzU2MzM1LDkuOTQ0ODgxNjMgMzcuNTUzNjI2MiwxMC4xMDQ4ODIxIEwzMi4wMDM1MDAxLDEyLjg3OTg4OTUgTDI2LjQ0NzM3MzgsMTAuMTA0ODgyMSBDMjYuMTUwMzY3MSw5Ljk1Nzg4MTY3IDI1LjgwMzM1OTIsOS45NjU4ODE2OSAyNS41MTUzNTI2LDEwLjEyNTg4MjEgTDE2LjUxNTE0ODEsMTUuMTI1ODk1NiBDMTYuMTk3MTQwOCwxNS4zMDE4OTYgMTYuMDAwMTM2NCwxNS42MzY4OTY5IDE2LjAwMDEzNjQsMTUuOTk5ODk3OSBMMTYuMDAwMTM2NCwyMy4zODE5MTc3IEwxMC41NTMwMTI2LDI2LjEwNDkyNTEgQzEwLjIxNDAwNDksMjYuMjc0OTI1NSAxMCwyNi42MjA5MjY0IDEwLDI2Ljk5OTkyNzUgTDEwLDM2Ljk5OTk1NDMgQzEwLDM3LjM1MDk1NTMgMTAuMTg1MDA0MiwzNy42NzY5NTYxIDEwLjQ4NTAxMSwzNy44NTY5NTY2IEwxNS4wMDAxMTM2LDQwLjU2NTk2MzkgTDE1LjAwMDExMzYsNDYuOTk5OTgxMiBDMTUuMDAwMTEzNiw0Ny4zNjU5ODIyIDE1LjIwMDExODIsNDcuNzAyOTgzMSAxNS41MjExMjU1LDQ3Ljg3Nzk4MzYgTDI2LjUyMTM3NTUsNTMuODc3OTk5NyBDMjYuNjcxMzc4OSw1My45NTg5OTk5IDI2LjgzNTM4MjYsNTQgMjcuMDAwMzg2NCw1NCBDMjcuMTc5MzkwNCw1NCAyNy4zNTYzOTQ1LDUzLjk1MTk5OTkgMjcuNTE1Mzk4MSw1My44NTY5OTk2IEwzMi4wNDQ1MDEsNTEuMTM5OTkyMyBMMzcuNTUzNjI2Miw1My44OTQ5OTk3IEMzNy42OTQ2Mjk0LDUzLjk2NDk5OTkgMzcuODQ3NjMyOSw1NCAzOC4wMDA2MzY0LDU0IEMzOC4xNzk2NDA0LDU0IDM4LjM1NjY0NDUsNTMuOTUxOTk5OSAzOC41MTU2NDgxLDUzLjg1Njk5OTYgTDQ4LjUxNTg3NTQsNDcuODU2OTgzNSBDNDguODE1ODgyMiw0Ny42NzY5ODMgNDkuMDAwODg2NCw0Ny4zNTA5ODIxIDQ5LjAwMDg4NjQsNDYuOTk5OTgxMiBMNDkuMDAwODg2NCw0MC41NjU5NjM5IEw1My41MTQ5ODksMzcuODU2OTU2NiBDNTMuODE0OTk1OCwzNy42NzY5NTYxIDU0LDM3LjM1MDk1NTMgNTQsMzYuOTk5OTU0MyBMNTQsMjYuOTk5OTI3NSBDNTQsMjYuNjIwOTI2NCA1My43ODU5OTUxLDI2LjI3NDkyNTUgNTMuNDQ2OTg3NCwyNi4xMDQ5MjUxIEw1My40NDY5ODc0LDI2LjEwNDkyNTEgWiIgaWQ9IkFtYXpvbi1TYWdlTWFrZXJfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">SageMaker AI の分散トレーニング</span></th><td><code>EnableInterContainerTrafficEncryption</code> を <code>True</code> にする</td><td>トレーニングの時間が延びることがある</td></tr>
+      <tr><th scope="row"><span class="with-ico"><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1LdWJlcm5ldGVzLVNlcnZpY2VfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUVsYXN0aWMtS3ViZXJuZXRlcy1TZXJ2aWNlXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQ29tcHV0ZSIgZmlsbD0iI0VENzEwMCI+CiAgICAgICAgICAgIDxyZWN0IGlkPSJSZWN0YW5nbGUiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PC9yZWN0PgogICAgICAgIDwvZz4KICAgICAgICA8cGF0aCBkPSJNMzcuNzA4LDI1LjAwMDQwNTggTDMyLjY1LDMxLjM0MDMxNzEgTDM3Ljk2NywzOC4wMjEyMjM2IEwzNS43NTIsMzguMDIxMjIzNiBMMzEsMzIuMDAwMzA3OSBMMzEsMzguMDAwMjIzOSBMMjksMzguMDAwMjIzOSBMMjksMjUuMDAwNDA1OCBMMzEsMjUuMDAwNDA1OCBMMzEsMzAuMjQxMzMyNSBMMzUuNDYzLDI1LjAwMDQwNTggTDM3LjcwOCwyNS4wMDA0MDU4IFogTTUwLDM2LjM4MjI0NjYgTDQ0LDMzLjM4MjI4ODUgTDQ0LDI1LjAwMDQwNTggQzQ0LDI0LjYzNzQxMDkgNDMuODAzLDI0LjMwMjQxNTYgNDMuNDg1LDI0LjEyNjQxODEgTDM1LDE5LjQxMjQ4NCBMMzUsMTIuNzQ5NTc3MyBMNTAsMjEuNTcyNDUzOCBMNTAsMzYuMzgyMjQ2NiBaIE01MS41MDcsMjAuMTM4NDczOSBMMzQuNTA3LDEwLjEzODYxMzggQzM0LjE5OSw5Ljk1NzYxNjM3IDMzLjgxNSw5Ljk1NDYxNjQxIDMzLjUwNCwxMC4xMzI2MTM5IEMzMy4xOTIsMTAuMzEwNjExNCAzMywxMC42NDE2MDY4IDMzLDExLjAwMDYwMTggTDMzLDIwLjAwMDQ3NTggQzMzLDIwLjM2MzQ3MDcgMzMuMTk3LDIwLjY5ODQ2NjEgMzMuNTE1LDIwLjg3NDQ2MzYgTDQyLDI1LjU4ODM5NzYgTDQyLDM0LjAwMDI3OTkgQzQyLDM0LjM3OTI3NDYgNDIuMjE0LDM0LjcyNTI2OTcgNDIuNTUzLDM0Ljg5NTI2NzQgTDUwLjU1MywzOC44OTUyMTE0IEM1MC42OTQsMzguOTY1MjEwNCA1MC44NDcsMzkuMDAwMjA5OSA1MSwzOS4wMDAyMDk5IEM1MS4xODMsMzkuMDAwMjA5OSA1MS4zNjUsMzguOTUwMjEwNiA1MS41MjUsMzguODUxMjEyIEM1MS44MiwzOC42NjgyMTQ2IDUyLDM4LjM0NzIxOTEgNTIsMzguMDAwMjIzOSBMNTIsMjEuMDAwNDYxOCBDNTIsMjAuNjQ2NDY2OCA1MS44MTIsMjAuMzE4NDcxNCA1MS41MDcsMjAuMTM4NDczOSBMNTEuNTA3LDIwLjEzODQ3MzkgWiBNMzIsNTEuODI4MDMwNCBMMTUsNDEuNDM5MTc1OCBMMTUsMjEuNTU0NDU0MSBMMjksMTIuODA0NTc2NSBMMjksMTkuNDQ2NDgzNiBMMjEuNDcsMjQuMTUyNDE3NyBDMjEuMTc4LDI0LjMzNTQxNTIgMjEsMjQuNjU1NDEwNyAyMSwyNS4wMDA0MDU4IEwyMSwzOC4wMDAyMjM5IEMyMSwzOC4zNTEyMTkgMjEuMTg1LDM4LjY3NzIxNDQgMjEuNDg1LDM4Ljg1NzIxMTkgTDMxLjQ4NSw0NC44NTcxMjggQzMxLjc4OSw0NS4wNDAxMjU0IDMyLjE2Nyw0NS4wNDgxMjUzIDMyLjQ3OSw0NC44NzgxMjc3IEw0Mi45ODgsMzkuMTQ2MjA3OSBMNDguMDM1LDQyLjAyOTE2NzUgTDMyLDUxLjgyODAzMDQgWiBNNTAuNDk2LDQxLjEzMjE4MDEgTDQzLjQ5NiwzNy4xMzIyMzYxIEM0My4xOTQsMzYuOTU5MjM4NSA0Mi44MjUsMzYuOTU2MjM4NSA0Mi41MjEsMzcuMTIyMjM2MiBMMzIuMDIzLDQyLjg0ODE1NjEgTDIzLDM3LjQzNDIzMTggTDIzLDI1LjU1NDM5ODEgTDMwLjUzLDIwLjg0ODQ2NCBDMzAuODIyLDIwLjY2NTQ2NjUgMzEsMjAuMzQ1NDcxIDMxLDIwLjAwMDQ3NTggTDMxLDExLjAwMDYwMTggQzMxLDEwLjYzNjYwNjkgMzAuODAzLDEwLjMwMjYxMTUgMzAuNDg0LDEwLjEyNTYxNCBDMzAuMTY4LDkuOTQ4NjE2NSAyOS43NzgsOS45NTk2MTYzNCAyOS40NywxMC4xNTI2MTM2IEwxMy40NywyMC4xNTI0NzM3IEMxMy4xNzgsMjAuMzM1NDcxMSAxMywyMC42NTU0NjY3IDEzLDIxLjAwMDQ2MTggTDEzLDQyLjAwMDE2NzkgQzEzLDQyLjM0ODE2MzEgMTMuMTgyLDQyLjY3MTE1ODUgMTMuNDc5LDQyLjg1NDE1NiBMMzEuNDc5LDUzLjg1NDAwMiBDMzEuNjM5LDUzLjk1MTAwMDcgMzEuODE5LDU0IDMyLDU0IEMzMi4xODEsNTQgMzIuMzYxLDUzLjk1MTAwMDcgMzIuNTIxLDUzLjg1NDAwMiBMNTAuNTIxLDQyLjg1NDE1NiBDNTAuODIzLDQyLjY2OTE1ODYgNTEuMDA1LDQyLjMzOTE2MzIgNTEuMDAwMTAwNCw0MS45ODUxNjgxIEM1MC45OTUsNDEuNjMyMTczMSA1MC44MDMsNDEuMzA3MTc3NiA1MC40OTYsNDEuMTMyMTgwMSBMNTAuNDk2LDQxLjEzMjE4MDEgWiIgaWQ9IkFtYXpvbi1FbGFzdGljLUt1YmVybmV0ZXMtU2VydmljZV9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt="">Amazon EKS のポッド間</span></th><td>サービスメッシュの相互 TLS、対応する Nitro のインスタンスタイプ、WireGuard など</td><td>Kubernetes には転送中の暗号化の標準の機能が無い</td></tr>
+      </tbody>
+    </table></div>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>インスタンス A</b><small>対応するタイプ</small></div>
+        <div class="link"><span>自動で暗号化</span></div>
+        <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>インスタンス B</b><small>対応するタイプ・同じ VPC</small></div>
+      </div>
+      <figcaption>Nitro の自動の暗号化が効くのは、対応するインスタンスどうしが直接やり取りするときだけ。ロードバランサーや Transit Gateway を通る経路は、この自動の暗号化の対象にならない。</figcaption>
+    </figure>
+    <p>Nitro によるインスタンス間の暗号化は AEAD のアルゴリズムと 256 ビットの暗号化を使い、ネットワークの性能に影響しない。条件は 3 つ。両方のインスタンスが対応するインスタンスタイプであること、同じリージョンにあること、同じ VPC かピアリングした VPC にあること。そのうえで、直接やり取りする経路であることが要る。間に Transit Gateway やロードバランサーのような中継があると、そのトラフィックはこの自動の暗号化の対象にならない。中継を通る通信はTLS のような別の層で守る。</p>
+    <p>これとは別に、AWS のグローバルネットワークでリージョン間を流れるデータは、AWS の施設を出る前に物理層で自動的に暗号化される。アベイラビリティーゾーン間のトラフィックも暗号化される。</p>
+    <p>EMR の転送中の暗号化に使う TLS 証明書はS3 に置いた zip ファイルか、カスタムの証明書プロバイダー（Java のクラス）で渡す。</p>
+    <div class="point"><p>「アプリケーションを変えずに、インスタンス間を暗号化」は Nitro の対応インスタンスタイプ。「EMR のノード間」はセキュリティ設定。「分散トレーニングのインスタンス間」は <code>EnableInterContainerTrafficEncryption</code>。</p></div>
+    <div class="trap"><p>Nitro のインスタンスなら常に暗号化される、ではない。インスタンスタイプ、配置、中継の有無の条件がそろったときだけ効く。ロードバランサーを通る通信はTLS で守る。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html">Data protection in Amazon EC2</a>、<a href="https://docs.aws.amazon.com/eks/latest/best-practices/network-security.html">Network security（Amazon EKS Best Practices Guide）</a>、<a href="https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-data-encryption-options.html">Encryption options for Amazon EMR</a>、<a href="https://docs.aws.amazon.com/sdk-for-ruby/v2/api/Aws/SageMaker/Types/CreateTrainingJobRequest.html">CreateTrainingJobRequest</a>（確認 2026-12-26）</p>
+    <p class="origin"><a href="../../domains/d5-data-protection/task-5-1.html#t-5-1-inter-node">分野 5 のページで見る</a></p>
+  </section>
+
+  <section class="quiz" id="quiz-compute">
+    <h3>確認問題</h3>
+
+    <article class="q" id="q-3-2-02" data-answer="b" data-skills="3.2.2">
+      <p class="q-stem">Fargate で動かす Amazon ECS のタスクが、起動に失敗する。タスク定義はデータベースのパスワードを AWS Secrets Manager のシークレットから参照して、コンテナの環境変数に入れる設定になっている。停止の理由には、そのシークレットを取得する権限が無い、と出ている。コンテナイメージの取得は成功している。どのロールに、シークレットを取得する権限を足せばよいか。</p>
+      <ol class="q-choices">
+        <li data-key="a">タスクロール。</li>
+        <li data-key="b">タスク実行ロール。</li>
+        <li data-key="c">コンテナインスタンスのインスタンスプロファイルのロール。</li>
+        <li data-key="d">タスク定義を登録した開発者の IAM ロール。</li>
+      </ol>
+      <div class="q-explain">
+        <p>決め手は「タスク定義がシークレットを参照」「起動に失敗」。タスク定義から参照するシークレットを取るのは、ECS のエージェント。エージェントが使うのは、タスク実行ロール。</p>
+        <ul class="q-why">
+          <li data-key="a">タスクロールは、コンテナで動くアプリケーションのコードが使う。ECS のエージェントはこの権限を使わない。</li>
+          <li data-key="b">正解。タスク実行ロールはイメージの取得、<code>awslogs</code> ログドライバーでのログの送信、タスク定義が参照するシークレットの取得に使われる。</li>
+          <li data-key="c">Fargate のタスクでは EC2 のインスタンスプロファイルをコンテナから使えない。</li>
+          <li data-key="d">タスクの起動時にシークレットを取るのは ECS のエージェントで、登録した人の権限は使われない。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/help-panel/AmazonECS/latest/console/hp-taskdef-env-task-exec-role.html">Task execution role</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html">Amazon ECS task IAM role</a>（確認 2026-12-26）</p>
+      </div>
+    </article>
+
+    <article class="q" id="q-2-2-01" data-answer="a,c" data-skills="2.2.1">
+      <p class="q-stem">GuardDuty がある EC2 インスタンスについて重要度 High の検出結果を出した。セキュリティチームは、ディスクには書き込まれず、メモリの中だけで動くマルウェアの可能性を疑っている。インスタンスは EBS ボリュームをルートボリュームにしていて、いまも動いている。AWS Security Incident Response Guide の取得の順番に沿って、できるだけ多くの証拠を保全したい。インスタンスを隔離する前に、動いているインスタンスから取得しておくべきものを 2 つ選べ。</p>
+      <ol class="q-choices">
+        <li data-key="a">アタッチされた EBS ボリュームの、EBS スナップショット。</li>
+        <li data-key="b">インスタンスを停止したあとに作る、インスタンスの AMI。</li>
+        <li data-key="c">サードパーティのツールで取る、システムのメモリイメージ。</li>
+        <li data-key="d">インスタンスに SSH でログインし、不審なファイルを削除したあとのファイルの一覧。</li>
+        <li data-key="e">インスタンスを終了したあとに、同じ AMI から起動した新しいインスタンスのメモリイメージ。</li>
+      </ol>
+      <div class="q-explain">
+        <p>決め手は「メモリの中だけで動くマルウェア」と「隔離する前に」。EC2 の証拠は、メタデータ、保護とタグ、ディスク（EBS スナップショット）、メモリの順に取り、そのあとで切り離しと隔離に進む。EBS スナップショットが捉えるのは、ボリュームに書き込まれたデータだけ。メモリの中のデータを残すには、メモリイメージを別に取る。</p>
+        <ul class="q-why">
+          <li data-key="a">正解。ボリュームに書き込まれたデータを、その時点の状態で残せる。</li>
+          <li data-key="b">ガイドの順番では、ディスクは、インスタンスを止める前に、アタッチされた EBS ボリュームのスナップショットで取る。停止は証拠を取り終え、隔離したあとの手順。先に停止すると、揮発性のデータ（メモリの中のデータ）も取得できなくなる。</li>
+          <li data-key="c">正解。メモリは隔離やシャットダウンの前に取得する。</li>
+          <li data-key="d">ライブレスポンスはシステムのデータと痕跡を書き換える。ファイルを削除すれば、証拠そのものを失う。</li>
+          <li data-key="e">新しいインスタンスのメモリには、元のインスタンスで動いていたものは入っていない。終了すれば、元のメモリのデータは取得できない。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/whitepapers/latest/aws-security-incident-response-guide/collect-relevant-artifacts.html">Collect relevant artifacts</a>、<a href="https://docs.aws.amazon.com/whitepapers/latest/aws-security-incident-response-guide/destination-containment.html">Destination containment</a>（確認 2026-12-26）</p>
+      </div>
+    </article>
+
+    <article class="q" id="q-5-1-05" data-answer="a,d" data-skills="5.1.3">
+      <p class="q-stem">ある会社は同じリージョンで動く 2 つの EC2 インスタンスの間の通信を、アプリケーションも OS の設定も変えずに、転送中に暗号化したい。Nitro System によるインスタンス間の自動の暗号化に頼る方針にした。この暗号化が働くために必要な条件を、2 つ選べ。</p>
+      <ol class="q-choices">
+        <li data-key="a">両方のインスタンスがこの暗号化に対応するインスタンスタイプである。</li>
+        <li data-key="b">2 つのインスタンスの間に、内部向けの Network Load Balancer を置く。</li>
+        <li data-key="c">両方のインスタンスの EBS ボリュームを、同じ KMS キーで暗号化する。</li>
+        <li data-key="d">2 つのインスタンスが同じ VPC か、ピアリングした VPC にある。</li>
+        <li data-key="e">2 つのインスタンスのサブネットを、Transit Gateway で接続する。</li>
+      </ol>
+      <div class="q-explain">
+        <p>決め手はNitro の自動の暗号化の 3 つの条件。対応するインスタンスタイプ、同じリージョン、同じ VPC かピアリングした VPC。同じリージョンであることは問題文で満たしている。</p>
+        <ul class="q-why">
+          <li data-key="a">正解。一部のインスタンスタイプだけがNitro System のハードウェアで、インスタンス間のトラフィックを自動で暗号化する。</li>
+          <li data-key="b">必要な条件ではない。間にロードバランサーのような中継があると、そのトラフィックは Nitro の自動の暗号化の対象にならない。</li>
+          <li data-key="c">EBS の暗号化は保管時の暗号化。インスタンス間の通信の暗号化の条件ではない。</li>
+          <li data-key="d">正解。同じ VPC か、ピアリングした VPC にあることが条件になる。</li>
+          <li data-key="e">必要な条件ではない。Transit Gateway のような中継があると、そのトラフィックは Nitro の自動の暗号化の対象にならない。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html">Data protection in Amazon EC2</a>、<a href="https://docs.aws.amazon.com/eks/latest/best-practices/network-security.html">Network security（Amazon EKS Best Practices Guide）</a>（確認 2026-12-26）</p>
+      </div>
+    </article>
+  </section>
+
+  <div class="see">
+    <p>ほかの節にある、関連するトピックと問題</p>
+    <ul>
+      <li><a href="../s6-network/vpc.html#t-2-2-isolate">セキュリティグループを替えても、追跡中の接続は切れない</a></li>
+      <li><a href="systems-manager.html#t-3-2-admin-access">管理者の入り口は、インバウンドのポートを開けない方法から選ぶ</a></li>
+      <li><a href="../s7-storage-backup/s3.html#t-5-2-versioning-signing">戻せるようにする（バージョニング）、改変を弾く（コード署名）</a></li>
+      <li><a href="../s2-logging-audit/cloudwatch.html#t-1-3-missing-logs">ログが出ないときは、書き込む側の権限から疑う</a></li>
+    </ul>
+  </div>
+</section>
+
+
+</main>
+<p class="crumb"><a href="../s8-compute-operations.html">このページの目次</a> · <a href="image-builder.html">次: EC2 Image Builder</a></p>
+</div>
+<script>
+/* 学習ページ共通のスクリプト。
+ * - 解答・理解度・「わからない」メモをブラウザ（localStorage）に保存する
+ * - つまずきを JSON に書き出す（feedback/inbox/ に置いて reflect-feedback スキルに渡す）
+ * ページ側は HTML の構造（templates/domain.html）を守るだけでよい。
+ */
+(function () {
+  'use strict';
+  var body = document.body;
+  var exam = body.dataset.exam;
+  if (!exam) return;
+  document.documentElement.classList.add('js');
+
+  var SCHEMA = 'awscert-feedback/1';
+  function key(page) { return 'awscert:' + exam + ':' + page; }
+  function load(page) {
+    try { return JSON.parse(localStorage.getItem(key(page))) || {}; } catch (e) { return {}; }
+  }
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function pill(label, value, cls) {
+    var p = el('span', { 'class': 'pill' + (cls ? ' ' + cls : '') });
+    p.append(label + ' ');
+    p.append(el('b', {}, value));
+    return p;
+  }
+  function pills(target, summary) {
+    target.textContent = '';
+    if (!summary) { target.append(el('span', { 'class': 'todo' }, 'まだ記録がありません')); return; }
+    target.append(pill('理解したトピック', summary.topics_ok + ' / ' + summary.topics_total));
+    target.append(pill('正解した問題', summary.questions_correct + ' / ' + summary.questions_total));
+    if (summary.unclear > 0) target.append(pill('わからない', String(summary.unclear), 'ask'));
+  }
+
+  /* ---------- 配色の切り替え（自動 / ライト / ダーク）。選んだ値は全ページ共通で覚える ---------- */
+  (function () {
+    var THEME_KEY = 'awscert:theme';
+    var root = document.documentElement;
+    function read() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+    function apply(value) {
+      if (value === 'light' || value === 'dark') root.setAttribute('data-theme', value);
+      else root.removeAttribute('data-theme');
+    }
+    var current = read();
+    apply(current);
+    var head = document.querySelector('.page-head');
+    if (!head) return;
+    var box = el('div', { 'class': 'theme-toggle', role: 'group', 'aria-label': '配色' });
+    var buttons = [['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(function (pair) {
+      var b = el('button', { type: 'button' }, pair[1]);
+      b.addEventListener('click', function () {
+        current = pair[0];
+        try { localStorage.setItem(THEME_KEY, current); } catch (e) { /* 保存できなくても、このページでは切り替わる */ }
+        apply(current);
+        paint();
+      });
+      box.append(b);
+      return [pair[0], b];
+    });
+    function paint() {
+      buttons.forEach(function (pair) { pair[1].setAttribute('aria-pressed', pair[0] === current ? 'true' : 'false'); });
+    }
+    paint();
+    head.append(box);
+  })();
+
+  /* ---------- 試験のトップページ ---------- */
+  if (body.dataset.kind === 'exam-index') {
+    document.querySelectorAll('[data-progress-for]').forEach(function (node) {
+      pills(node, load(node.dataset.progressFor).summary);
+    });
+    return;
+  }
+
+  /* ---------- 分野のページ ---------- */
+  var page = body.dataset.page;
+  if (!page) return;
+  var state = load(page);
+  state.topics = state.topics || {};
+  state.questions = state.questions || {};
+  state.page_memo = state.page_memo || '';
+
+  var topics = Array.prototype.slice.call(document.querySelectorAll('section.topic'));
+  var questions = Array.prototype.slice.call(document.querySelectorAll('article.q'));
+
+  function answerOf(q) {
+    return (q.dataset.answer || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).sort();
+  }
+  function summarize() {
+    var unclear = 0, ok = 0, correct = 0, answered = 0, first = 0;
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status === 'ok') ok++;
+      if (s.status === 'unclear') unclear++;
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      if (s.attempts) answered++;
+      if (s.correct) correct++;
+      if (s.first_correct) first++;
+      if (s.unclear) unclear++;
+    });
+    return {
+      topics_ok: ok, topics_total: topics.length,
+      questions_correct: correct, questions_first_correct: first,
+      questions_answered: answered, questions_total: questions.length,
+      unclear: unclear
+    };
+  }
+  function save() {
+    state.summary = summarize();
+    state.updated_at = new Date().toISOString();
+    try { localStorage.setItem(key(page), JSON.stringify(state)); } catch (e) { /* 保存できなくても学習は続けられる */ }
+    renderProgress();
+    renderPanel();
+    renderTocMarks();
+  }
+
+  /* 目次 */
+  var toc = document.getElementById('toc');
+  function buildToc() {
+    if (!toc) return;
+    var top = el('ol');
+    document.querySelectorAll('section.task').forEach(function (task) {
+      var h2 = task.querySelector('h2');
+      var li = el('li');
+      li.append(el('a', { href: '#' + task.id }, h2 ? h2.textContent : task.id));
+      var sub = el('ol');
+      task.querySelectorAll('section.topic').forEach(function (t) {
+        var h3 = t.querySelector('h3');
+        var item = el('li');
+        item.append(el('a', { href: '#' + t.id }, h3 ? h3.textContent : t.id));
+        item.append(el('span', { 'class': 'mark', 'data-mark-for': t.id }));
+        sub.append(item);
+      });
+      var quiz = task.querySelector('section.quiz');
+      if (quiz && quiz.id) {
+        var qi = el('li');
+        qi.append(el('a', { href: '#' + quiz.id }, '確認問題（' + quiz.querySelectorAll('article.q').length + ' 問）'));
+        sub.append(qi);
+      }
+      li.append(sub);
+      top.append(li);
+    });
+    toc.append(top);
+  }
+  function renderTocMarks() {
+    document.querySelectorAll('[data-mark-for]').forEach(function (m) {
+      var s = (state.topics[m.dataset.markFor] || {}).status;
+      m.textContent = s === 'ok' ? '✓' : s === 'unclear' ? '？' : '';
+    });
+  }
+
+  /* 進み具合 */
+  var progress = document.getElementById('progress');
+  function renderProgress() { if (progress) pills(progress, summarize()); }
+
+  /* メモ欄 */
+  function memoBox(placeholder, value, onChange) {
+    var ta = el('textarea', { placeholder: placeholder });
+    ta.value = value || '';
+    ta.addEventListener('input', function () { onChange(ta.value); });
+    return ta;
+  }
+
+  /* トピック: 理解した / わからない */
+  function setupTopic(t) {
+    var s = state.topics[t.id] = state.topics[t.id] || {};
+    var bar = el('div', { 'class': 'bar' });
+    var okBtn = el('button', { type: 'button' }, '理解した');
+    var askBtn = el('button', { type: 'button' }, 'わからない');
+    var memo = memoBox('どこがわからないか（1 行でよい）。例: 集約とロールアップの違いが区別できない', s.memo, function (v) {
+      s.memo = v; save();
+    });
+    function paint() {
+      okBtn.className = s.status === 'ok' ? 'on-ok' : '';
+      askBtn.className = s.status === 'unclear' ? 'on-ask' : '';
+      t.classList.toggle('is-ok', s.status === 'ok');
+      t.classList.toggle('is-unclear', s.status === 'unclear');
+      memo.hidden = s.status !== 'unclear';
+    }
+    okBtn.addEventListener('click', function () { s.status = s.status === 'ok' ? '' : 'ok'; paint(); save(); });
+    askBtn.addEventListener('click', function () { s.status = s.status === 'unclear' ? '' : 'unclear'; paint(); save(); });
+    bar.append(okBtn, askBtn);
+    t.append(bar, memo);
+    paint();
+  }
+
+  /* 問題 */
+  function setupQuestion(q, index) {
+    var s = state.questions[q.id] = state.questions[q.id] || {};
+    var answer = answerOf(q);
+    var multi = answer.length > 1;
+    var items = Array.prototype.slice.call(q.querySelectorAll('.q-choices > li'));
+    var stem = q.querySelector('.q-stem');
+    var explain = q.querySelector('.q-explain');
+    var picked = [];
+
+    var head = el('div');
+    head.append(el('span', { 'class': 'q-no' }, '問 ' + (index + 1)));
+    head.append(el('span', { 'class': 'q-kind' }, multi ? answer.length + ' つ選ぶ' : '1 つ選ぶ'));
+    q.insertBefore(head, q.firstChild);
+
+    var bar = el('div', { 'class': 'bar' });
+    var submit = el('button', { type: 'button', 'class': 'primary' }, '回答する');
+    var retry = el('button', { type: 'button' }, 'やり直す');
+    var result = el('p', { 'class': 'q-result' });
+    bar.append(submit, retry);
+    q.insertBefore(bar, explain);
+    q.insertBefore(result, explain);
+
+    var askBar = el('div', { 'class': 'bar' });
+    var askBtn = el('button', { type: 'button' }, '解説を読んでもわからない');
+    var memo = memoBox('どこがわからないか。例: なぜ B ではだめなのかがわからない', s.memo, function (v) { s.memo = v; save(); });
+    askBar.append(askBtn);
+    if (explain) explain.append(askBar, memo);
+
+    function paintPicked() {
+      items.forEach(function (li) {
+        li.classList.toggle('picked', picked.indexOf(li.dataset.key) >= 0);
+        li.setAttribute('aria-pressed', picked.indexOf(li.dataset.key) >= 0 ? 'true' : 'false');
+      });
+      submit.disabled = picked.length !== answer.length;
+    }
+    function paintAsk() {
+      askBtn.className = s.unclear ? 'on-ask' : '';
+      memo.hidden = !s.unclear;
+    }
+    function showAnswered() {
+      q.classList.add('answered');
+      items.forEach(function (li) { li.classList.toggle('right', answer.indexOf(li.dataset.key) >= 0); });
+      result.textContent = s.correct ? '正解' : '不正解（正解は緑の選択肢）';
+      result.className = 'q-result ' + (s.correct ? 'ok' : 'ng');
+      submit.hidden = true;
+      retry.hidden = false;
+    }
+    function showOpen() {
+      q.classList.remove('answered');
+      items.forEach(function (li) { li.classList.remove('right'); });
+      result.textContent = '';
+      submit.hidden = false;
+      retry.hidden = true;
+      paintPicked();
+    }
+    function choose(k) {
+      if (q.classList.contains('answered')) return;
+      if (multi) {
+        var at = picked.indexOf(k);
+        if (at >= 0) picked.splice(at, 1); else picked.push(k);
+      } else {
+        picked = [k];
+      }
+      paintPicked();
+    }
+    items.forEach(function (li) {
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+      li.addEventListener('click', function () { choose(li.dataset.key); });
+      li.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(li.dataset.key); }
+      });
+    });
+    submit.addEventListener('click', function () {
+      var chosen = picked.slice().sort();
+      var correct = chosen.join(',') === answer.join(',');
+      s.attempts = (s.attempts || 0) + 1;
+      if (s.attempts === 1) { s.first_chosen = chosen; s.first_correct = correct; }
+      s.chosen = chosen;
+      s.correct = correct;
+      s.at = new Date().toISOString();
+      showAnswered();
+      save();
+    });
+    retry.addEventListener('click', function () { picked = []; showOpen(); });
+    askBtn.addEventListener('click', function () { s.unclear = !s.unclear; paintAsk(); save(); });
+
+    if (s.attempts) { picked = (s.chosen || []).slice(); paintPicked(); showAnswered(); } else { showOpen(); }
+    paintAsk();
+    q.dataset.stem = stem ? stem.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  }
+
+  /* つまずきの一覧と書き出し */
+  function titleOf(node, sel) {
+    var h = node.querySelector(sel);
+    return h ? h.textContent.replace(/\s+/g, ' ').trim() : node.id;
+  }
+  function collect() {
+    var items = [];
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status !== 'unclear') return;
+      items.push({
+        kind: 'topic', id: t.id, title: titleOf(t, 'h3'),
+        skills: t.dataset.skills || '', note: t.dataset.note || '', memo: s.memo || ''
+      });
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      var missed = s.attempts && s.first_correct === false;
+      if (!s.unclear && !missed) return;
+      items.push({
+        kind: 'question', id: q.id, stem: q.dataset.stem || '',
+        skills: q.dataset.skills || '', answer: answerOf(q),
+        first_chosen: s.first_chosen || [], chosen: s.chosen || [],
+        first_correct: s.first_correct === true, correct: s.correct === true,
+        attempts: s.attempts || 0, unclear: !!s.unclear, memo: s.memo || ''
+      });
+    });
+    return items;
+  }
+  function payload() {
+    return {
+      schema: SCHEMA, exam: exam, page: page, title: document.title,
+      exported_at: new Date().toISOString(),
+      summary: summarize(), page_memo: state.page_memo || '', items: collect()
+    };
+  }
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  var panel = document.getElementById('feedback-panel');
+  var list, toast;
+  function buildPanel() {
+    if (!panel) return;
+    panel.append(el('h2', {}, 'つまずきを書き出す'));
+    panel.append(el('p', { 'class': 'hint' },
+      '「わからない」を付けたトピックと、1 回目で間違えた問題がここに並びます。書き出した JSON を feedback/inbox/ に置き、Claude Code で「つまずきを反映して」と頼むと、資料に取り込まれます。'));
+    list = el('ul');
+    panel.append(list);
+    panel.append(memoBox('このページ全体への質問・要望（任意）。例: 図がほしい、Security Lake の問題をもっと解きたい', state.page_memo, function (v) {
+      state.page_memo = v; save();
+    }));
+    var bar = el('div', { 'class': 'bar' });
+    var dl = el('button', { type: 'button', 'class': 'primary' }, 'JSON を書き出す');
+    var cp = el('button', { type: 'button' }, 'クリップボードにコピー');
+    var reset = el('button', { type: 'button' }, 'このページの記録を消す');
+    toast = el('span', { 'class': 'toast' });
+    dl.addEventListener('click', function () {
+      var blob = new Blob([JSON.stringify(payload(), null, 2) + '\n'], { type: 'application/json' });
+      var a = el('a', { href: URL.createObjectURL(blob), download: 'feedback_' + exam + '_' + page + '_' + stamp() + '.json' });
+      document.body.append(a); a.click(); a.remove();
+      toast.textContent = '書き出しました。ダウンロードフォルダから feedback/inbox/ に移してください。';
+    });
+    cp.addEventListener('click', function () {
+      var text = JSON.stringify(payload(), null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { toast.textContent = 'コピーしました。Claude Code にそのまま貼り付けられます。'; },
+          function () { toast.textContent = 'コピーできませんでした。「JSON を書き出す」を使ってください。'; });
+      } else {
+        toast.textContent = 'この環境ではコピーできません。「JSON を書き出す」を使ってください。';
+      }
+    });
+    reset.addEventListener('click', function () {
+      if (!window.confirm('このページの解答・理解度・メモをすべて消します。よろしいですか？')) return;
+      try { localStorage.removeItem(key(page)); } catch (e) { /* 何もしない */ }
+      window.location.reload();
+    });
+    bar.append(dl, cp, reset, toast);
+    panel.append(bar);
+  }
+  function renderPanel() {
+    if (!list) return;
+    list.textContent = '';
+    var items = collect();
+    if (!items.length) { list.append(el('li', {}, 'いまのところ、つまずきはありません。')); return; }
+    items.forEach(function (it) {
+      var label = it.kind === 'topic' ? 'トピック: ' + it.title
+        : '問題 ' + it.id + (it.first_correct ? '' : '（1 回目は不正解）') + (it.unclear ? '（解説がわからない）' : '');
+      var li = el('li');
+      li.append(el('a', { href: '#' + it.id }, label));
+      if (it.memo) li.append(' — ' + it.memo);
+      list.append(li);
+    });
+  }
+
+  /* シーケンス図: <ol class="seq" data-actors="A|B|C" data-icons="a.svg||c.svg"> を格子に描き直す */
+  function drawSequence(ol) {
+    var actors = (ol.dataset.actors || '').split('|');
+    var icons = (ol.dataset.icons || '').split('|');
+    var steps = Array.prototype.slice.call(ol.children).filter(function (li) { return li.tagName === 'LI'; });
+    if (actors.length < 2 || !steps.length) return;
+    var grid = el('div', { 'class': 'seq-grid' });
+    grid.style.setProperty('--n', actors.length);
+    actors.forEach(function (name, i) {
+      var cell = el('div', { 'class': 'seq-actor' });
+      cell.style.gridColumn = String(i + 1);
+      cell.style.gridRow = '1';
+      if (icons[i]) cell.append(el('img', { src: icons[i], alt: '' }));
+      cell.append(el('span', {}, name));
+      grid.append(cell);
+      var life = el('div', { 'class': 'seq-life' });
+      life.style.gridColumn = String(i + 1);
+      life.style.gridRow = '2 / ' + (steps.length + 2);
+      grid.append(life);
+    });
+    steps.forEach(function (li, r) {
+      var from = parseInt(li.dataset.from, 10), to = parseInt(li.dataset.to || li.dataset.from, 10);
+      var label = el('span', { 'class': from === to ? '' : 'seq-label' });
+      label.append(el('span', { 'class': 'seq-no' }, String(r + 1)));
+      Array.prototype.slice.call(li.childNodes).forEach(function (n) { label.append(n.cloneNode(true)); });
+      var box;
+      if (from === to) {
+        box = el('div', { 'class': 'seq-self' });
+        box.style.gridColumn = String(from);
+        box.append(label);
+      } else {
+        var lo = Math.min(from, to), hi = Math.max(from, to);
+        box = el('div', { 'class': 'seq-msg' + (to < from ? ' rtl' : '') + (li.dataset.kind ? ' ' + li.dataset.kind : '') });
+        box.style.gridColumn = lo + ' / ' + (hi + 1);
+        box.style.setProperty('--span', hi - lo + 1);
+        box.append(label, el('span', { 'class': 'seq-line' }));
+      }
+      box.style.gridRow = String(r + 2);
+      grid.append(box);
+    });
+    ol.hidden = true;
+    ol.parentNode.insertBefore(grid, ol.nextSibling);
+  }
+  document.querySelectorAll('ol.seq').forEach(drawSequence);
+
+  buildToc();
+  topics.forEach(setupTopic);
+  questions.forEach(setupQuestion);
+  buildPanel();
+  renderProgress();
+  renderPanel();
+  renderTocMarks();
+})();
+</script>
+</body>
+</html>
