@@ -1,11 +1,23 @@
 # AWS 認定 学習ノート
 
-[学習サイトを開く](https://akira-sato22.github.io/aws-cert-notes/)
+AWS 認定試験に向けて、サービスのしくみを学び、確認問題で理解を確かめるための学習ノートです。
 
-1. 受験する試験を選びます。
-2. 出題範囲に沿って学ぶなら「分野」、AWS サービスのしくみから学ぶなら「サービス別」を選びます。
-3. 解説を読み、確認問題があるページでは「回答する」を押して正解と解説を確認します。
+**[学習サイトを開く](https://akira-sato22.github.io/aws-cert-notes/)**
 
-解答と理解度はブラウザに保存されます。分野別とサービス別のページでは記録が分かれます。
+## 対象の試験
 
-このリポジトリには公開用の生成物だけを置いています。教材の元ファイルは非公開リポジトリで管理しています。
+- [AWS Certified DevOps Engineer - Professional（DOP-C02）](https://akira-sato22.github.io/aws-cert-notes/exams/dop-c02/index.html)
+- [AWS Certified Solutions Architect - Associate（SAA-C03）](https://akira-sato22.github.io/aws-cert-notes/exams/saa-c03/index.html)
+- [AWS Certified Solutions Architect - Professional（SAP-C03）](https://akira-sato22.github.io/aws-cert-notes/exams/sap-c03/index.html)
+- [AWS Certified Security - Specialty（SCS-C03）](https://akira-sato22.github.io/aws-cert-notes/exams/scs-c03/index.html)
+
+## 学習の進め方
+
+- **分野別**：出題範囲に沿って、タスクごとに解説を読みます。
+- **サービス別**：気になるサービスの役割やしくみを調べ、関連するトピックや確認問題に進みます。
+
+確認問題では「回答する」を押すと、正解と選択肢ごとの解説が表示されます。解答と理解度はブラウザに保存され、分野別とサービス別で別々に記録されます。
+
+## このリポジトリについて
+
+このリポジトリには公開用の HTML を置いています。教材の元ファイルは非公開リポジトリで管理しています。
