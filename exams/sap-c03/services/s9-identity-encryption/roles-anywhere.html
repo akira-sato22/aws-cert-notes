@@ -1,0 +1,1164 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS IAM Roles Anywhere | AWS 認定 学習ノート</title>
+<style>
+/* 学習ページ共通のスタイル。ページごとの <style> は書かず、ここを直す。 */
+:root {
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #5c6670;
+  --line: #dcd9d1;
+  --accent: #b4540a;
+  --accent-soft: #fdf1e3;
+  --ok: #1a7f4b;
+  --ok-soft: #e6f5ec;
+  --ng: #b3261e;
+  --ng-soft: #fbe9e7;
+  --ask: #6f42c1;
+  --ask-soft: #f1ebfb;
+  --code: #f1efe9;
+  --stripe: #f7f5f0;
+}
+/* 暗い配色。既定は OS の設定に従い、ページ右上のボタンで選んだときはそれを優先する（html の data-theme） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181b;
+    --surface: #1f2226;
+    --text: #e6e3dc;
+    --muted: #a0a8b0;
+    --line: #383c42;
+    --accent: #f0a04b;
+    --accent-soft: #33291c;
+    --ok: #5fc98f;
+    --ok-soft: #1c3327;
+    --ng: #f28b82;
+    --ng-soft: #3a2220;
+    --ask: #b79cf0;
+    --ask-soft: #2b2440;
+    --code: #2a2d32;
+    --stripe: #24272b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181b;
+  --surface: #1f2226;
+  --text: #e6e3dc;
+  --muted: #a0a8b0;
+  --line: #383c42;
+  --accent: #f0a04b;
+  --accent-soft: #33291c;
+  --ok: #5fc98f;
+  --ok-soft: #1c3327;
+  --ng: #f28b82;
+  --ng-soft: #3a2220;
+  --ask: #b79cf0;
+  --ask-soft: #2b2440;
+  --code: #2a2d32;
+  --stripe: #24272b;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.85;
+  font-size: 16px;
+}
+a { color: var(--accent); }
+code {
+  background: var(--code);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+}
+pre {
+  margin: 14px 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 80px; }
+@media (min-width: 1180px) {
+  body:not([data-kind]) .wrap {
+    max-width: 1240px;
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  body:not([data-kind]) .page-head { grid-column: 1 / -1; }
+  body:not([data-kind]) #toc {
+    grid-column: 1;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    margin: 24px 0 0;
+    font-size: 0.85rem;
+  }
+  body:not([data-kind]) main, body:not([data-kind]) #feedback-panel { grid-column: 2; }
+}
+
+/* 見出し部 */
+.page-head { position: relative; padding: 36px 0 20px; border-bottom: 1px solid var(--line); }
+.theme-toggle { position: absolute; top: 14px; right: 0; display: flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.theme-toggle button { border: 0; border-radius: 0; padding: 3px 12px; font-size: 0.78rem; background: transparent; color: var(--muted); }
+.theme-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.crumb { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.page-head h1 { margin: 0; font-size: 1.7rem; line-height: 1.4; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+.lead { margin: 14px 0 0; }
+
+/* 進み具合 */
+#progress { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 14px;
+  font-size: 0.85rem;
+}
+.pill b { font-variant-numeric: tabular-nums; }
+.pill.ask { border-color: var(--ask); color: var(--ask); }
+
+/* 目次 */
+#toc {
+  margin: 24px 0;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+#toc ol { margin: 0; padding-left: 1.3em; }
+#toc ol ol { color: var(--muted); }
+#toc a { text-decoration: none; }
+#toc a:hover { text-decoration: underline; }
+#toc .mark { margin-left: 6px; font-size: 0.8em; }
+
+/* タスクとトピック */
+.task { margin-top: 48px; }
+.task > h2 {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 5px solid var(--accent);
+}
+.task-en { margin: 6px 0 0 17px; color: var(--muted); font-size: 0.85rem; }
+.skills { margin: 12px 0 0; padding: 10px 16px 10px 34px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.85rem; color: var(--muted); }
+.skills li.uncovered::after { content: "　未作成"; color: var(--ng); font-size: 0.85em; }
+.skills li.partial::after { content: "　一部のみ"; color: var(--accent); font-size: 0.85em; }
+.topic {
+  margin-top: 26px;
+  padding: 20px 22px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.topic > h3 { margin: 0 0 6px; font-size: 1.15rem; line-height: 1.5; }
+.topic > h4 { margin: 26px 0 6px; font-size: 1rem; line-height: 1.5; color: var(--accent); }
+.guide { border-top: 5px solid var(--accent); }
+.topic.is-ok { border-left: 5px solid var(--ok); }
+.topic.is-unclear { border-left: 5px solid var(--ask); }
+.tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--code);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.point, .trap, .added {
+  margin: 14px 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.point { background: var(--accent-soft); }
+.point::before { content: "見分け方　"; font-weight: 700; color: var(--accent); }
+.trap { background: var(--ng-soft); }
+.trap::before { content: "落とし穴　"; font-weight: 700; color: var(--ng); }
+.added { background: var(--ask-soft); }
+.added::before { content: "補足（つまずきから追加）　"; font-weight: 700; color: var(--ask); }
+.point > :first-child, .trap > :first-child, .added > :first-child { display: inline; }
+/* 表: 見出し行を色で分け、行を 1 本おきに薄く塗る。行の見出し（th[scope=row]）は太字 */
+.table-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.65; }
+th, td { padding: 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tr:last-child > th, tr:last-child > td { border-bottom: 0; }
+thead th { background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+tbody th { font-weight: 700; min-width: 9em; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+td.c, th.c { text-align: center; }
+.with-ico { display: inline-flex; align-items: center; gap: 8px; }
+.yes, .no, .cond {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.yes { background: var(--ok-soft); color: var(--ok); }
+.yes::before { content: "○ "; }
+.no { background: var(--ng-soft); color: var(--ng); }
+.no::before { content: "× "; }
+.cond { background: var(--code); color: var(--muted); }
+
+/* アイコン */
+.ico { width: 22px; height: 22px; border-radius: 4px; vertical-align: -5px; flex: none; }
+h3 .ico { width: 26px; height: 26px; margin-right: 8px; vertical-align: -6px; }
+
+/* ひとことで */
+.gist {
+  margin: 10px 0 14px;
+  padding: 10px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--stripe);
+  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+}
+
+/* サービスカード */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 16px 0; }
+.card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.card-head { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1.4; }
+.card-head img { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.card dl { margin: 10px 0 0; font-size: 0.88rem; }
+.card dt { color: var(--muted); font-size: 0.75rem; font-weight: 700; margin-top: 8px; }
+.card dd { margin: 0; }
+.card .key { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+
+/* 図の枠 */
+figure.diagram {
+  margin: 18px 0;
+  padding: 18px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+figure.diagram figcaption { margin-top: 12px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+/* 構成図・流れ図: 左から右へ、ノードと矢印を並べる */
+.arch { display: flex; align-items: center; justify-content: safe center; overflow-x: auto; padding: 10px 0 4px; }
+.arch .group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 8px 8px;
+  border: 1.5px dashed var(--muted);
+  border-radius: 12px;
+  min-width: 150px;
+}
+.arch .group-label {
+  position: absolute;
+  top: -0.75em;
+  left: 12px;
+  padding: 0 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.arch .stack { display: flex; flex-direction: column; gap: 14px; }
+.node {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  min-width: 140px;
+}
+.node img { grid-row: span 2; width: 40px; height: 40px; border-radius: 6px; }
+.node b { align-self: end; white-space: nowrap; }
+.node:not(:has(small)) b { align-self: center; grid-row: span 2; }
+.arch > .node, .arch .group, .arch .stack { flex: 0 1 auto; min-width: min-content; }
+.node small { grid-column: 2; align-self: start; color: var(--muted); font-size: 0.78rem; max-width: 19em; }
+.arch .node { padding: 8px 10px; column-gap: 8px; }
+.arch .node img { width: 36px; height: 36px; }
+.node.plain { display: block; text-align: center; }
+.node.plain small { display: block; }
+.node.main { border: 2px solid var(--accent); }
+.arch .link {
+  position: relative;
+  flex: none;
+  min-width: 56px;
+  padding: 0 4px;
+  white-space: nowrap;
+  align-self: center;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.arch .link::before { content: ""; position: absolute; left: 8px; right: 14px; top: 50%; height: 2px; background: var(--muted); }
+.arch .link::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 5px);
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.arch .link span { position: relative; top: -6px; padding: 0 4px; }
+.arch .link.no { color: var(--ng); }
+.arch .link.no::before { background: repeating-linear-gradient(90deg, var(--ng) 0 6px, transparent 6px 11px); }
+.arch .link.no::after { border-left-color: var(--ng); }
+@media (max-width: 720px) {
+  .arch { flex-direction: column; }
+  .arch .link { flex-basis: 48px; width: 100%; align-items: center; }
+  .arch .link::before { left: 50%; right: auto; top: 4px; bottom: 12px; width: 2px; height: auto; }
+  .arch .link::after {
+    right: auto; left: calc(50% - 5px); top: auto; bottom: 2px;
+    border: 0; border-top: 9px solid var(--muted); border-left: 6px solid transparent; border-right: 6px solid transparent;
+  }
+  .arch .link span { top: 0; left: 44px; }
+}
+
+/* シーケンス図: ol.seq を study.js が描く。スクリプトが動かないときは番号つきの一覧として読める */
+.seq-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(120px, 1fr));
+  row-gap: 14px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+}
+.seq-actor {
+  justify-self: center;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.seq-actor img { width: 36px; height: 36px; border-radius: 6px; }
+.seq-life { justify-self: center; width: 0; border-left: 2px dashed var(--line); }
+.seq-msg { z-index: 1; display: flex; flex-direction: column; margin-inline: calc(100% / (2 * var(--span))); }
+.seq-label { align-self: center; padding: 0 8px 3px; background: var(--bg); font-size: 0.82rem; line-height: 1.45; text-align: center; }
+.seq-no {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5em;
+  text-align: center;
+}
+.seq-line { position: relative; height: 2px; background: var(--muted); }
+.seq-line::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.seq-msg.rtl .seq-line::after { right: auto; left: -1px; border-left: 0; border-right: 9px solid var(--muted); }
+.seq-msg.reply .seq-line { height: 0; background: none; border-top: 2px dashed var(--muted); }
+.seq-msg.fail .seq-line { background: var(--ng); }
+.seq-msg.fail .seq-line::after { border-left-color: var(--ng); }
+.seq-msg.fail .seq-label { color: var(--ng); font-weight: 700; }
+.seq-self {
+  z-index: 1;
+  justify-self: center;
+  max-width: 240px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+ol.seq { font-size: 0.9rem; }
+
+/* 切り分けの手順 */
+.checks { list-style: none; counter-reset: check; margin: 16px 0; padding: 0; }
+.checks > li {
+  counter-increment: check;
+  position: relative;
+  margin: 0 0 10px;
+  padding: 10px 14px 10px 52px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+.checks > li::before {
+  content: counter(check);
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+.checks .then { display: block; margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
+.checks .then::before { content: "→ "; color: var(--accent); font-weight: 700; }
+
+/* 分野の地図 */
+.overview { margin-top: 28px; }
+.overview > h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.map .group { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.map .group-label { display: block; margin-bottom: 8px; color: var(--accent); font-size: 0.82rem; font-weight: 700; }
+.map ul { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.map li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.map li img { width: 28px; height: 28px; border-radius: 5px; flex: none; }
+.src { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+.src::before { content: "出典　"; font-weight: 700; }
+
+/* 問題 */
+.quiz { margin-top: 30px; }
+.quiz > h3 { font-size: 1.1rem; margin: 0 0 4px; }
+.q {
+  margin-top: 16px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-no { font-weight: 700; color: var(--accent); margin-right: 8px; }
+.q-kind { font-size: 0.8rem; color: var(--muted); }
+.q-stem { margin: 6px 0 10px; }
+.q-choices { list-style: upper-alpha; padding-left: 1.6em; margin: 0; }
+.q-choices li { margin: 6px 0; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; }
+.js .q-choices li { cursor: pointer; border-color: var(--line); }
+.js .q-choices li:hover { border-color: var(--accent); }
+.js .q-choices li.picked { border-color: var(--accent); background: var(--accent-soft); }
+.js .q.answered .q-choices li { cursor: default; }
+.js .q.answered .q-choices li.right { border-color: var(--ok); background: var(--ok-soft); }
+.js .q.answered .q-choices li.picked:not(.right) { border-color: var(--ng); background: var(--ng-soft); }
+.js .q:not(.answered) .q-explain { display: none; }
+.q-explain { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 0.95rem; }
+.q-why { padding-left: 1.6em; list-style: upper-alpha; }
+.q-result { font-weight: 700; margin: 12px 0 0; }
+.q-result.ok { color: var(--ok); }
+.q-result.ng { color: var(--ng); }
+
+/* 操作 */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.on-ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+button.on-ask { background: var(--ask-soft); border-color: var(--ask); color: var(--ask); }
+button:disabled { opacity: 0.5; cursor: default; }
+textarea {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+/* つまずきの書き出し */
+#feedback-panel {
+  margin-top: 56px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 2px solid var(--ask);
+  border-radius: 12px;
+}
+#feedback-panel h2 { margin: 0 0 6px; font-size: 1.15rem; }
+#feedback-panel ul { padding-left: 1.3em; font-size: 0.92rem; }
+#feedback-panel .hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+.toast { color: var(--ok); font-size: 0.85rem; }
+
+/* 試験のトップページ */
+.domain-list { list-style: none; padding: 0; margin: 24px 0; }
+.domain-list li {
+  margin-top: 12px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.domain-list .name { font-weight: 700; font-size: 1.05rem; }
+.domain-list .weight { color: var(--muted); font-size: 0.85rem; margin-left: 8px; }
+.domain-list .todo { color: var(--muted); font-size: 0.85rem; }
+.domain-list .prog { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  #toc, .bar, textarea, #feedback-panel, #progress, .theme-toggle { display: none !important; }
+  .js .q:not(.answered) .q-explain { display: block; }
+  .q, figure.diagram, .table-wrap, .card { break-inside: avoid; }
+}
+
+/* ---------- サービス別のページ（scripts/build_services.py が作る） ---------- */
+.task > h2 .ico { margin-right: 8px; }
+.origin { margin: 10px 0 0; font-size: 0.82rem; }
+.see { margin: 28px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 0.88rem; }
+.see p { margin: 0 0 4px; font-weight: 700; }
+.see ul { margin: 0; padding-left: 1.3em; }
+.svc-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 0.88rem; }
+.svc-links a { display: inline-flex; align-items: center; gap: 6px; }
+.svc-links img { width: 22px; height: 22px; border-radius: 4px; flex: none; }
+</style>
+</head>
+<body data-exam="sap-c03" data-kind="service" data-page="s9-identity-encryption-roles-anywhere">
+<div class="wrap">
+<header class="page-head">
+<p class="crumb"><a href="../../../../index.html">学習ノート</a> / <a href="../../index.html">SAP-C03</a> / <a href="../s9-identity-encryption.html">サービス別 9: ID・暗号化・シークレット</a></p>
+<h1>AWS IAM Roles Anywhere</h1>
+<div id="progress"></div>
+</header>
+<nav id="toc" aria-label="目次"></nav>
+<main>
+<section class="task" id="svc-roles-anywhere">
+  <h2><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0lBTS1Sb2xlcy1Bbnl3aGVyZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0lBTS1Sb2xlcy1Bbnl3aGVyZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTQzLjk1LDQxLjcyMyBDNDMuNjQxLDQxLjc0MyA0My4yODYsNDEuNzY1IDQyLjkwNSw0MS43ODYgTDQyLjYzOSw0MS44MSBDNDEuMDk4LDQxLjk1OCAzOS4zOTcsNDIuMDcxIDM4LjQ2LDQxLjc5NyBMMzcuOTUsNDEuNjY5IEMzNy41MDgsNDEuNTMgMzcuMDU3LDQxLjM0IDM2LjU0OSw0MS4xMjQgQzM1LjE0Nyw0MC41MyAzMy4zOSwzOS43OTUgMzEuNDAxLDM5LjgzOSBMMzEuMzUsMzcuODQgQzMzLjc5MSwzNy43NjUgMzUuODM0LDM4LjY0OSAzNy4zMywzOS4yODQgQzM3Ljc3NCwzOS40NzIgMzguMTY2LDM5LjY0IDM4LjUsMzkuNzQ3IEwzOC45ODUsMzkuODY4IEMzOS4wOSwzOS44OTggMzkuMjQ5LDM5LjkyNCAzOS40NjcsMzkuOTQyIEwzOS40MTYsMzkuNzMxIEMzOC4zMzYsMzUuMzgzIDM0LjI3MSwzMi4yMyAyOS41MzMsMzIuMDcxIEMyNy41NzcsMzIgMjUuNjczLDMyLjQ0NyAyMy45OTQsMzMuMzUxIEMyMS41MTUsMzUuMTU5IDIwLjAzOSwzNy44ODYgMTkuOTM4LDQwLjg0MiBDMTkuOTM3LDQwLjg5NyAxOS45MzUsNDEuMDI2IDE5LjkzNCw0MS4xNjkgQzIwLjg4Niw0MS43NjggMjIuMTAzLDQyLjE0NyAyMy40MjMsNDIuMjU5IEMyNi4wNzUsNDEuMTM4IDI5Ljk3NSw0MC45MDEgMzIuMTQzLDQxLjE0MSBDMzMuODEyLDQxLjMyNiAzNS42MDksNDIuMTc4IDM3LjA1Myw0Mi44NjMgQzM3Ljg0MSw0My4yMzcgMzguNjU1LDQzLjYyMyAzOS4wNTQsNDMuNjk0IEMzOS43MTQsNDMuODA3IDQxLjE3LDQzLjcwOCA0Mi40NTMsNDMuNjE5IEw0Mi41OSw0My42MSBDNDIuOTk4LDQzLjU3OSA0My40MDQsNDMuNTU1IDQzLjc5MSw0My41MzYgQzQzLjgyMyw0My41MzUgNDMuODU1LDQzLjUzMyA0My44ODgsNDMuNTMxIEw0My45NSw0MS43MjMgWiBNMTkuNTEzLDQzLjgyNiBDMTkuODIzLDQzLjc3OSAyMC4xMzEsNDMuNzA4IDIwLjQzMyw0My42MjkgQzE5LjYxNSw0My4zMiAxOC44NjksNDIuOTE2IDE4LjIzNiw0Mi40MjMgQzE3Ljc0OSw0Mi42NDEgMTcuMjUzLDQyLjg0OCAxNi43NjMsNDMuMDQzIEMxNi4zMjgsNDMuMjE2IDE1Ljc1Niw0My40NDMgMTUuMzMzLDQzLjY0NiBDMTYuMDE2LDQzLjg5IDE3LjIzNiw0NC4wNTYgMTguODQ3LDQzLjg5NCBMMTkuNTEzLDQzLjgyNiBaIE0zMS43NDYsMjkuMjA0IEMyOS43NDQsMjkuMTQxIDI3Ljc4MiwyOS41ODEgMjYuMDIzLDMwLjQ1NiBDMjcuMTgxLDMwLjE3MSAyOC4zODMsMzAuMDM1IDI5LjYsMzAuMDcyIEMzNS4yMjcsMzAuMjYxIDQwLjA2MiwzNC4wMzcgNDEuMzU4LDM5LjI1NSBMNDEuNTE0LDM5Ljg5OCBDNDEuNzk4LDM5Ljg3NyA0Mi4xMDIsMzkuODUyIDQyLjQ0OSwzOS44MTkgQzQyLjYyNCwzOS44MDMgNDIuNzQ3LDM5Ljc5MiA0Mi44MDEsMzkuNzg5IEM0Mi45NCwzOS43ODEgNDMuMDY5LDM5Ljc3MyA0My4yMDIsMzkuNzY1IEM0Mi41MzMsMzMuOTY2IDM3LjY3OCwyOS40MDQgMzEuNzQ2LDI5LjIwNCBMMzEuNzQ2LDI5LjIwNCBaIE00NS45NjcsNDEuMjQyIEw0NS44NzIsNDQuMDU4IEM0NS44NDYsNDQuODQ0IDQ1LjIwOSw0NS40ODIgNDQuNDIxLDQ1LjUxIEM0NC4xOTQsNDUuNTE4IDQ0LjA1MSw0NS41MjMgNDMuOTA3LDQ1LjUzMyBDNDMuNTE1LDQ1LjU1MiA0My4xMjcsNDUuNTc2IDQyLjczMSw0NS42MDQgTDQyLjU5MSw0NS42MTQgQzQxLjA1Nyw0NS43MiAzOS42MTIsNDUuODE5IDM4LjcxMSw0NS42NjQgQzM4LjA0LDQ1LjU0NSAzNy4yMjYsNDUuMTU5IDM2LjE5Niw0NC42NyBDMzQuODg3LDQ0LjA0OSAzMy4yNTksNDMuMjc3IDMxLjkyNCw0My4xMjkgQzI5LjU5Nyw0Mi44NjkgMjUuMTg1LDQzLjI5NiAyMy4yOTUsNDQuNTczIEMyMi4yOTMsNDUuMjU0IDIwLjU3Myw0NS43ODUgMTkuMDE5LDQ1Ljg5MiBMMTguNzg4LDQ1LjkwOCBDMTguNjc3LDQ1LjkxNyAxOC41NTMsNDUuOTI2IDE4LjQxNiw0NS45MzMgTDE4LjI2OCw0NS45NDQgTDE4LjI2Nyw0NS45NDEgQzE4LjA2NCw0NS45NTEgMTcuODM5LDQ1Ljk1NyAxNy41OTksNDUuOTU3IEMxNi4xOTMsNDUuOTU3IDE0LjI5Myw0NS43NDQgMTMuMzI3LDQ0LjcxIEMxMi44MjYsNDQuMTc1IDEyLjg1NSw0My42MzEgMTIuOTE3LDQzLjM1NSBDMTMuMTQ3LDQyLjMyOCAxNC4zNTMsNDEuODQ4IDE2LjAyNCw0MS4xODQgQzE2LjQ5Myw0MC45OTggMTYuOTYzLDQwLjgwMiAxNy40MTQsNDAuNiBDMTcuNTc3LDM2LjQxOSAxOS41NzUsMzIuNTczIDIyLjkwOSwzMC4wNCBDMjUuNDQ3LDI4LjEwNSAyOC42MTMsMjcuMDk1IDMxLjgxMiwyNy4yMDUgQzM4Ljg1OSwyNy40NDMgNDQuNTk2LDMyLjk1MyA0NS4yMTYsMzkuODkxIEM0NS4zMjEsMzkuOTUyIDQ1LjQyMSw0MC4wMjEgNDUuNTEsNDAuMTA3IEM0NS44MTUsNDAuNDAyIDQ1Ljk4Miw0MC44MTYgNDUuOTY3LDQxLjI0MiBMNDUuOTY3LDQxLjI0MiBaIE0yMCwyMyBMMjMsMjMgTDIzLDIwIEwyMCwyMCBMMjAsMjMgWiBNMjUsMTkgTDI1LDI0IEMyNSwyNC41NTIgMjQuNTUzLDI1IDI0LDI1IEwxOSwyNSBDMTguNDQ3LDI1IDE4LDI0LjU1MiAxOCwyNCBMMTgsMTkgQzE4LDE4LjQ0OCAxOC40NDcsMTggMTksMTggTDI0LDE4IEMyNC41NTMsMTggMjUsMTguNDQ4IDI1LDE5IEwyNSwxOSBaIE0xMCwyMyBMMTMsMjMgTDEzLDIwIEwxMCwyMCBMMTAsMjMgWiBNMTUsMTkgTDE1LDI0IEMxNSwyNC41NTIgMTQuNTUzLDI1IDE0LDI1IEw5LDI1IEM4LjQ0NywyNSA4LDI0LjU1MiA4LDI0IEw4LDE5IEM4LDE4LjQ0OCA4LjQ0NywxOCA5LDE4IEwxNCwxOCBDMTQuNTUzLDE4IDE1LDE4LjQ0OCAxNSwxOSBMMTUsMTkgWiBNMjAsMTMgTDIzLDEzIEwyMywxMCBMMjAsMTAgTDIwLDEzIFogTTI1LDE0IEMyNSwxNC41NTIgMjQuNTUzLDE1IDI0LDE1IEwxOSwxNSBDMTguNDQ3LDE1IDE4LDE0LjU1MiAxOCwxNCBMMTgsOSBDMTgsOC40NDggMTguNDQ3LDggMTksOCBMMjQsOCBDMjQuNTUzLDggMjUsOC40NDggMjUsOSBMMjUsMTQgWiBNMTAsMTMgTDEzLDEzIEwxMywxMCBMMTAsMTAgTDEwLDEzIFogTTE1LDE0IEMxNSwxNC41NTIgMTQuNTUzLDE1IDE0LDE1IEw5LDE1IEM4LjQ0NywxNSA4LDE0LjU1MiA4LDE0IEw4LDkgQzgsOC40NDggOC40NDcsOCA5LDggTDE0LDggQzE0LjU1Myw4IDE1LDguNDQ4IDE1LDkgTDE1LDE0IFogTTIwLDMxIEwxMiwzMSBDMTEuNDQ4LDMxIDExLDMxLjQ0OSAxMSwzMiBMMTEsNDYgTDEwLDQ2IEw5LDQ2IEw0LjMzMyw0NiBDMy4wNDcsNDYgMiw0NS4wODIgMiw0My45NTUgTDIsNC4wNDUgQzIsMi45MTcgMy4wNDcsMiA0LjMzMywyIEwyOC42NjcsMiBDMjkuOTUzLDIgMzEsMi45MTcgMzEsNC4wNDUgTDMxLDI1IEwyOSwyNSBMMjksNC4wNDUgQzI4Ljk5NCw0LjA4MyAyOC44NzQsNCAyOC42NjcsNCBMNC4zMzMsNCBDNC4xMjgsNCA0LjAwNSw0LjA4NSAzLjk4Miw0LjExNiBMNCw0My45NTUgQzQuMDA0LDQzLjkxNCA0LjEyNSw0NCA0LjMzMyw0NCBMOSw0NCBMOSwzMiBDOSwzMC4zNDYgMTAuMzQ2LDI5IDEyLDI5IEwyMCwyOSBMMjAsMzEgWiIgaWQ9IkZpbGwtMSIgZmlsbD0iI0REMzQ0QyI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">AWS IAM Roles Anywhere</h2>
+  <p class="gist">AWS の外のサーバーが X.509 証明書で認証し、IAM ロールの一時的な認証情報を受け取る。</p>
+  <div class="point"><p>「オンプレミスの数百台」「長期のアクセスキーを禁止」「社内の PKI がある」がそろえば、これに決まる。CA には AWS Private CA も使える。</p></div>
+  <div class="trap"><p>OIDC のトークンを出せる環境なら、AWS STS の AssumeRoleWithWebIdentity。AWS から外部の SaaS を呼ぶなら、IAM outbound identity federation。ロールの信頼ポリシーで証明書のサブジェクトなどを条件にしないと、同じアカウントのどのトラストアンカーにつながる証明書でも、ロールを使えてしまう。</p></div>
+
+  <section class="topic guide" id="guide-roles-anywhere" data-note="roles-anywhere-basics">
+    <h3>IAM Roles Anywhere を理解する</h3>
+    <p class="gist">AWS の外にあるサーバーが、手持ちの証明書で認証し、IAM ロールの一時的な認証情報を受け取れるようにするサービス。</p>
+  
+    <h4>何のためのサービスか</h4>
+    <p>EC2 インスタンスで動くプログラムは、ロールを付ければ一時的な認証情報を受け取れる。しかし、会社のデータセンターにあるサーバーにはロールを直接付けられない。そこで IAM ユーザーのアクセスキーをサーバーに置くと、期限の無い鍵があちこちに残り、漏えいの元になる。</p>
+    <p>IAM Roles Anywhere は、サーバーが持つ X.509 証明書を身分証として使う。証明書とは、認証局（CA）が「この公開鍵の持ち主は誰か」を保証した電子的な文書である。証明書を確かめられれば、IAM ロールの一時的な認証情報が渡される。すでに社内で証明書を配っているなら、その仕組みを生かせる。</p>
+  
+    <h4>部品と用語</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>用語</th><th>何を指すか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">トラストアンカー</th><td>信頼する CA の登録。AWS Private CA を指定するか、外部の CA の証明書を登録する</td></tr>
+      <tr><th scope="row">プロファイル</th><td>引き受けてよいロールの一覧。セッションポリシーを付けて、渡す権限を狭めることもできる</td></tr>
+      <tr><th scope="row">ロール</th><td>渡す権限の本体。信頼ポリシーで <code>rolesanywhere.amazonaws.com</code> に、<code>sts:AssumeRole</code>、<code>sts:TagSession</code>、<code>sts:SetSourceIdentity</code> を許可しておく</td></tr>
+      <tr><th scope="row">認証情報ヘルパー</th><td>AWS が配るコマンド。秘密鍵で要求に署名し、証明書を添えて認証情報を取りに行き、AWS CLI や SDK に渡す</td></tr>
+      <tr><th scope="row">CRL</th><td>失効した証明書の一覧。取り込んでおくと、載っている証明書では認証できなくなる</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>しくみ</h4>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="group"><span class="group-label">会社の環境</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtUHJpdmF0ZS1DZXJ0aWZpY2F0ZS1BdXRob3JpdHlfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLVByaXZhdGUtQ2VydGlmaWNhdGUtQXV0aG9yaXR5XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvU2VjdXJpdHktSWRlbnRpdHktQ29tcGxpYW5jZSIgZmlsbD0iI0REMzQ0QyI+CiAgICAgICAgICAgIDxyZWN0IGlkPSJSZWN0YW5nbGUiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PC9yZWN0PgogICAgICAgIDwvZz4KICAgICAgICA8cGF0aCBkPSJNNTMsMTQgTDUyLDE0IEw1Miw1MiBMNDgsNTIgTDQ4LDU0IEw1Myw1NCBDNTMuNTUzLDU0IDU0LDUzLjU1MiA1NCw1MyBMNTQsMTUgQzU0LDE0LjQ0OCA1My41NTMsMTQgNTMsMTQgTDUzLDE0IFogTTE0LDUzIEMxNCw1My41NTIgMTQuNDQ3LDU0IDE1LDU0IEw0Miw1NCBMNDIsNTIgTDE0LDUyIEwxNCw1MyBaIE0yOC41LDMyLjUgQzI4Ljc1NiwzMi41IDI5LjAxMiwzMi40MDIgMjkuMjA3LDMyLjIwNyBMMzUuMjA3LDI2LjIwNyBMMzMuNzkzLDI0Ljc5MyBMMjguNSwzMC4wODYgTDI2LjIwNywyNy43OTMgTDI0Ljc5MywyOS4yMDcgTDI3Ljc5MywzMi4yMDcgQzI3Ljk4OCwzMi40MDIgMjguMjQ0LDMyLjUgMjguNSwzMi41IEwyOC41LDMyLjUgWiBNMjEuNSwyOC41IEMyMS41LDMzLjE4NyAyNS4zMTMsMzcgMzAsMzcgQzM0LjY4NywzNyAzOC41LDMzLjE4NyAzOC41LDI4LjUgQzM4LjUsMjMuODEzIDM0LjY4NywyMCAzMCwyMCBDMjUuMzEzLDIwIDIxLjUsMjMuODEzIDIxLjUsMjguNSBMMjEuNSwyOC41IFogTTE5LjUsMjguNSBDMTkuNSwyMi43MSAyNC4yMSwxOCAzMCwxOCBDMzUuNzksMTggNDAuNSwyMi43MSA0MC41LDI4LjUgQzQwLjUsMzQuMjkgMzUuNzksMzkgMzAsMzkgQzI0LjIxLDM5IDE5LjUsMzQuMjkgMTkuNSwyOC41IEwxOS41LDI4LjUgWiBNMTIsMTQgTDQ4LDE0IEw0OCwxMiBMMTIsMTIgTDEyLDE0IFogTTQ4LDQ4IEw0OCwxNiBMMTIsMTYgTDEyLDQ4IEwzOCw0OCBMMzgsNTAgTDExLDUwIEMxMC40NDcsNTAgMTAsNDkuNTUyIDEwLDQ5IEwxMCwxMSBDMTAsMTAuNDQ4IDEwLjQ0NywxMCAxMSwxMCBMNDksMTAgQzQ5LjU1MywxMCA1MCwxMC40NDggNTAsMTEgTDUwLDQ5IEM1MCw0OS41NTIgNDkuNTUzLDUwIDQ5LDUwIEw0NCw1MCBMNDQsNDggTDQ4LDQ4IFogTTIyLDQ1IEwyMiwzOSBMMjQsMzkgTDI0LDQzLjQ4MyBMMjkuNjA2LDQxLjA4MSBDMjkuODU2LDQwLjk3MyAzMC4xNDQsNDAuOTczIDMwLjM5NCw0MS4wODEgTDM2LDQzLjQ4MyBMMzYsMzkgTDM4LDM5IEwzOCw0NSBDMzgsNDUuMzM2IDM3LjgzMSw0NS42NSAzNy41NTEsNDUuODM1IEMzNy4zODUsNDUuOTQ0IDM3LjE5Miw0NiAzNyw0NiBDMzYuODY2LDQ2IDM2LjczMiw0NS45NzMgMzYuNjA2LDQ1LjkxOSBMMzAsNDMuMDg4IEwyMy4zOTQsNDUuOTE5IEMyMy4wODcsNDYuMDUyIDIyLjczMSw0Ni4wMjEgMjIuNDQ5LDQ1LjgzNSBDMjIuMTY5LDQ1LjY1IDIyLDQ1LjMzNiAyMiw0NSBMMjIsNDUgWiIgaWQ9IkZpbGwtNiIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>認証局（CA）</b><small>証明書を発行する</small></div>
+          <div class="node plain"><b>サーバー</b><small>証明書と秘密鍵を持つ</small></div>
+        </div>
+        <div class="link"><span>署名して要求</span></div>
+        <div class="group"><span class="group-label">IAM Roles Anywhere</span>
+          <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0lBTS1Sb2xlcy1Bbnl3aGVyZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0lBTS1Sb2xlcy1Bbnl3aGVyZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTQzLjk1LDQxLjcyMyBDNDMuNjQxLDQxLjc0MyA0My4yODYsNDEuNzY1IDQyLjkwNSw0MS43ODYgTDQyLjYzOSw0MS44MSBDNDEuMDk4LDQxLjk1OCAzOS4zOTcsNDIuMDcxIDM4LjQ2LDQxLjc5NyBMMzcuOTUsNDEuNjY5IEMzNy41MDgsNDEuNTMgMzcuMDU3LDQxLjM0IDM2LjU0OSw0MS4xMjQgQzM1LjE0Nyw0MC41MyAzMy4zOSwzOS43OTUgMzEuNDAxLDM5LjgzOSBMMzEuMzUsMzcuODQgQzMzLjc5MSwzNy43NjUgMzUuODM0LDM4LjY0OSAzNy4zMywzOS4yODQgQzM3Ljc3NCwzOS40NzIgMzguMTY2LDM5LjY0IDM4LjUsMzkuNzQ3IEwzOC45ODUsMzkuODY4IEMzOS4wOSwzOS44OTggMzkuMjQ5LDM5LjkyNCAzOS40NjcsMzkuOTQyIEwzOS40MTYsMzkuNzMxIEMzOC4zMzYsMzUuMzgzIDM0LjI3MSwzMi4yMyAyOS41MzMsMzIuMDcxIEMyNy41NzcsMzIgMjUuNjczLDMyLjQ0NyAyMy45OTQsMzMuMzUxIEMyMS41MTUsMzUuMTU5IDIwLjAzOSwzNy44ODYgMTkuOTM4LDQwLjg0MiBDMTkuOTM3LDQwLjg5NyAxOS45MzUsNDEuMDI2IDE5LjkzNCw0MS4xNjkgQzIwLjg4Niw0MS43NjggMjIuMTAzLDQyLjE0NyAyMy40MjMsNDIuMjU5IEMyNi4wNzUsNDEuMTM4IDI5Ljk3NSw0MC45MDEgMzIuMTQzLDQxLjE0MSBDMzMuODEyLDQxLjMyNiAzNS42MDksNDIuMTc4IDM3LjA1Myw0Mi44NjMgQzM3Ljg0MSw0My4yMzcgMzguNjU1LDQzLjYyMyAzOS4wNTQsNDMuNjk0IEMzOS43MTQsNDMuODA3IDQxLjE3LDQzLjcwOCA0Mi40NTMsNDMuNjE5IEw0Mi41OSw0My42MSBDNDIuOTk4LDQzLjU3OSA0My40MDQsNDMuNTU1IDQzLjc5MSw0My41MzYgQzQzLjgyMyw0My41MzUgNDMuODU1LDQzLjUzMyA0My44ODgsNDMuNTMxIEw0My45NSw0MS43MjMgWiBNMTkuNTEzLDQzLjgyNiBDMTkuODIzLDQzLjc3OSAyMC4xMzEsNDMuNzA4IDIwLjQzMyw0My42MjkgQzE5LjYxNSw0My4zMiAxOC44NjksNDIuOTE2IDE4LjIzNiw0Mi40MjMgQzE3Ljc0OSw0Mi42NDEgMTcuMjUzLDQyLjg0OCAxNi43NjMsNDMuMDQzIEMxNi4zMjgsNDMuMjE2IDE1Ljc1Niw0My40NDMgMTUuMzMzLDQzLjY0NiBDMTYuMDE2LDQzLjg5IDE3LjIzNiw0NC4wNTYgMTguODQ3LDQzLjg5NCBMMTkuNTEzLDQzLjgyNiBaIE0zMS43NDYsMjkuMjA0IEMyOS43NDQsMjkuMTQxIDI3Ljc4MiwyOS41ODEgMjYuMDIzLDMwLjQ1NiBDMjcuMTgxLDMwLjE3MSAyOC4zODMsMzAuMDM1IDI5LjYsMzAuMDcyIEMzNS4yMjcsMzAuMjYxIDQwLjA2MiwzNC4wMzcgNDEuMzU4LDM5LjI1NSBMNDEuNTE0LDM5Ljg5OCBDNDEuNzk4LDM5Ljg3NyA0Mi4xMDIsMzkuODUyIDQyLjQ0OSwzOS44MTkgQzQyLjYyNCwzOS44MDMgNDIuNzQ3LDM5Ljc5MiA0Mi44MDEsMzkuNzg5IEM0Mi45NCwzOS43ODEgNDMuMDY5LDM5Ljc3MyA0My4yMDIsMzkuNzY1IEM0Mi41MzMsMzMuOTY2IDM3LjY3OCwyOS40MDQgMzEuNzQ2LDI5LjIwNCBMMzEuNzQ2LDI5LjIwNCBaIE00NS45NjcsNDEuMjQyIEw0NS44NzIsNDQuMDU4IEM0NS44NDYsNDQuODQ0IDQ1LjIwOSw0NS40ODIgNDQuNDIxLDQ1LjUxIEM0NC4xOTQsNDUuNTE4IDQ0LjA1MSw0NS41MjMgNDMuOTA3LDQ1LjUzMyBDNDMuNTE1LDQ1LjU1MiA0My4xMjcsNDUuNTc2IDQyLjczMSw0NS42MDQgTDQyLjU5MSw0NS42MTQgQzQxLjA1Nyw0NS43MiAzOS42MTIsNDUuODE5IDM4LjcxMSw0NS42NjQgQzM4LjA0LDQ1LjU0NSAzNy4yMjYsNDUuMTU5IDM2LjE5Niw0NC42NyBDMzQuODg3LDQ0LjA0OSAzMy4yNTksNDMuMjc3IDMxLjkyNCw0My4xMjkgQzI5LjU5Nyw0Mi44NjkgMjUuMTg1LDQzLjI5NiAyMy4yOTUsNDQuNTczIEMyMi4yOTMsNDUuMjU0IDIwLjU3Myw0NS43ODUgMTkuMDE5LDQ1Ljg5MiBMMTguNzg4LDQ1LjkwOCBDMTguNjc3LDQ1LjkxNyAxOC41NTMsNDUuOTI2IDE4LjQxNiw0NS45MzMgTDE4LjI2OCw0NS45NDQgTDE4LjI2Nyw0NS45NDEgQzE4LjA2NCw0NS45NTEgMTcuODM5LDQ1Ljk1NyAxNy41OTksNDUuOTU3IEMxNi4xOTMsNDUuOTU3IDE0LjI5Myw0NS43NDQgMTMuMzI3LDQ0LjcxIEMxMi44MjYsNDQuMTc1IDEyLjg1NSw0My42MzEgMTIuOTE3LDQzLjM1NSBDMTMuMTQ3LDQyLjMyOCAxNC4zNTMsNDEuODQ4IDE2LjAyNCw0MS4xODQgQzE2LjQ5Myw0MC45OTggMTYuOTYzLDQwLjgwMiAxNy40MTQsNDAuNiBDMTcuNTc3LDM2LjQxOSAxOS41NzUsMzIuNTczIDIyLjkwOSwzMC4wNCBDMjUuNDQ3LDI4LjEwNSAyOC42MTMsMjcuMDk1IDMxLjgxMiwyNy4yMDUgQzM4Ljg1OSwyNy40NDMgNDQuNTk2LDMyLjk1MyA0NS4yMTYsMzkuODkxIEM0NS4zMjEsMzkuOTUyIDQ1LjQyMSw0MC4wMjEgNDUuNTEsNDAuMTA3IEM0NS44MTUsNDAuNDAyIDQ1Ljk4Miw0MC44MTYgNDUuOTY3LDQxLjI0MiBMNDUuOTY3LDQxLjI0MiBaIE0yMCwyMyBMMjMsMjMgTDIzLDIwIEwyMCwyMCBMMjAsMjMgWiBNMjUsMTkgTDI1LDI0IEMyNSwyNC41NTIgMjQuNTUzLDI1IDI0LDI1IEwxOSwyNSBDMTguNDQ3LDI1IDE4LDI0LjU1MiAxOCwyNCBMMTgsMTkgQzE4LDE4LjQ0OCAxOC40NDcsMTggMTksMTggTDI0LDE4IEMyNC41NTMsMTggMjUsMTguNDQ4IDI1LDE5IEwyNSwxOSBaIE0xMCwyMyBMMTMsMjMgTDEzLDIwIEwxMCwyMCBMMTAsMjMgWiBNMTUsMTkgTDE1LDI0IEMxNSwyNC41NTIgMTQuNTUzLDI1IDE0LDI1IEw5LDI1IEM4LjQ0NywyNSA4LDI0LjU1MiA4LDI0IEw4LDE5IEM4LDE4LjQ0OCA4LjQ0NywxOCA5LDE4IEwxNCwxOCBDMTQuNTUzLDE4IDE1LDE4LjQ0OCAxNSwxOSBMMTUsMTkgWiBNMjAsMTMgTDIzLDEzIEwyMywxMCBMMjAsMTAgTDIwLDEzIFogTTI1LDE0IEMyNSwxNC41NTIgMjQuNTUzLDE1IDI0LDE1IEwxOSwxNSBDMTguNDQ3LDE1IDE4LDE0LjU1MiAxOCwxNCBMMTgsOSBDMTgsOC40NDggMTguNDQ3LDggMTksOCBMMjQsOCBDMjQuNTUzLDggMjUsOC40NDggMjUsOSBMMjUsMTQgWiBNMTAsMTMgTDEzLDEzIEwxMywxMCBMMTAsMTAgTDEwLDEzIFogTTE1LDE0IEMxNSwxNC41NTIgMTQuNTUzLDE1IDE0LDE1IEw5LDE1IEM4LjQ0NywxNSA4LDE0LjU1MiA4LDE0IEw4LDkgQzgsOC40NDggOC40NDcsOCA5LDggTDE0LDggQzE0LjU1Myw4IDE1LDguNDQ4IDE1LDkgTDE1LDE0IFogTTIwLDMxIEwxMiwzMSBDMTEuNDQ4LDMxIDExLDMxLjQ0OSAxMSwzMiBMMTEsNDYgTDEwLDQ2IEw5LDQ2IEw0LjMzMyw0NiBDMy4wNDcsNDYgMiw0NS4wODIgMiw0My45NTUgTDIsNC4wNDUgQzIsMi45MTcgMy4wNDcsMiA0LjMzMywyIEwyOC42NjcsMiBDMjkuOTUzLDIgMzEsMi45MTcgMzEsNC4wNDUgTDMxLDI1IEwyOSwyNSBMMjksNC4wNDUgQzI4Ljk5NCw0LjA4MyAyOC44NzQsNCAyOC42NjcsNCBMNC4zMzMsNCBDNC4xMjgsNCA0LjAwNSw0LjA4NSAzLjk4Miw0LjExNiBMNCw0My45NTUgQzQuMDA0LDQzLjkxNCA0LjEyNSw0NCA0LjMzMyw0NCBMOSw0NCBMOSwzMiBDOSwzMC4zNDYgMTAuMzQ2LDI5IDEyLDI5IEwyMCwyOSBMMjAsMzEgWiIgaWQ9IkZpbGwtMSIgZmlsbD0iI0REMzQ0QyI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>トラストアンカー</b><small>どの CA を信じるか</small></div>
+          <div class="node plain"><b>プロファイル</b><small>どのロールを渡せるか</small></div>
+        </div>
+        <div class="link"><span>引き受ける</span></div>
+        <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X1JvbGVfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvU2VjdXJpdHktSWRlbnRpdHktYW5kLUNvbXBsaWFuY2UvUmVzX0FXUy1JZGVudGl0eS1BY2Nlc3MtTWFuYWdlbWVudF9Sb2xlXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNDQuMDgyNywzMi41ODEgQzQzLjkyNjcsMzIuNTkyIDQzLjc2OTcsMzIuNjA0IDQzLjYyMDcsMzIuNjE5IEM0My4wOTg3LDMyLjY2MiA0Mi41NTI3LDMyLjcxNCA0Mi4wMDA3LDMyLjc3MiBMNDEuODMyNywzMi43OSBDNDAuMDY3NywzMi45NzIgMzguMDY5NywzMy4xNzcgMzcuMTE4NywzMy4wNDcgQzM2LjUyNDcsMzIuOTYyIDM1LjQzMDcsMzIuNDg3IDM0LjI3MDcsMzEuOTg0IEMzMi4zMDQ3LDMxLjEzMiAyOS44NTY3LDMwLjA3IDI3LjY0MzcsMjkuOSBDMjQuNTk3NywyOS42NjYgMTkuMzM0NywzMC4yNCAxNS45NDA3LDMxLjgzMSBDMTMuOTc4NywzMS43NDMgMTIuMTU4NywzMS4yMTUgMTAuNzQ0NywzMC4zNDMgQzEwLjczODcsMzAuMDcxIDEwLjczMjcsMjkuNzk5IDEwLjczMjcsMjkuNjk0IEMxMC43MzI3LDI1LjU1OCAxMi42NzA3LDIxLjY3OSAxNi4wNTI3LDE5LjA0NCBDMTguMzQ5NywxNy43MDEgMjAuOTk2NywxNi45OTIgMjMuNzEyNywxNi45OTIgQzI5LjgzMzcsMTYuOTkyIDM1LjI2NTcsMjAuNjA5IDM3LjM4NDcsMjUuOTM0IEwzNi41NzE3LDI1LjkzNCBDMzUuNzU3NywyNS45MzQgMzUuMDc1NywyNi41MSAzNC45MDg3LDI3LjI3NCBDMzQuNzcwNywyNy4yMjIgMzQuNjQ0NywyNy4xNzUgMzQuNDk2NywyNy4xMTggQzMyLjQ2NzcsMjYuMzM1IDI5LjY4MzcsMjUuMjY0IDI2LjQ2NTcsMjUuNDU1IEMyMS43NjA3LDI1LjczMSAxOS40NDU3LDI2LjAxNSAxNy42MjI3LDI2LjUzNSBMMTguMTcxNywyOC40NTkgQzE5LjgzOTcsMjcuOTgyIDIyLjAzOTcsMjcuNzE5IDI2LjU4MjcsMjcuNDUxIEMyOS4zNjY3LDI3LjI5MyAzMS45MTk3LDI4LjI2OSAzMy43NzY3LDI4Ljk4NCBDMzQuMTcxNywyOS4xMzcgMzQuNTI4NywyOS4yNyAzNC44Njc3LDI5LjM5MSBMMzQuODY3NywyOS41OTYgQzM0Ljg2NzcsMzAuNTM1IDM1LjYzMjcsMzEuMyAzNi41NzE3LDMxLjMgTDQwLjIxODcsMzEuMyBDNDEuMTU1NywzMS4zIDQxLjkxOTcsMzAuNTM4IDQxLjkyMjcsMjkuNjAyIEw0Mi4yNzY3LDI5LjU3IEM0Mi44Njk3LDI5LjUxNyA0My40MTQ3LDI5LjQ2NCA0My44NzE3LDI5LjQxOSBMNDQuMDgyNywyOS4zOTggTDQ0LjA4MjcsMzIuNTgxIFogTTkuNzk4NywzNC4yNDkgQzcuMTQ4NywzNC42MTIgNS4wNTY3LDM0LjI4OCA0LjE5MDcsMzMuNzUzIEM0LjcxNTcsMzMuMzgyIDUuOTAwNywzMi44NjMgNi43MzQ3LDMyLjQ5OSBDNy40NTY3LDMyLjE4NCA4LjE4NzcsMzEuODUxIDguODk0NywzMS40OTUgQzEwLjA0ODcsMzIuMzc0IDExLjQ3NzcsMzMuMDMzIDEzLjA1OTcsMzMuNDI2IEMxMi4xNDQ3LDMzLjc5NCAxMS4wMTE3LDM0LjA4NCA5Ljc5ODcsMzQuMjQ5IEw5Ljc5ODcsMzQuMjQ5IFogTTM2Ljg2NzcsMjkuMyBMMzkuOTIyNywyOS4zIEwzOS45MjI3LDI3LjkzNCBMMzYuODY3NywyNy45MzQgTDM2Ljg2NzcsMjkuMyBaIE0yNi41ODU3LDEzIEMzNC45NTM3LDEzIDQxLjk4MTcsMTkuMjk1IDQzLjAxNjcsMjcuNDkyIEM0Mi43Mjg3LDI3LjUyIDQyLjQyNDcsMjcuNTQ5IDQyLjEwMzcsMjcuNTc4IEw0MS45MTg3LDI3LjU5NCBDNDEuODk0NywyNi42NzYgNDEuMTQzNywyNS45MzQgNDAuMjE4NywyNS45MzQgTDM5LjUwNzcsMjUuOTM0IEMzNy4zMDY3LDE5LjQ1NyAzMC45MzE3LDE0Ljk5MiAyMy43MTI3LDE0Ljk5MiBDMjEuMDM4NywxNC45OTIgMTguNDIyNywxNS42MDQgMTYuMDcxNywxNi43NjcgQzE2LjA4ODcsMTYuNzUzIDE2LjEwMjcsMTYuNzM4IDE2LjExNzcsMTYuNzI1IEMxOS4wNTg3LDE0LjMyMyAyMi43NzU3LDEzIDI2LjU4NTcsMTMgTDI2LjU4NTcsMTMgWiBNNDUuNTI2NywyNy43OTQgQzQ1LjM4MTcsMjcuNjYzIDQ1LjIxMDcsMjcuNTY4IDQ1LjAyODcsMjcuNDk2IEM0My45ODI3LDE4LjE4NSAzNi4wNDk3LDExIDI2LjU4NTcsMTEgQzIyLjMxNjcsMTEgMTguMTQ5NywxMi40ODMgMTQuODUzNywxNS4xNzUgQzEwLjUwMDcsMTguNzE5IDguMDA0NywyMy45NyA4LjAwNDcsMjkuNTgxIEM4LjAwNDcsMjkuNjIyIDguMDA3NywyOS42NjMgOC4wMDc3LDI5LjcwNCBDNy4zNDA3LDMwLjAzOSA2LjYzNTcsMzAuMzU5IDUuOTM0NywzMC42NjYgQzMuNzk4NywzMS42IDIuMjU1NywzMi4yNzQgMi4wMjU3LDMzLjQ5MiBDMS45Njc3LDMzLjgwMSAxLjk1NzcsMzQuNDA2IDIuNTQ1NywzNC45OTQgQzMuNTgyNywzNi4wMzEgNS41NzI3LDM2LjQwMyA3LjU5NDcsMzYuNDAzIEM4LjQzNjcsMzYuNDAzIDkuMjgyNywzNi4zMzkgMTAuMDY4NywzNi4yMzEgQzExLjQwNzcsMzYuMDQ5IDEzLjkwNzcsMzUuNTU4IDE1LjYwNDcsMzQuMzE2IEMxOC4yODI3LDMyLjM3NSAyNC4zMzc3LDMxLjY0OSAyNy40OTA3LDMxLjg5NCBDMjkuMzY5NywzMi4wMzkgMzEuNjQ1NywzMy4wMjYgMzMuNDc1NywzMy44MTkgQzM0Ljg3MTcsMzQuNDI2IDM1Ljk3NTcsMzQuOTA0IDM2Ljg0MTcsMzUuMDI3IEMzOC4wMzI3LDM1LjE5IDM5Ljk3NzcsMzQuOTkgNDIuMDM2NywzNC43NzkgTDQyLjIwOTcsMzQuNzYyIEM0Mi43NDc3LDM0LjcwNCA0My4yNzc3LDM0LjY1NCA0My44MDE3LDM0LjYxMSBDNDQuMDE2NywzNC41OSA0NC4yMjk3LDM0LjU3NSA0NC41MTM3LDM0LjU1NSBDNDUuMzkzNywzNC40OTMgNDYuMDgyNywzMy43NTUgNDYuMDgyNywzMi44NzUgTDQ2LjA4MjcsMjkuMDQ2IEM0Ni4wODI3LDI4LjU2OCA0NS44ODA3LDI4LjExMiA0NS41MjY3LDI3Ljc5NCBMNDUuNTI2NywyNy43OTQgWiIgaWQ9IkFXUy1JZGVudGl0eS1hbmQtQWNjZXNzLU1hbmFnZW1lbnRfUm9sZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjREQzNDRDIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>IAM ロール</b><small>できることを決める</small></div>
+      </div>
+      <figcaption>AWS 側に登録するのは CA であり、サーバーの証明書を 1 枚ずつ登録するのではない。発行された一時的な認証情報はサーバーに返り、サーバーはそれを使って AWS のサービスを呼び出す。</figcaption>
+    </figure>
+    <p>サーバーは秘密鍵で署名した要求（<code>CreateSession</code>）を送る。IAM Roles Anywhere は署名を確かめ、証明書がトラストアンカーの CA までつながるかを調べる。登録した CA の下位の CA が発行した証明書でもよい。次に、指定されたロールがプロファイルに入っていて、そのロールの信頼ポリシーが引き受けを許可しているかを確かめる。すべて満たすと、一時的な認証情報をサーバーに返す。</p>
+    <p>証明書の名前（Subject）や発行者（Issuer）などの項目は、タグとしてセッションに付く。だから、ロールの信頼ポリシーに「この名前の証明書だけ」という条件を書ける。使えるトラストアンカーも <code>aws:SourceArn</code> で絞れる。条件を書かないと、プロファイルに入っているロールは、同じアカウントのどのトラストアンカーにつながる証明書でも引き受けられてしまう。</p>
+  
+    <h4>主な機能</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機能</th><th>何ができるか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">社内の CA の利用</th><td>ルート CA でも中間 CA でも登録できる</td></tr>
+      <tr><th scope="row">証明書の項目による条件</th><td>Subject、Issuer、別名（SAN）で、引き受けられる証明書を絞る</td></tr>
+      <tr><th scope="row">自動での更新</th><td>認証情報ヘルパーを CLI や SDK の設定に組み込むと、期限が来る前に取り直してくれる</td></tr>
+      <tr><th scope="row">秘密鍵の保護</th><td>ヘルパーは、OS の証明書ストア、PKCS#11 に対応した機器、TPM に入れた鍵を使える。鍵をファイルで置かずに済む</td></tr>
+      <tr><th scope="row">失効の確認</th><td>CRL を自分で取り込む方法と、証明書に書かれた配布場所から自動で取得させる方法がある。自動の取得は既定でオフ</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>使うときに知っておくこと</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>内容</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">単位</th><td>リージョンごとのリソース。トラストアンカーとプロファイルは、同じアカウントの同じリージョンにそろえる</td></tr>
+      <tr><th scope="row">有効期間</th><td>15 分から 12 時間。プロファイルと要求で指定した短いほうになる。ロールの最大セッション時間を超えるとエラーになる</td></tr>
+      <tr><th scope="row">証明書の条件</th><td>X.509 v3 で、CA の証明書ではなく、デジタル署名の用途が許されていること。署名の方式は SHA-256 以上</td></tr>
+      <tr><th scope="row">証明書が失効したとき</th><td>IAM Roles Anywhere が見る CRL に失効が載ると、新しい認証情報は発行されなくなる。確認するのは発行のときなので、渡した認証情報での操作も止めたいなら、ロールの側で権限を拒否する</td></tr>
+      <tr><th scope="row">料金の考え方</th><td>IAM Roles Anywhere に追加料金は無い。CA として AWS Private CA を使うなら、その料金がかかる</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>できないこと</h4>
+    <ul>
+      <li>証明書は発行できない。社内の CA か AWS Private CA が別に要る。</li>
+      <li>公開の CA が発行した証明書は使えない。</li>
+      <li>OCSP（証明書の状態をその場で問い合わせる方式）には対応していない。失効は CRL で確かめる。</li>
+    </ul>
+  
+    <p class="src"><a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html">What is AWS IAM Roles Anywhere?</a>、<a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html">Getting started with IAM Roles Anywhere</a>、<a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/authentication-create-session.html">Authentication and CreateSession</a>、<a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/credential-helper.html">Get temporary security credentials from IAM Roles Anywhere</a>、<a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/trust-model.html">The IAM Roles Anywhere trust model</a>、<a href="https://aws.amazon.com/blogs/apn/using-iam-roles-anywhere-to-help-secure-vmware-cloud-on-aws-workloads/">Using IAM Roles Anywhere to help secure VMware Cloud on AWS workloads</a>、<a href="https://aws.amazon.com/blogs/security/planning-for-your-iam-roles-anywhere-deployment/">Planning for your IAM Roles Anywhere deployment</a>、<a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_disable-perms.html">Disabling permissions for temporary security credentials</a>（確認 2026-12-28）</p>
+  </section>
+
+  <section class="topic" id="t-2-1-hybrid-workloads" data-skills="2.1.5" data-note="iam-authorization-design">
+    <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0lBTS1Sb2xlcy1Bbnl3aGVyZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0lBTS1Sb2xlcy1Bbnl3aGVyZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTQzLjk1LDQxLjcyMyBDNDMuNjQxLDQxLjc0MyA0My4yODYsNDEuNzY1IDQyLjkwNSw0MS43ODYgTDQyLjYzOSw0MS44MSBDNDEuMDk4LDQxLjk1OCAzOS4zOTcsNDIuMDcxIDM4LjQ2LDQxLjc5NyBMMzcuOTUsNDEuNjY5IEMzNy41MDgsNDEuNTMgMzcuMDU3LDQxLjM0IDM2LjU0OSw0MS4xMjQgQzM1LjE0Nyw0MC41MyAzMy4zOSwzOS43OTUgMzEuNDAxLDM5LjgzOSBMMzEuMzUsMzcuODQgQzMzLjc5MSwzNy43NjUgMzUuODM0LDM4LjY0OSAzNy4zMywzOS4yODQgQzM3Ljc3NCwzOS40NzIgMzguMTY2LDM5LjY0IDM4LjUsMzkuNzQ3IEwzOC45ODUsMzkuODY4IEMzOS4wOSwzOS44OTggMzkuMjQ5LDM5LjkyNCAzOS40NjcsMzkuOTQyIEwzOS40MTYsMzkuNzMxIEMzOC4zMzYsMzUuMzgzIDM0LjI3MSwzMi4yMyAyOS41MzMsMzIuMDcxIEMyNy41NzcsMzIgMjUuNjczLDMyLjQ0NyAyMy45OTQsMzMuMzUxIEMyMS41MTUsMzUuMTU5IDIwLjAzOSwzNy44ODYgMTkuOTM4LDQwLjg0MiBDMTkuOTM3LDQwLjg5NyAxOS45MzUsNDEuMDI2IDE5LjkzNCw0MS4xNjkgQzIwLjg4Niw0MS43NjggMjIuMTAzLDQyLjE0NyAyMy40MjMsNDIuMjU5IEMyNi4wNzUsNDEuMTM4IDI5Ljk3NSw0MC45MDEgMzIuMTQzLDQxLjE0MSBDMzMuODEyLDQxLjMyNiAzNS42MDksNDIuMTc4IDM3LjA1Myw0Mi44NjMgQzM3Ljg0MSw0My4yMzcgMzguNjU1LDQzLjYyMyAzOS4wNTQsNDMuNjk0IEMzOS43MTQsNDMuODA3IDQxLjE3LDQzLjcwOCA0Mi40NTMsNDMuNjE5IEw0Mi41OSw0My42MSBDNDIuOTk4LDQzLjU3OSA0My40MDQsNDMuNTU1IDQzLjc5MSw0My41MzYgQzQzLjgyMyw0My41MzUgNDMuODU1LDQzLjUzMyA0My44ODgsNDMuNTMxIEw0My45NSw0MS43MjMgWiBNMTkuNTEzLDQzLjgyNiBDMTkuODIzLDQzLjc3OSAyMC4xMzEsNDMuNzA4IDIwLjQzMyw0My42MjkgQzE5LjYxNSw0My4zMiAxOC44NjksNDIuOTE2IDE4LjIzNiw0Mi40MjMgQzE3Ljc0OSw0Mi42NDEgMTcuMjUzLDQyLjg0OCAxNi43NjMsNDMuMDQzIEMxNi4zMjgsNDMuMjE2IDE1Ljc1Niw0My40NDMgMTUuMzMzLDQzLjY0NiBDMTYuMDE2LDQzLjg5IDE3LjIzNiw0NC4wNTYgMTguODQ3LDQzLjg5NCBMMTkuNTEzLDQzLjgyNiBaIE0zMS43NDYsMjkuMjA0IEMyOS43NDQsMjkuMTQxIDI3Ljc4MiwyOS41ODEgMjYuMDIzLDMwLjQ1NiBDMjcuMTgxLDMwLjE3MSAyOC4zODMsMzAuMDM1IDI5LjYsMzAuMDcyIEMzNS4yMjcsMzAuMjYxIDQwLjA2MiwzNC4wMzcgNDEuMzU4LDM5LjI1NSBMNDEuNTE0LDM5Ljg5OCBDNDEuNzk4LDM5Ljg3NyA0Mi4xMDIsMzkuODUyIDQyLjQ0OSwzOS44MTkgQzQyLjYyNCwzOS44MDMgNDIuNzQ3LDM5Ljc5MiA0Mi44MDEsMzkuNzg5IEM0Mi45NCwzOS43ODEgNDMuMDY5LDM5Ljc3MyA0My4yMDIsMzkuNzY1IEM0Mi41MzMsMzMuOTY2IDM3LjY3OCwyOS40MDQgMzEuNzQ2LDI5LjIwNCBMMzEuNzQ2LDI5LjIwNCBaIE00NS45NjcsNDEuMjQyIEw0NS44NzIsNDQuMDU4IEM0NS44NDYsNDQuODQ0IDQ1LjIwOSw0NS40ODIgNDQuNDIxLDQ1LjUxIEM0NC4xOTQsNDUuNTE4IDQ0LjA1MSw0NS41MjMgNDMuOTA3LDQ1LjUzMyBDNDMuNTE1LDQ1LjU1MiA0My4xMjcsNDUuNTc2IDQyLjczMSw0NS42MDQgTDQyLjU5MSw0NS42MTQgQzQxLjA1Nyw0NS43MiAzOS42MTIsNDUuODE5IDM4LjcxMSw0NS42NjQgQzM4LjA0LDQ1LjU0NSAzNy4yMjYsNDUuMTU5IDM2LjE5Niw0NC42NyBDMzQuODg3LDQ0LjA0OSAzMy4yNTksNDMuMjc3IDMxLjkyNCw0My4xMjkgQzI5LjU5Nyw0Mi44NjkgMjUuMTg1LDQzLjI5NiAyMy4yOTUsNDQuNTczIEMyMi4yOTMsNDUuMjU0IDIwLjU3Myw0NS43ODUgMTkuMDE5LDQ1Ljg5MiBMMTguNzg4LDQ1LjkwOCBDMTguNjc3LDQ1LjkxNyAxOC41NTMsNDUuOTI2IDE4LjQxNiw0NS45MzMgTDE4LjI2OCw0NS45NDQgTDE4LjI2Nyw0NS45NDEgQzE4LjA2NCw0NS45NTEgMTcuODM5LDQ1Ljk1NyAxNy41OTksNDUuOTU3IEMxNi4xOTMsNDUuOTU3IDE0LjI5Myw0NS43NDQgMTMuMzI3LDQ0LjcxIEMxMi44MjYsNDQuMTc1IDEyLjg1NSw0My42MzEgMTIuOTE3LDQzLjM1NSBDMTMuMTQ3LDQyLjMyOCAxNC4zNTMsNDEuODQ4IDE2LjAyNCw0MS4xODQgQzE2LjQ5Myw0MC45OTggMTYuOTYzLDQwLjgwMiAxNy40MTQsNDAuNiBDMTcuNTc3LDM2LjQxOSAxOS41NzUsMzIuNTczIDIyLjkwOSwzMC4wNCBDMjUuNDQ3LDI4LjEwNSAyOC42MTMsMjcuMDk1IDMxLjgxMiwyNy4yMDUgQzM4Ljg1OSwyNy40NDMgNDQuNTk2LDMyLjk1MyA0NS4yMTYsMzkuODkxIEM0NS4zMjEsMzkuOTUyIDQ1LjQyMSw0MC4wMjEgNDUuNTEsNDAuMTA3IEM0NS44MTUsNDAuNDAyIDQ1Ljk4Miw0MC44MTYgNDUuOTY3LDQxLjI0MiBMNDUuOTY3LDQxLjI0MiBaIE0yMCwyMyBMMjMsMjMgTDIzLDIwIEwyMCwyMCBMMjAsMjMgWiBNMjUsMTkgTDI1LDI0IEMyNSwyNC41NTIgMjQuNTUzLDI1IDI0LDI1IEwxOSwyNSBDMTguNDQ3LDI1IDE4LDI0LjU1MiAxOCwyNCBMMTgsMTkgQzE4LDE4LjQ0OCAxOC40NDcsMTggMTksMTggTDI0LDE4IEMyNC41NTMsMTggMjUsMTguNDQ4IDI1LDE5IEwyNSwxOSBaIE0xMCwyMyBMMTMsMjMgTDEzLDIwIEwxMCwyMCBMMTAsMjMgWiBNMTUsMTkgTDE1LDI0IEMxNSwyNC41NTIgMTQuNTUzLDI1IDE0LDI1IEw5LDI1IEM4LjQ0NywyNSA4LDI0LjU1MiA4LDI0IEw4LDE5IEM4LDE4LjQ0OCA4LjQ0NywxOCA5LDE4IEwxNCwxOCBDMTQuNTUzLDE4IDE1LDE4LjQ0OCAxNSwxOSBMMTUsMTkgWiBNMjAsMTMgTDIzLDEzIEwyMywxMCBMMjAsMTAgTDIwLDEzIFogTTI1LDE0IEMyNSwxNC41NTIgMjQuNTUzLDE1IDI0LDE1IEwxOSwxNSBDMTguNDQ3LDE1IDE4LDE0LjU1MiAxOCwxNCBMMTgsOSBDMTgsOC40NDggMTguNDQ3LDggMTksOCBMMjQsOCBDMjQuNTUzLDggMjUsOC40NDggMjUsOSBMMjUsMTQgWiBNMTAsMTMgTDEzLDEzIEwxMywxMCBMMTAsMTAgTDEwLDEzIFogTTE1LDE0IEMxNSwxNC41NTIgMTQuNTUzLDE1IDE0LDE1IEw5LDE1IEM4LjQ0NywxNSA4LDE0LjU1MiA4LDE0IEw4LDkgQzgsOC40NDggOC40NDcsOCA5LDggTDE0LDggQzE0LjU1Myw4IDE1LDguNDQ4IDE1LDkgTDE1LDE0IFogTTIwLDMxIEwxMiwzMSBDMTEuNDQ4LDMxIDExLDMxLjQ0OSAxMSwzMiBMMTEsNDYgTDEwLDQ2IEw5LDQ2IEw0LjMzMyw0NiBDMy4wNDcsNDYgMiw0NS4wODIgMiw0My45NTUgTDIsNC4wNDUgQzIsMi45MTcgMy4wNDcsMiA0LjMzMywyIEwyOC42NjcsMiBDMjkuOTUzLDIgMzEsMi45MTcgMzEsNC4wNDUgTDMxLDI1IEwyOSwyNSBMMjksNC4wNDUgQzI4Ljk5NCw0LjA4MyAyOC44NzQsNCAyOC42NjcsNCBMNC4zMzMsNCBDNC4xMjgsNCA0LjAwNSw0LjA4NSAzLjk4Miw0LjExNiBMNCw0My45NTUgQzQuMDA0LDQzLjkxNCA0LjEyNSw0NCA0LjMzMyw0NCBMOSw0NCBMOSwzMiBDOSwzMC4zNDYgMTAuMzQ2LDI5IDEyLDI5IEwyMCwyOSBMMjAsMzEgWiIgaWQ9IkZpbGwtMSIgZmlsbD0iI0REMzQ0QyI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">AWS の外のワークロードには、持っている証明に合わせて一時的な認証情報を渡す</h3>
+    <p><span class="tag">2.1.5</span></p>
+    <p class="gist">X.509 証明書を持てるサーバーなら IAM Roles Anywhere、OIDC のトークンを出せる環境なら OIDC フェデレーション、AWS から外部へ出るときは outbound identity federation を使う。</p>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="group"><span class="group-label">オンプレミス・ほかのクラウド</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>サーバー</b><small>社内 CA の証明書</small></div>
+          <div class="node plain"><b>コンテナや CI</b><small>OIDC のトークン</small></div>
+        </div>
+        <div class="link"><span>証明を渡す</span></div>
+        <div class="group"><span class="group-label">AWS の入り口</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0lBTS1Sb2xlcy1Bbnl3aGVyZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0lBTS1Sb2xlcy1Bbnl3aGVyZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTQzLjk1LDQxLjcyMyBDNDMuNjQxLDQxLjc0MyA0My4yODYsNDEuNzY1IDQyLjkwNSw0MS43ODYgTDQyLjYzOSw0MS44MSBDNDEuMDk4LDQxLjk1OCAzOS4zOTcsNDIuMDcxIDM4LjQ2LDQxLjc5NyBMMzcuOTUsNDEuNjY5IEMzNy41MDgsNDEuNTMgMzcuMDU3LDQxLjM0IDM2LjU0OSw0MS4xMjQgQzM1LjE0Nyw0MC41MyAzMy4zOSwzOS43OTUgMzEuNDAxLDM5LjgzOSBMMzEuMzUsMzcuODQgQzMzLjc5MSwzNy43NjUgMzUuODM0LDM4LjY0OSAzNy4zMywzOS4yODQgQzM3Ljc3NCwzOS40NzIgMzguMTY2LDM5LjY0IDM4LjUsMzkuNzQ3IEwzOC45ODUsMzkuODY4IEMzOS4wOSwzOS44OTggMzkuMjQ5LDM5LjkyNCAzOS40NjcsMzkuOTQyIEwzOS40MTYsMzkuNzMxIEMzOC4zMzYsMzUuMzgzIDM0LjI3MSwzMi4yMyAyOS41MzMsMzIuMDcxIEMyNy41NzcsMzIgMjUuNjczLDMyLjQ0NyAyMy45OTQsMzMuMzUxIEMyMS41MTUsMzUuMTU5IDIwLjAzOSwzNy44ODYgMTkuOTM4LDQwLjg0MiBDMTkuOTM3LDQwLjg5NyAxOS45MzUsNDEuMDI2IDE5LjkzNCw0MS4xNjkgQzIwLjg4Niw0MS43NjggMjIuMTAzLDQyLjE0NyAyMy40MjMsNDIuMjU5IEMyNi4wNzUsNDEuMTM4IDI5Ljk3NSw0MC45MDEgMzIuMTQzLDQxLjE0MSBDMzMuODEyLDQxLjMyNiAzNS42MDksNDIuMTc4IDM3LjA1Myw0Mi44NjMgQzM3Ljg0MSw0My4yMzcgMzguNjU1LDQzLjYyMyAzOS4wNTQsNDMuNjk0IEMzOS43MTQsNDMuODA3IDQxLjE3LDQzLjcwOCA0Mi40NTMsNDMuNjE5IEw0Mi41OSw0My42MSBDNDIuOTk4LDQzLjU3OSA0My40MDQsNDMuNTU1IDQzLjc5MSw0My41MzYgQzQzLjgyMyw0My41MzUgNDMuODU1LDQzLjUzMyA0My44ODgsNDMuNTMxIEw0My45NSw0MS43MjMgWiBNMTkuNTEzLDQzLjgyNiBDMTkuODIzLDQzLjc3OSAyMC4xMzEsNDMuNzA4IDIwLjQzMyw0My42MjkgQzE5LjYxNSw0My4zMiAxOC44NjksNDIuOTE2IDE4LjIzNiw0Mi40MjMgQzE3Ljc0OSw0Mi42NDEgMTcuMjUzLDQyLjg0OCAxNi43NjMsNDMuMDQzIEMxNi4zMjgsNDMuMjE2IDE1Ljc1Niw0My40NDMgMTUuMzMzLDQzLjY0NiBDMTYuMDE2LDQzLjg5IDE3LjIzNiw0NC4wNTYgMTguODQ3LDQzLjg5NCBMMTkuNTEzLDQzLjgyNiBaIE0zMS43NDYsMjkuMjA0IEMyOS43NDQsMjkuMTQxIDI3Ljc4MiwyOS41ODEgMjYuMDIzLDMwLjQ1NiBDMjcuMTgxLDMwLjE3MSAyOC4zODMsMzAuMDM1IDI5LjYsMzAuMDcyIEMzNS4yMjcsMzAuMjYxIDQwLjA2MiwzNC4wMzcgNDEuMzU4LDM5LjI1NSBMNDEuNTE0LDM5Ljg5OCBDNDEuNzk4LDM5Ljg3NyA0Mi4xMDIsMzkuODUyIDQyLjQ0OSwzOS44MTkgQzQyLjYyNCwzOS44MDMgNDIuNzQ3LDM5Ljc5MiA0Mi44MDEsMzkuNzg5IEM0Mi45NCwzOS43ODEgNDMuMDY5LDM5Ljc3MyA0My4yMDIsMzkuNzY1IEM0Mi41MzMsMzMuOTY2IDM3LjY3OCwyOS40MDQgMzEuNzQ2LDI5LjIwNCBMMzEuNzQ2LDI5LjIwNCBaIE00NS45NjcsNDEuMjQyIEw0NS44NzIsNDQuMDU4IEM0NS44NDYsNDQuODQ0IDQ1LjIwOSw0NS40ODIgNDQuNDIxLDQ1LjUxIEM0NC4xOTQsNDUuNTE4IDQ0LjA1MSw0NS41MjMgNDMuOTA3LDQ1LjUzMyBDNDMuNTE1LDQ1LjU1MiA0My4xMjcsNDUuNTc2IDQyLjczMSw0NS42MDQgTDQyLjU5MSw0NS42MTQgQzQxLjA1Nyw0NS43MiAzOS42MTIsNDUuODE5IDM4LjcxMSw0NS42NjQgQzM4LjA0LDQ1LjU0NSAzNy4yMjYsNDUuMTU5IDM2LjE5Niw0NC42NyBDMzQuODg3LDQ0LjA0OSAzMy4yNTksNDMuMjc3IDMxLjkyNCw0My4xMjkgQzI5LjU5Nyw0Mi44NjkgMjUuMTg1LDQzLjI5NiAyMy4yOTUsNDQuNTczIEMyMi4yOTMsNDUuMjU0IDIwLjU3Myw0NS43ODUgMTkuMDE5LDQ1Ljg5MiBMMTguNzg4LDQ1LjkwOCBDMTguNjc3LDQ1LjkxNyAxOC41NTMsNDUuOTI2IDE4LjQxNiw0NS45MzMgTDE4LjI2OCw0NS45NDQgTDE4LjI2Nyw0NS45NDEgQzE4LjA2NCw0NS45NTEgMTcuODM5LDQ1Ljk1NyAxNy41OTksNDUuOTU3IEMxNi4xOTMsNDUuOTU3IDE0LjI5Myw0NS43NDQgMTMuMzI3LDQ0LjcxIEMxMi44MjYsNDQuMTc1IDEyLjg1NSw0My42MzEgMTIuOTE3LDQzLjM1NSBDMTMuMTQ3LDQyLjMyOCAxNC4zNTMsNDEuODQ4IDE2LjAyNCw0MS4xODQgQzE2LjQ5Myw0MC45OTggMTYuOTYzLDQwLjgwMiAxNy40MTQsNDAuNiBDMTcuNTc3LDM2LjQxOSAxOS41NzUsMzIuNTczIDIyLjkwOSwzMC4wNCBDMjUuNDQ3LDI4LjEwNSAyOC42MTMsMjcuMDk1IDMxLjgxMiwyNy4yMDUgQzM4Ljg1OSwyNy40NDMgNDQuNTk2LDMyLjk1MyA0NS4yMTYsMzkuODkxIEM0NS4zMjEsMzkuOTUyIDQ1LjQyMSw0MC4wMjEgNDUuNTEsNDAuMTA3IEM0NS44MTUsNDAuNDAyIDQ1Ljk4Miw0MC44MTYgNDUuOTY3LDQxLjI0MiBMNDUuOTY3LDQxLjI0MiBaIE0yMCwyMyBMMjMsMjMgTDIzLDIwIEwyMCwyMCBMMjAsMjMgWiBNMjUsMTkgTDI1LDI0IEMyNSwyNC41NTIgMjQuNTUzLDI1IDI0LDI1IEwxOSwyNSBDMTguNDQ3LDI1IDE4LDI0LjU1MiAxOCwyNCBMMTgsMTkgQzE4LDE4LjQ0OCAxOC40NDcsMTggMTksMTggTDI0LDE4IEMyNC41NTMsMTggMjUsMTguNDQ4IDI1LDE5IEwyNSwxOSBaIE0xMCwyMyBMMTMsMjMgTDEzLDIwIEwxMCwyMCBMMTAsMjMgWiBNMTUsMTkgTDE1LDI0IEMxNSwyNC41NTIgMTQuNTUzLDI1IDE0LDI1IEw5LDI1IEM4LjQ0NywyNSA4LDI0LjU1MiA4LDI0IEw4LDE5IEM4LDE4LjQ0OCA4LjQ0NywxOCA5LDE4IEwxNCwxOCBDMTQuNTUzLDE4IDE1LDE4LjQ0OCAxNSwxOSBMMTUsMTkgWiBNMjAsMTMgTDIzLDEzIEwyMywxMCBMMjAsMTAgTDIwLDEzIFogTTI1LDE0IEMyNSwxNC41NTIgMjQuNTUzLDE1IDI0LDE1IEwxOSwxNSBDMTguNDQ3LDE1IDE4LDE0LjU1MiAxOCwxNCBMMTgsOSBDMTgsOC40NDggMTguNDQ3LDggMTksOCBMMjQsOCBDMjQuNTUzLDggMjUsOC40NDggMjUsOSBMMjUsMTQgWiBNMTAsMTMgTDEzLDEzIEwxMywxMCBMMTAsMTAgTDEwLDEzIFogTTE1LDE0IEMxNSwxNC41NTIgMTQuNTUzLDE1IDE0LDE1IEw5LDE1IEM4LjQ0NywxNSA4LDE0LjU1MiA4LDE0IEw4LDkgQzgsOC40NDggOC40NDcsOCA5LDggTDE0LDggQzE0LjU1Myw4IDE1LDguNDQ4IDE1LDkgTDE1LDE0IFogTTIwLDMxIEwxMiwzMSBDMTEuNDQ4LDMxIDExLDMxLjQ0OSAxMSwzMiBMMTEsNDYgTDEwLDQ2IEw5LDQ2IEw0LjMzMyw0NiBDMy4wNDcsNDYgMiw0NS4wODIgMiw0My45NTUgTDIsNC4wNDUgQzIsMi45MTcgMy4wNDcsMiA0LjMzMywyIEwyOC42NjcsMiBDMjkuOTUzLDIgMzEsMi45MTcgMzEsNC4wNDUgTDMxLDI1IEwyOSwyNSBMMjksNC4wNDUgQzI4Ljk5NCw0LjA4MyAyOC44NzQsNCAyOC42NjcsNCBMNC4zMzMsNCBDNC4xMjgsNCA0LjAwNSw0LjA4NSAzLjk4Miw0LjExNiBMNCw0My45NTUgQzQuMDA0LDQzLjkxNCA0LjEyNSw0NCA0LjMzMyw0NCBMOSw0NCBMOSwzMiBDOSwzMC4zNDYgMTAuMzQ2LDI5IDEyLDI5IEwyMCwyOSBMMjAsMzEgWiIgaWQ9IkZpbGwtMSIgZmlsbD0iI0REMzQ0QyI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>IAM Roles Anywhere</b><small>トラストアンカー</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X0FXUy1TVFNfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvU2VjdXJpdHktSWRlbnRpdHktYW5kLUNvbXBsaWFuY2UvUmVzX0FXUy1JZGVudGl0eS1BY2Nlc3MtTWFuYWdlbWVudF9BV1MtU1RTXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNCwzNi4yNTEgTDQ0LDM2LjI1MSBMNDQsMTIgTDQsMTIgTDQsMzYuMjUxIFogTTQ1LDEwIEwzLDEwIEMyLjQ0OCwxMCAyLDEwLjQ0NyAyLDExIEwyLDM3LjI1MSBDMiwzNy44MDQgMi40NDgsMzguMjUxIDMsMzguMjUxIEw0NSwzOC4yNTEgQzQ1LjU1MywzOC4yNTEgNDYsMzcuODA0IDQ2LDM3LjI1MSBMNDYsMTEgQzQ2LDEwLjQ0NyA0NS41NTMsMTAgNDUsMTAgTDQ1LDEwIFogTTEyLjE2OSwyMi40ODEgQzEzLjA5MSwyMi40ODEgMTMuODQxLDIzLjIzMSAxMy44NDEsMjQuMTUzIEMxMy44NDEsMjUuMDc1IDEzLjA5MSwyNS44MjUgMTIuMTY5LDI1LjgyNSBDMTEuMjQ3LDI1LjgyNSAxMC40OTcsMjUuMDc1IDEwLjQ5NywyNC4xNTMgQzEwLjQ5NywyMy4yMzEgMTEuMjQ3LDIyLjQ4MSAxMi4xNjksMjIuNDgxIEwxMi4xNjksMjIuNDgxIFogTTEyLjE2OSwyNy44MjUgQzE0LjE5NCwyNy44MjUgMTUuODQxLDI2LjE3OCAxNS44NDEsMjQuMTUzIEMxNS44NDEsMjIuMTI5IDE0LjE5NCwyMC40ODEgMTIuMTY5LDIwLjQ4MSBDMTAuMTQ1LDIwLjQ4MSA4LjQ5NywyMi4xMjkgOC40OTcsMjQuMTUzIEM4LjQ5NywyNi4xNzggMTAuMTQ1LDI3LjgyNSAxMi4xNjksMjcuODI1IEwxMi4xNjksMjcuODI1IFogTTE0Ljg0MSwxNi4zNzUgQzE4LjI0NSwxNi4zNzUgMjEuMjIxLDE4LjU0OSAyMi4yNDYsMjEuNzgzIEMyMi4zNzgsMjIuMTk5IDIyLjc2NCwyMi40ODEgMjMuMiwyMi40ODEgTDI1LjkwOSwyMi40ODEgQzI2LjE3NCwyMi40ODEgMjYuNDI4LDIyLjM3NiAyNi42MTYsMjIuMTg5IEwyOC4xOTksMjAuNjA2IEwyOS43ODIsMjIuMTg5IEMyOS45NjksMjIuMzc2IDMwLjIyMywyMi40ODEgMzAuNDg5LDIyLjQ4MSBMMzIuMDE1LDIyLjQ4MSBDMzIuMjgxLDIyLjQ4MSAzMi41MzQsMjIuMzc2IDMyLjcyMiwyMi4xODkgTDM0LjMwNSwyMC42MDYgTDM1Ljg4OCwyMi4xODkgQzM2LjA3NiwyMi4zNzYgMzYuMzI5LDIyLjQ4MSAzNi41OTUsMjIuNDgxIEwzOC41MDksMjIuNDgxIEw0MC41MzQsMjQuMjU0IEwzOS4xODksMjUuODI1IEwyMy4yLDI1LjgyNSBDMjIuNzY0LDI1LjgyNSAyMi4zNzgsMjYuMTA3IDIyLjI0NiwyNi41MjMgQzIxLjIyMSwyOS43NTggMTguMjQ1LDMxLjkzMiAxNC44NDEsMzEuOTMyIEMxMC41NTIsMzEuOTMyIDcuMDYzLDI4LjQ0MiA3LjA2MywyNC4xNTMgQzcuMDYzLDE5Ljg2NCAxMC41NTIsMTYuMzc1IDE0Ljg0MSwxNi4zNzUgTDE0Ljg0MSwxNi4zNzUgWiBNMTQuODQxLDMzLjkzMiBDMTguODcyLDMzLjkzMiAyMi40MjUsMzEuNTA3IDIzLjkwMywyNy44MjUgTDM5LjY0OSwyNy44MjUgQzM5Ljk0MSwyNy44MjUgNDAuMjE4LDI3LjY5NyA0MC40MDksMjcuNDc2IEw0Mi42OTgsMjQuODA0IEM0My4wNTQsMjQuMzg4IDQzLjAwOSwyMy43NjIgNDIuNTk2LDIzLjQgTDM5LjU0MywyMC43MjkgQzM5LjM2MiwyMC41NjkgMzkuMTI3LDIwLjQ4MSAzOC44ODUsMjAuNDgxIEwzNy4wMDksMjAuNDgxIEwzNS4wMTIsMTguNDg1IEMzNC42MjEsMTguMDk1IDMzLjk4OSwxOC4wOTUgMzMuNTk4LDE4LjQ4NSBMMzEuNjAxLDIwLjQ4MSBMMzAuOTAzLDIwLjQ4MSBMMjguOTA2LDE4LjQ4NSBDMjguNTE1LDE4LjA5NSAyNy44ODIsMTguMDk1IDI3LjQ5MiwxOC40ODUgTDI1LjQ5NCwyMC40ODEgTDIzLjkwMywyMC40ODEgQzIyLjQyNSwxNi44IDE4Ljg3MSwxNC4zNzUgMTQuODQxLDE0LjM3NSBDOS40NSwxNC4zNzUgNS4wNjMsMTguNzYyIDUuMDYzLDI0LjE1MyBDNS4wNjMsMjkuNTQ1IDkuNDUsMzMuOTMyIDE0Ljg0MSwzMy45MzIgTDE0Ljg0MSwzMy45MzIgWiIgaWQ9IkFXUy1JZGVudGl0eS1hbmQtQWNjZXNzLU1hbmFnZW1lbnRfQVdTLVNUU19SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjREQzNDRDIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>AWS STS</b><small>AssumeRoleWithWebIdentity</small></div>
+        </div>
+        <div class="link"><span>引き受ける</span></div>
+        <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TZWN1cml0eS1JZGVudGl0eS1hbmQtQ29tcGxpYW5jZS9SZXNfQVdTLUlkZW50aXR5LUFjY2Vzcy1NYW5hZ2VtZW50X1JvbGVfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvU2VjdXJpdHktSWRlbnRpdHktYW5kLUNvbXBsaWFuY2UvUmVzX0FXUy1JZGVudGl0eS1BY2Nlc3MtTWFuYWdlbWVudF9Sb2xlXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNDQuMDgyNywzMi41ODEgQzQzLjkyNjcsMzIuNTkyIDQzLjc2OTcsMzIuNjA0IDQzLjYyMDcsMzIuNjE5IEM0My4wOTg3LDMyLjY2MiA0Mi41NTI3LDMyLjcxNCA0Mi4wMDA3LDMyLjc3MiBMNDEuODMyNywzMi43OSBDNDAuMDY3NywzMi45NzIgMzguMDY5NywzMy4xNzcgMzcuMTE4NywzMy4wNDcgQzM2LjUyNDcsMzIuOTYyIDM1LjQzMDcsMzIuNDg3IDM0LjI3MDcsMzEuOTg0IEMzMi4zMDQ3LDMxLjEzMiAyOS44NTY3LDMwLjA3IDI3LjY0MzcsMjkuOSBDMjQuNTk3NywyOS42NjYgMTkuMzM0NywzMC4yNCAxNS45NDA3LDMxLjgzMSBDMTMuOTc4NywzMS43NDMgMTIuMTU4NywzMS4yMTUgMTAuNzQ0NywzMC4zNDMgQzEwLjczODcsMzAuMDcxIDEwLjczMjcsMjkuNzk5IDEwLjczMjcsMjkuNjk0IEMxMC43MzI3LDI1LjU1OCAxMi42NzA3LDIxLjY3OSAxNi4wNTI3LDE5LjA0NCBDMTguMzQ5NywxNy43MDEgMjAuOTk2NywxNi45OTIgMjMuNzEyNywxNi45OTIgQzI5LjgzMzcsMTYuOTkyIDM1LjI2NTcsMjAuNjA5IDM3LjM4NDcsMjUuOTM0IEwzNi41NzE3LDI1LjkzNCBDMzUuNzU3NywyNS45MzQgMzUuMDc1NywyNi41MSAzNC45MDg3LDI3LjI3NCBDMzQuNzcwNywyNy4yMjIgMzQuNjQ0NywyNy4xNzUgMzQuNDk2NywyNy4xMTggQzMyLjQ2NzcsMjYuMzM1IDI5LjY4MzcsMjUuMjY0IDI2LjQ2NTcsMjUuNDU1IEMyMS43NjA3LDI1LjczMSAxOS40NDU3LDI2LjAxNSAxNy42MjI3LDI2LjUzNSBMMTguMTcxNywyOC40NTkgQzE5LjgzOTcsMjcuOTgyIDIyLjAzOTcsMjcuNzE5IDI2LjU4MjcsMjcuNDUxIEMyOS4zNjY3LDI3LjI5MyAzMS45MTk3LDI4LjI2OSAzMy43NzY3LDI4Ljk4NCBDMzQuMTcxNywyOS4xMzcgMzQuNTI4NywyOS4yNyAzNC44Njc3LDI5LjM5MSBMMzQuODY3NywyOS41OTYgQzM0Ljg2NzcsMzAuNTM1IDM1LjYzMjcsMzEuMyAzNi41NzE3LDMxLjMgTDQwLjIxODcsMzEuMyBDNDEuMTU1NywzMS4zIDQxLjkxOTcsMzAuNTM4IDQxLjkyMjcsMjkuNjAyIEw0Mi4yNzY3LDI5LjU3IEM0Mi44Njk3LDI5LjUxNyA0My40MTQ3LDI5LjQ2NCA0My44NzE3LDI5LjQxOSBMNDQuMDgyNywyOS4zOTggTDQ0LjA4MjcsMzIuNTgxIFogTTkuNzk4NywzNC4yNDkgQzcuMTQ4NywzNC42MTIgNS4wNTY3LDM0LjI4OCA0LjE5MDcsMzMuNzUzIEM0LjcxNTcsMzMuMzgyIDUuOTAwNywzMi44NjMgNi43MzQ3LDMyLjQ5OSBDNy40NTY3LDMyLjE4NCA4LjE4NzcsMzEuODUxIDguODk0NywzMS40OTUgQzEwLjA0ODcsMzIuMzc0IDExLjQ3NzcsMzMuMDMzIDEzLjA1OTcsMzMuNDI2IEMxMi4xNDQ3LDMzLjc5NCAxMS4wMTE3LDM0LjA4NCA5Ljc5ODcsMzQuMjQ5IEw5Ljc5ODcsMzQuMjQ5IFogTTM2Ljg2NzcsMjkuMyBMMzkuOTIyNywyOS4zIEwzOS45MjI3LDI3LjkzNCBMMzYuODY3NywyNy45MzQgTDM2Ljg2NzcsMjkuMyBaIE0yNi41ODU3LDEzIEMzNC45NTM3LDEzIDQxLjk4MTcsMTkuMjk1IDQzLjAxNjcsMjcuNDkyIEM0Mi43Mjg3LDI3LjUyIDQyLjQyNDcsMjcuNTQ5IDQyLjEwMzcsMjcuNTc4IEw0MS45MTg3LDI3LjU5NCBDNDEuODk0NywyNi42NzYgNDEuMTQzNywyNS45MzQgNDAuMjE4NywyNS45MzQgTDM5LjUwNzcsMjUuOTM0IEMzNy4zMDY3LDE5LjQ1NyAzMC45MzE3LDE0Ljk5MiAyMy43MTI3LDE0Ljk5MiBDMjEuMDM4NywxNC45OTIgMTguNDIyNywxNS42MDQgMTYuMDcxNywxNi43NjcgQzE2LjA4ODcsMTYuNzUzIDE2LjEwMjcsMTYuNzM4IDE2LjExNzcsMTYuNzI1IEMxOS4wNTg3LDE0LjMyMyAyMi43NzU3LDEzIDI2LjU4NTcsMTMgTDI2LjU4NTcsMTMgWiBNNDUuNTI2NywyNy43OTQgQzQ1LjM4MTcsMjcuNjYzIDQ1LjIxMDcsMjcuNTY4IDQ1LjAyODcsMjcuNDk2IEM0My45ODI3LDE4LjE4NSAzNi4wNDk3LDExIDI2LjU4NTcsMTEgQzIyLjMxNjcsMTEgMTguMTQ5NywxMi40ODMgMTQuODUzNywxNS4xNzUgQzEwLjUwMDcsMTguNzE5IDguMDA0NywyMy45NyA4LjAwNDcsMjkuNTgxIEM4LjAwNDcsMjkuNjIyIDguMDA3NywyOS42NjMgOC4wMDc3LDI5LjcwNCBDNy4zNDA3LDMwLjAzOSA2LjYzNTcsMzAuMzU5IDUuOTM0NywzMC42NjYgQzMuNzk4NywzMS42IDIuMjU1NywzMi4yNzQgMi4wMjU3LDMzLjQ5MiBDMS45Njc3LDMzLjgwMSAxLjk1NzcsMzQuNDA2IDIuNTQ1NywzNC45OTQgQzMuNTgyNywzNi4wMzEgNS41NzI3LDM2LjQwMyA3LjU5NDcsMzYuNDAzIEM4LjQzNjcsMzYuNDAzIDkuMjgyNywzNi4zMzkgMTAuMDY4NywzNi4yMzEgQzExLjQwNzcsMzYuMDQ5IDEzLjkwNzcsMzUuNTU4IDE1LjYwNDcsMzQuMzE2IEMxOC4yODI3LDMyLjM3NSAyNC4zMzc3LDMxLjY0OSAyNy40OTA3LDMxLjg5NCBDMjkuMzY5NywzMi4wMzkgMzEuNjQ1NywzMy4wMjYgMzMuNDc1NywzMy44MTkgQzM0Ljg3MTcsMzQuNDI2IDM1Ljk3NTcsMzQuOTA0IDM2Ljg0MTcsMzUuMDI3IEMzOC4wMzI3LDM1LjE5IDM5Ljk3NzcsMzQuOTkgNDIuMDM2NywzNC43NzkgTDQyLjIwOTcsMzQuNzYyIEM0Mi43NDc3LDM0LjcwNCA0My4yNzc3LDM0LjY1NCA0My44MDE3LDM0LjYxMSBDNDQuMDE2NywzNC41OSA0NC4yMjk3LDM0LjU3NSA0NC41MTM3LDM0LjU1NSBDNDUuMzkzNywzNC40OTMgNDYuMDgyNywzMy43NTUgNDYuMDgyNywzMi44NzUgTDQ2LjA4MjcsMjkuMDQ2IEM0Ni4wODI3LDI4LjU2OCA0NS44ODA3LDI4LjExMiA0NS41MjY3LDI3Ljc5NCBMNDUuNTI2NywyNy43OTQgWiIgaWQ9IkFXUy1JZGVudGl0eS1hbmQtQWNjZXNzLU1hbmFnZW1lbnRfUm9sZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjREQzNDRDIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>IAM ロール</b><small>必要な権限だけ</small></div>
+      </div>
+      <figcaption>証明書は IAM Roles Anywhere へ、OIDC のトークンは AWS STS へ渡す。期限つきの認証情報は、渡した先のサービスから呼び出し元に返る。</figcaption>
+    </figure>
+    <div class="table-wrap"><table>
+      <thead><tr><th>向きと条件</th><th>使うもの</th><th>先に用意するもの</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">外 → AWS。既存の PKI がある</th><td>IAM Roles Anywhere</td><td>CA を登録したトラストアンカー、プロファイル、ロール</td></tr>
+      <tr><th scope="row">外 → AWS。OIDC のトークンを出せる</th><td><code>AssumeRoleWithWebIdentity</code></td><td>IAM の OIDC プロバイダー、ロールの信頼ポリシー</td></tr>
+      <tr><th scope="row">AWS → 外部のクラウド・SaaS</th><td>IAM outbound identity federation</td><td>自分のアカウントでの有効化と、相手の側に、AWS の発行者を信頼する設定</td></tr>
+      </tbody>
+    </table></div>
+    <p>IAM Roles Anywhere の CA は AWS Private CA でも、社内の既存の CA でもよい。ロールの信頼ポリシーに条件を書かないと、同じアカウントのどのトラストアンカーの下で発行された証明書でも、ロールを使えてしまう。トラストアンカーの ARN と、証明書のサブジェクトなどを条件にして絞る。失効した証明書に新しい認証情報を発行しないようにするには、証明書失効リスト（CRL）を取り込むか、配布ポイントからの自動の確認を有効にする。</p>
+    <p>AWS のワークロードが外部の SaaS を呼ぶときも、相手の API キーを AWS に保管せずに済む。AWS STS の <code>GetWebIdentityToken</code> で短い期間だけ有効な署名つきのトークンを受け取り、相手がそれを検証する。</p>
+    <div class="point"><p>「オンプレミスの数百台」「長期のアクセスキーを禁止」「社内の PKI がある」がそろえば IAM Roles Anywhere。アクセスキーをローテーションする選択肢は、長期の認証情報が残るので落ちる。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/trust-model.html">IAM Roles Anywhere: Trust model</a>、<a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html">Getting started with IAM Roles Anywhere</a>、<a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_sts-comparison.html">Compare AWS STS credentials</a>（確認 2026-12-26）、<a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound.html">Federating AWS identities to external services</a>、<a href="https://docs.aws.amazon.com/cli/latest/reference/iam/enable-outbound-web-identity-federation.html">enable-outbound-web-identity-federation</a>（確認 2026-12-28）</p>
+    <p class="origin"><a href="../../domains/d2-security-compliance-governance/task-2-1.html#t-2-1-hybrid-workloads">分野 2 のページで見る</a></p>
+  </section>
+
+  <section class="quiz" id="quiz-roles-anywhere">
+    <h3>確認問題</h3>
+
+    <article class="q" id="q-2-1-04" data-answer="a" data-skills="2.1.5">
+      <p class="q-stem">ある小売業の会社は、2 つのデータセンターに Linux サーバーを 600 台持っている。サーバーで動くバッチが、毎晩、集計結果を Amazon S3 に送る。いまは IAM ユーザーのアクセスキーを全サーバーに配っている。セキュリティ部門は、長期のアクセスキーを無くすことを求めている。サーバーには、社内の認証局が発行した X.509 証明書が、すでに入っていて自動で更新されている。追加のサーバーは置きたくない。どの方法がよいか。</p>
+      <ol class="q-choices">
+        <li data-key="a">IAM Roles Anywhere に社内の認証局をトラストアンカーとして登録し、プロファイルとロールを作る。ロールの信頼ポリシーで、証明書のサブジェクトを条件にする。</li>
+        <li data-key="b">アクセスキーを AWS Secrets Manager に移し、30 日ごとに自動でローテーションして、サーバーが毎晩読み取るようにする。</li>
+        <li data-key="c">データセンターに認証用のサーバーを 1 組置き、IAM ユーザーのアクセスキーで <code>GetSessionToken</code> を呼ぶ。受け取った一時的な認証情報を、毎晩、バッチの前に各サーバーへ配る。</li>
+        <li data-key="d">IAM Identity Center にサーバーごとのユーザーを作り、許可セットで S3 への書き込みを割り当てる。</li>
+      </ol>
+      <div class="q-explain">
+        <p>決め手は「長期のアクセスキーを無くす」と「X.509 証明書がすでにある」。IAM Roles Anywhere は証明書で認証して、期限つきの認証情報を発行する。</p>
+        <ul class="q-why">
+          <li data-key="a">正解。既存の証明書を使って一時的な認証情報を受け取れる。条件に合わない証明書では、同じ認証局が発行したものでも引き受けられない。</li>
+          <li data-key="b">ローテーションしても、長期のアクセスキーを使い続けることに変わりはない。Secrets Manager を呼ぶための認証情報も、別に要る。</li>
+          <li data-key="c">認証用のサーバーに IAM ユーザーのアクセスキーが残り、置きたくないサーバーも増える。</li>
+          <li data-key="d">Identity Center は、従業員が AWS アカウントや業務アプリに入るためのもの。無人のサーバーの認証には向かない。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/trust-model.html">IAM Roles Anywhere: Trust model</a>、<a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html">Getting started with IAM Roles Anywhere</a>（確認 2026-12-26）</p>
+      </div>
+    </article>
+  </section>
+
+  <div class="see">
+    <p>ほかの節にある、関連するトピックと問題</p>
+    <ul>
+      <li><a href="iam.html#t-2-1-cross-account">アカウントをまたぐアクセスは、ロールかリソースベースのポリシーで渡す</a></li>
+      <li><a href="identity-center.html#t-2-1-workforce-federation">従業員は IAM Identity Center に集め、認証は SAML、名簿は SCIM でつなぐ</a></li>
+      <li><a href="certificates.html#t-2-2-tls-certificates">証明書は「誰が信頼するか」と「どこに置くか」で選ぶ</a></li>
+    </ul>
+  </div>
+</section>
+
+
+</main>
+<p class="crumb"><a href="../s9-identity-encryption.html">このページの目次</a> · <a href="external-access.html">前: IAM Access Analyzer・AWS Verified Access</a> · <a href="kms.html">次: AWS KMS</a></p>
+</div>
+<script>
+/* 学習ページ共通のスクリプト。
+ * - 解答・理解度・「わからない」メモをブラウザ（localStorage）に保存する
+ * - つまずきを JSON に書き出す（feedback/inbox/ に置いて reflect-feedback スキルに渡す）
+ * ページ側は HTML の構造（templates/domain.html）を守るだけでよい。
+ */
+(function () {
+  'use strict';
+  var body = document.body;
+  var exam = body.dataset.exam;
+  if (!exam) return;
+  document.documentElement.classList.add('js');
+
+  var SCHEMA = 'awscert-feedback/1';
+  function key(page) { return 'awscert:' + exam + ':' + page; }
+  function load(page) {
+    try { return JSON.parse(localStorage.getItem(key(page))) || {}; } catch (e) { return {}; }
+  }
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function pill(label, value, cls) {
+    var p = el('span', { 'class': 'pill' + (cls ? ' ' + cls : '') });
+    p.append(label + ' ');
+    p.append(el('b', {}, value));
+    return p;
+  }
+  function pills(target, summary) {
+    target.textContent = '';
+    if (!summary) { target.append(el('span', { 'class': 'todo' }, 'まだ記録がありません')); return; }
+    target.append(pill('理解したトピック', summary.topics_ok + ' / ' + summary.topics_total));
+    target.append(pill('正解した問題', summary.questions_correct + ' / ' + summary.questions_total));
+    if (summary.unclear > 0) target.append(pill('わからない', String(summary.unclear), 'ask'));
+  }
+
+  /* ---------- 配色の切り替え（自動 / ライト / ダーク）。選んだ値は全ページ共通で覚える ---------- */
+  (function () {
+    var THEME_KEY = 'awscert:theme';
+    var root = document.documentElement;
+    function read() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+    function apply(value) {
+      if (value === 'light' || value === 'dark') root.setAttribute('data-theme', value);
+      else root.removeAttribute('data-theme');
+    }
+    var current = read();
+    apply(current);
+    var head = document.querySelector('.page-head');
+    if (!head) return;
+    var box = el('div', { 'class': 'theme-toggle', role: 'group', 'aria-label': '配色' });
+    var buttons = [['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(function (pair) {
+      var b = el('button', { type: 'button' }, pair[1]);
+      b.addEventListener('click', function () {
+        current = pair[0];
+        try { localStorage.setItem(THEME_KEY, current); } catch (e) { /* 保存できなくても、このページでは切り替わる */ }
+        apply(current);
+        paint();
+      });
+      box.append(b);
+      return [pair[0], b];
+    });
+    function paint() {
+      buttons.forEach(function (pair) { pair[1].setAttribute('aria-pressed', pair[0] === current ? 'true' : 'false'); });
+    }
+    paint();
+    head.append(box);
+  })();
+
+  /* ---------- 試験のトップページ ---------- */
+  if (body.dataset.kind === 'exam-index') {
+    document.querySelectorAll('[data-progress-for]').forEach(function (node) {
+      pills(node, load(node.dataset.progressFor).summary);
+    });
+    return;
+  }
+
+  /* ---------- 分野のページ ---------- */
+  var page = body.dataset.page;
+  if (!page) return;
+  var state = load(page);
+  state.topics = state.topics || {};
+  state.questions = state.questions || {};
+  state.page_memo = state.page_memo || '';
+
+  var topics = Array.prototype.slice.call(document.querySelectorAll('section.topic'));
+  var questions = Array.prototype.slice.call(document.querySelectorAll('article.q'));
+
+  function answerOf(q) {
+    return (q.dataset.answer || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).sort();
+  }
+  function summarize() {
+    var unclear = 0, ok = 0, correct = 0, answered = 0, first = 0;
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status === 'ok') ok++;
+      if (s.status === 'unclear') unclear++;
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      if (s.attempts) answered++;
+      if (s.correct) correct++;
+      if (s.first_correct) first++;
+      if (s.unclear) unclear++;
+    });
+    return {
+      topics_ok: ok, topics_total: topics.length,
+      questions_correct: correct, questions_first_correct: first,
+      questions_answered: answered, questions_total: questions.length,
+      unclear: unclear
+    };
+  }
+  function save() {
+    state.summary = summarize();
+    state.updated_at = new Date().toISOString();
+    try { localStorage.setItem(key(page), JSON.stringify(state)); } catch (e) { /* 保存できなくても学習は続けられる */ }
+    renderProgress();
+    renderPanel();
+    renderTocMarks();
+  }
+
+  /* 目次 */
+  var toc = document.getElementById('toc');
+  function buildToc() {
+    if (!toc) return;
+    var top = el('ol');
+    document.querySelectorAll('section.task').forEach(function (task) {
+      var h2 = task.querySelector('h2');
+      var li = el('li');
+      li.append(el('a', { href: '#' + task.id }, h2 ? h2.textContent : task.id));
+      var sub = el('ol');
+      task.querySelectorAll('section.topic').forEach(function (t) {
+        var h3 = t.querySelector('h3');
+        var item = el('li');
+        item.append(el('a', { href: '#' + t.id }, h3 ? h3.textContent : t.id));
+        item.append(el('span', { 'class': 'mark', 'data-mark-for': t.id }));
+        sub.append(item);
+      });
+      var quiz = task.querySelector('section.quiz');
+      if (quiz && quiz.id) {
+        var qi = el('li');
+        qi.append(el('a', { href: '#' + quiz.id }, '確認問題（' + quiz.querySelectorAll('article.q').length + ' 問）'));
+        sub.append(qi);
+      }
+      li.append(sub);
+      top.append(li);
+    });
+    toc.append(top);
+  }
+  function renderTocMarks() {
+    document.querySelectorAll('[data-mark-for]').forEach(function (m) {
+      var s = (state.topics[m.dataset.markFor] || {}).status;
+      m.textContent = s === 'ok' ? '✓' : s === 'unclear' ? '？' : '';
+    });
+  }
+
+  /* 進み具合 */
+  var progress = document.getElementById('progress');
+  function renderProgress() { if (progress) pills(progress, summarize()); }
+
+  /* メモ欄 */
+  function memoBox(placeholder, value, onChange) {
+    var ta = el('textarea', { placeholder: placeholder });
+    ta.value = value || '';
+    ta.addEventListener('input', function () { onChange(ta.value); });
+    return ta;
+  }
+
+  /* トピック: 理解した / わからない */
+  function setupTopic(t) {
+    var s = state.topics[t.id] = state.topics[t.id] || {};
+    var bar = el('div', { 'class': 'bar' });
+    var okBtn = el('button', { type: 'button' }, '理解した');
+    var askBtn = el('button', { type: 'button' }, 'わからない');
+    var memo = memoBox('どこがわからないか（1 行でよい）。例: 集約とロールアップの違いが区別できない', s.memo, function (v) {
+      s.memo = v; save();
+    });
+    function paint() {
+      okBtn.className = s.status === 'ok' ? 'on-ok' : '';
+      askBtn.className = s.status === 'unclear' ? 'on-ask' : '';
+      t.classList.toggle('is-ok', s.status === 'ok');
+      t.classList.toggle('is-unclear', s.status === 'unclear');
+      memo.hidden = s.status !== 'unclear';
+    }
+    okBtn.addEventListener('click', function () { s.status = s.status === 'ok' ? '' : 'ok'; paint(); save(); });
+    askBtn.addEventListener('click', function () { s.status = s.status === 'unclear' ? '' : 'unclear'; paint(); save(); });
+    bar.append(okBtn, askBtn);
+    t.append(bar, memo);
+    paint();
+  }
+
+  /* 問題 */
+  function setupQuestion(q, index) {
+    var s = state.questions[q.id] = state.questions[q.id] || {};
+    var answer = answerOf(q);
+    var multi = answer.length > 1;
+    var items = Array.prototype.slice.call(q.querySelectorAll('.q-choices > li'));
+    var stem = q.querySelector('.q-stem');
+    var explain = q.querySelector('.q-explain');
+    var picked = [];
+
+    var head = el('div');
+    head.append(el('span', { 'class': 'q-no' }, '問 ' + (index + 1)));
+    head.append(el('span', { 'class': 'q-kind' }, multi ? answer.length + ' つ選ぶ' : '1 つ選ぶ'));
+    q.insertBefore(head, q.firstChild);
+
+    var bar = el('div', { 'class': 'bar' });
+    var submit = el('button', { type: 'button', 'class': 'primary' }, '回答する');
+    var retry = el('button', { type: 'button' }, 'やり直す');
+    var result = el('p', { 'class': 'q-result' });
+    bar.append(submit, retry);
+    q.insertBefore(bar, explain);
+    q.insertBefore(result, explain);
+
+    var askBar = el('div', { 'class': 'bar' });
+    var askBtn = el('button', { type: 'button' }, '解説を読んでもわからない');
+    var memo = memoBox('どこがわからないか。例: なぜ B ではだめなのかがわからない', s.memo, function (v) { s.memo = v; save(); });
+    askBar.append(askBtn);
+    if (explain) explain.append(askBar, memo);
+
+    function paintPicked() {
+      items.forEach(function (li) {
+        li.classList.toggle('picked', picked.indexOf(li.dataset.key) >= 0);
+        li.setAttribute('aria-pressed', picked.indexOf(li.dataset.key) >= 0 ? 'true' : 'false');
+      });
+      submit.disabled = picked.length !== answer.length;
+    }
+    function paintAsk() {
+      askBtn.className = s.unclear ? 'on-ask' : '';
+      memo.hidden = !s.unclear;
+    }
+    function showAnswered() {
+      q.classList.add('answered');
+      items.forEach(function (li) { li.classList.toggle('right', answer.indexOf(li.dataset.key) >= 0); });
+      result.textContent = s.correct ? '正解' : '不正解（正解は緑の選択肢）';
+      result.className = 'q-result ' + (s.correct ? 'ok' : 'ng');
+      submit.hidden = true;
+      retry.hidden = false;
+    }
+    function showOpen() {
+      q.classList.remove('answered');
+      items.forEach(function (li) { li.classList.remove('right'); });
+      result.textContent = '';
+      submit.hidden = false;
+      retry.hidden = true;
+      paintPicked();
+    }
+    function choose(k) {
+      if (q.classList.contains('answered')) return;
+      if (multi) {
+        var at = picked.indexOf(k);
+        if (at >= 0) picked.splice(at, 1); else picked.push(k);
+      } else {
+        picked = [k];
+      }
+      paintPicked();
+    }
+    items.forEach(function (li) {
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+      li.addEventListener('click', function () { choose(li.dataset.key); });
+      li.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(li.dataset.key); }
+      });
+    });
+    submit.addEventListener('click', function () {
+      var chosen = picked.slice().sort();
+      var correct = chosen.join(',') === answer.join(',');
+      s.attempts = (s.attempts || 0) + 1;
+      if (s.attempts === 1) { s.first_chosen = chosen; s.first_correct = correct; }
+      s.chosen = chosen;
+      s.correct = correct;
+      s.at = new Date().toISOString();
+      showAnswered();
+      save();
+    });
+    retry.addEventListener('click', function () { picked = []; showOpen(); });
+    askBtn.addEventListener('click', function () { s.unclear = !s.unclear; paintAsk(); save(); });
+
+    if (s.attempts) { picked = (s.chosen || []).slice(); paintPicked(); showAnswered(); } else { showOpen(); }
+    paintAsk();
+    q.dataset.stem = stem ? stem.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  }
+
+  /* つまずきの一覧と書き出し */
+  function titleOf(node, sel) {
+    var h = node.querySelector(sel);
+    return h ? h.textContent.replace(/\s+/g, ' ').trim() : node.id;
+  }
+  function collect() {
+    var items = [];
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status !== 'unclear') return;
+      items.push({
+        kind: 'topic', id: t.id, title: titleOf(t, 'h3'),
+        skills: t.dataset.skills || '', note: t.dataset.note || '', memo: s.memo || ''
+      });
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      var missed = s.attempts && s.first_correct === false;
+      if (!s.unclear && !missed) return;
+      items.push({
+        kind: 'question', id: q.id, stem: q.dataset.stem || '',
+        skills: q.dataset.skills || '', answer: answerOf(q),
+        first_chosen: s.first_chosen || [], chosen: s.chosen || [],
+        first_correct: s.first_correct === true, correct: s.correct === true,
+        attempts: s.attempts || 0, unclear: !!s.unclear, memo: s.memo || ''
+      });
+    });
+    return items;
+  }
+  function payload() {
+    return {
+      schema: SCHEMA, exam: exam, page: page, title: document.title,
+      exported_at: new Date().toISOString(),
+      summary: summarize(), page_memo: state.page_memo || '', items: collect()
+    };
+  }
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  var panel = document.getElementById('feedback-panel');
+  var list, toast;
+  function buildPanel() {
+    if (!panel) return;
+    panel.append(el('h2', {}, 'つまずきを書き出す'));
+    panel.append(el('p', { 'class': 'hint' },
+      '「わからない」を付けたトピックと、1 回目で間違えた問題がここに並びます。書き出した JSON を feedback/inbox/ に置き、Claude Code で「つまずきを反映して」と頼むと、資料に取り込まれます。'));
+    list = el('ul');
+    panel.append(list);
+    panel.append(memoBox('このページ全体への質問・要望（任意）。例: 図がほしい、Security Lake の問題をもっと解きたい', state.page_memo, function (v) {
+      state.page_memo = v; save();
+    }));
+    var bar = el('div', { 'class': 'bar' });
+    var dl = el('button', { type: 'button', 'class': 'primary' }, 'JSON を書き出す');
+    var cp = el('button', { type: 'button' }, 'クリップボードにコピー');
+    var reset = el('button', { type: 'button' }, 'このページの記録を消す');
+    toast = el('span', { 'class': 'toast' });
+    dl.addEventListener('click', function () {
+      var blob = new Blob([JSON.stringify(payload(), null, 2) + '\n'], { type: 'application/json' });
+      var a = el('a', { href: URL.createObjectURL(blob), download: 'feedback_' + exam + '_' + page + '_' + stamp() + '.json' });
+      document.body.append(a); a.click(); a.remove();
+      toast.textContent = '書き出しました。ダウンロードフォルダから feedback/inbox/ に移してください。';
+    });
+    cp.addEventListener('click', function () {
+      var text = JSON.stringify(payload(), null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { toast.textContent = 'コピーしました。Claude Code にそのまま貼り付けられます。'; },
+          function () { toast.textContent = 'コピーできませんでした。「JSON を書き出す」を使ってください。'; });
+      } else {
+        toast.textContent = 'この環境ではコピーできません。「JSON を書き出す」を使ってください。';
+      }
+    });
+    reset.addEventListener('click', function () {
+      if (!window.confirm('このページの解答・理解度・メモをすべて消します。よろしいですか？')) return;
+      try { localStorage.removeItem(key(page)); } catch (e) { /* 何もしない */ }
+      window.location.reload();
+    });
+    bar.append(dl, cp, reset, toast);
+    panel.append(bar);
+  }
+  function renderPanel() {
+    if (!list) return;
+    list.textContent = '';
+    var items = collect();
+    if (!items.length) { list.append(el('li', {}, 'いまのところ、つまずきはありません。')); return; }
+    items.forEach(function (it) {
+      var label = it.kind === 'topic' ? 'トピック: ' + it.title
+        : '問題 ' + it.id + (it.first_correct ? '' : '（1 回目は不正解）') + (it.unclear ? '（解説がわからない）' : '');
+      var li = el('li');
+      li.append(el('a', { href: '#' + it.id }, label));
+      if (it.memo) li.append(' — ' + it.memo);
+      list.append(li);
+    });
+  }
+
+  /* シーケンス図: <ol class="seq" data-actors="A|B|C" data-icons="a.svg||c.svg"> を格子に描き直す */
+  function drawSequence(ol) {
+    var actors = (ol.dataset.actors || '').split('|');
+    var icons = (ol.dataset.icons || '').split('|');
+    var steps = Array.prototype.slice.call(ol.children).filter(function (li) { return li.tagName === 'LI'; });
+    if (actors.length < 2 || !steps.length) return;
+    var grid = el('div', { 'class': 'seq-grid' });
+    grid.style.setProperty('--n', actors.length);
+    actors.forEach(function (name, i) {
+      var cell = el('div', { 'class': 'seq-actor' });
+      cell.style.gridColumn = String(i + 1);
+      cell.style.gridRow = '1';
+      if (icons[i]) cell.append(el('img', { src: icons[i], alt: '' }));
+      cell.append(el('span', {}, name));
+      grid.append(cell);
+      var life = el('div', { 'class': 'seq-life' });
+      life.style.gridColumn = String(i + 1);
+      life.style.gridRow = '2 / ' + (steps.length + 2);
+      grid.append(life);
+    });
+    steps.forEach(function (li, r) {
+      var from = parseInt(li.dataset.from, 10), to = parseInt(li.dataset.to || li.dataset.from, 10);
+      var label = el('span', { 'class': from === to ? '' : 'seq-label' });
+      label.append(el('span', { 'class': 'seq-no' }, String(r + 1)));
+      Array.prototype.slice.call(li.childNodes).forEach(function (n) { label.append(n.cloneNode(true)); });
+      var box;
+      if (from === to) {
+        box = el('div', { 'class': 'seq-self' });
+        box.style.gridColumn = String(from);
+        box.append(label);
+      } else {
+        var lo = Math.min(from, to), hi = Math.max(from, to);
+        box = el('div', { 'class': 'seq-msg' + (to < from ? ' rtl' : '') + (li.dataset.kind ? ' ' + li.dataset.kind : '') });
+        box.style.gridColumn = lo + ' / ' + (hi + 1);
+        box.style.setProperty('--span', hi - lo + 1);
+        box.append(label, el('span', { 'class': 'seq-line' }));
+      }
+      box.style.gridRow = String(r + 2);
+      grid.append(box);
+    });
+    ol.hidden = true;
+    ol.parentNode.insertBefore(grid, ol.nextSibling);
+  }
+  document.querySelectorAll('ol.seq').forEach(drawSequence);
+
+  buildToc();
+  topics.forEach(setupTopic);
+  questions.forEach(setupQuestion);
+  buildPanel();
+  renderProgress();
+  renderPanel();
+  renderTocMarks();
+})();
+</script>
+</body>
+</html>

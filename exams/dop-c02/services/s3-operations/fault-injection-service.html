@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Fault Injection Service（FIS） | AWS 認定 学習ノート</title>
+<style>
+/* 学習ページ共通のスタイル。ページごとの <style> は書かず、ここを直す。 */
+:root {
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #5c6670;
+  --line: #dcd9d1;
+  --accent: #b4540a;
+  --accent-soft: #fdf1e3;
+  --ok: #1a7f4b;
+  --ok-soft: #e6f5ec;
+  --ng: #b3261e;
+  --ng-soft: #fbe9e7;
+  --ask: #6f42c1;
+  --ask-soft: #f1ebfb;
+  --code: #f1efe9;
+  --stripe: #f7f5f0;
+}
+/* 暗い配色。既定は OS の設定に従い、ページ右上のボタンで選んだときはそれを優先する（html の data-theme） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181b;
+    --surface: #1f2226;
+    --text: #e6e3dc;
+    --muted: #a0a8b0;
+    --line: #383c42;
+    --accent: #f0a04b;
+    --accent-soft: #33291c;
+    --ok: #5fc98f;
+    --ok-soft: #1c3327;
+    --ng: #f28b82;
+    --ng-soft: #3a2220;
+    --ask: #b79cf0;
+    --ask-soft: #2b2440;
+    --code: #2a2d32;
+    --stripe: #24272b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181b;
+  --surface: #1f2226;
+  --text: #e6e3dc;
+  --muted: #a0a8b0;
+  --line: #383c42;
+  --accent: #f0a04b;
+  --accent-soft: #33291c;
+  --ok: #5fc98f;
+  --ok-soft: #1c3327;
+  --ng: #f28b82;
+  --ng-soft: #3a2220;
+  --ask: #b79cf0;
+  --ask-soft: #2b2440;
+  --code: #2a2d32;
+  --stripe: #24272b;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.85;
+  font-size: 16px;
+}
+a { color: var(--accent); }
+code {
+  background: var(--code);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+}
+pre {
+  margin: 14px 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 80px; }
+@media (min-width: 1180px) {
+  body:not([data-kind]) .wrap {
+    max-width: 1240px;
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  body:not([data-kind]) .page-head { grid-column: 1 / -1; }
+  body:not([data-kind]) #toc {
+    grid-column: 1;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    margin: 24px 0 0;
+    font-size: 0.85rem;
+  }
+  body:not([data-kind]) main, body:not([data-kind]) #feedback-panel { grid-column: 2; }
+}
+
+/* 見出し部 */
+.page-head { position: relative; padding: 36px 0 20px; border-bottom: 1px solid var(--line); }
+.theme-toggle { position: absolute; top: 14px; right: 0; display: flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.theme-toggle button { border: 0; border-radius: 0; padding: 3px 12px; font-size: 0.78rem; background: transparent; color: var(--muted); }
+.theme-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.crumb { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.page-head h1 { margin: 0; font-size: 1.7rem; line-height: 1.4; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+.lead { margin: 14px 0 0; }
+
+/* 進み具合 */
+#progress { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 14px;
+  font-size: 0.85rem;
+}
+.pill b { font-variant-numeric: tabular-nums; }
+.pill.ask { border-color: var(--ask); color: var(--ask); }
+
+/* 目次 */
+#toc {
+  margin: 24px 0;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+#toc ol { margin: 0; padding-left: 1.3em; }
+#toc ol ol { color: var(--muted); }
+#toc a { text-decoration: none; }
+#toc a:hover { text-decoration: underline; }
+#toc .mark { margin-left: 6px; font-size: 0.8em; }
+
+/* タスクとトピック */
+.task { margin-top: 48px; }
+.task > h2 {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 5px solid var(--accent);
+}
+.task-en { margin: 6px 0 0 17px; color: var(--muted); font-size: 0.85rem; }
+.skills { margin: 12px 0 0; padding: 10px 16px 10px 34px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.85rem; color: var(--muted); }
+.skills li.uncovered::after { content: "　未作成"; color: var(--ng); font-size: 0.85em; }
+.skills li.partial::after { content: "　一部のみ"; color: var(--accent); font-size: 0.85em; }
+.topic {
+  margin-top: 26px;
+  padding: 20px 22px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.topic > h3 { margin: 0 0 6px; font-size: 1.15rem; line-height: 1.5; }
+.topic > h4 { margin: 26px 0 6px; font-size: 1rem; line-height: 1.5; color: var(--accent); }
+.guide { border-top: 5px solid var(--accent); }
+.topic.is-ok { border-left: 5px solid var(--ok); }
+.topic.is-unclear { border-left: 5px solid var(--ask); }
+.tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--code);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.point, .trap, .added {
+  margin: 14px 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.point { background: var(--accent-soft); }
+.point::before { content: "見分け方　"; font-weight: 700; color: var(--accent); }
+.trap { background: var(--ng-soft); }
+.trap::before { content: "落とし穴　"; font-weight: 700; color: var(--ng); }
+.added { background: var(--ask-soft); }
+.added::before { content: "補足（つまずきから追加）　"; font-weight: 700; color: var(--ask); }
+.point > :first-child, .trap > :first-child, .added > :first-child { display: inline; }
+/* 表: 見出し行を色で分け、行を 1 本おきに薄く塗る。行の見出し（th[scope=row]）は太字 */
+.table-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.65; }
+th, td { padding: 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tr:last-child > th, tr:last-child > td { border-bottom: 0; }
+thead th { background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+tbody th { font-weight: 700; min-width: 9em; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+td.c, th.c { text-align: center; }
+.with-ico { display: inline-flex; align-items: center; gap: 8px; }
+.yes, .no, .cond {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.yes { background: var(--ok-soft); color: var(--ok); }
+.yes::before { content: "○ "; }
+.no { background: var(--ng-soft); color: var(--ng); }
+.no::before { content: "× "; }
+.cond { background: var(--code); color: var(--muted); }
+
+/* アイコン */
+.ico { width: 22px; height: 22px; border-radius: 4px; vertical-align: -5px; flex: none; }
+h3 .ico { width: 26px; height: 26px; margin-right: 8px; vertical-align: -6px; }
+
+/* ひとことで */
+.gist {
+  margin: 10px 0 14px;
+  padding: 10px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--stripe);
+  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+}
+
+/* サービスカード */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 16px 0; }
+.card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.card-head { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1.4; }
+.card-head img { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.card dl { margin: 10px 0 0; font-size: 0.88rem; }
+.card dt { color: var(--muted); font-size: 0.75rem; font-weight: 700; margin-top: 8px; }
+.card dd { margin: 0; }
+.card .key { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+
+/* 図の枠 */
+figure.diagram {
+  margin: 18px 0;
+  padding: 18px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+figure.diagram figcaption { margin-top: 12px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+/* 構成図・流れ図: 左から右へ、ノードと矢印を並べる */
+.arch { display: flex; align-items: center; justify-content: safe center; overflow-x: auto; padding: 10px 0 4px; }
+.arch .group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 8px 8px;
+  border: 1.5px dashed var(--muted);
+  border-radius: 12px;
+  min-width: 150px;
+}
+.arch .group-label {
+  position: absolute;
+  top: -0.75em;
+  left: 12px;
+  padding: 0 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.arch .stack { display: flex; flex-direction: column; gap: 14px; }
+.node {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  min-width: 140px;
+}
+.node img { grid-row: span 2; width: 40px; height: 40px; border-radius: 6px; }
+.node b { align-self: end; white-space: nowrap; }
+.node:not(:has(small)) b { align-self: center; grid-row: span 2; }
+.arch > .node, .arch .group, .arch .stack { flex: 0 1 auto; min-width: min-content; }
+.node small { grid-column: 2; align-self: start; color: var(--muted); font-size: 0.78rem; max-width: 19em; }
+.arch .node { padding: 8px 10px; column-gap: 8px; }
+.arch .node img { width: 36px; height: 36px; }
+.node.plain { display: block; text-align: center; }
+.node.plain small { display: block; }
+.node.main { border: 2px solid var(--accent); }
+.arch .link {
+  position: relative;
+  flex: none;
+  min-width: 56px;
+  padding: 0 4px;
+  white-space: nowrap;
+  align-self: center;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.arch .link::before { content: ""; position: absolute; left: 8px; right: 14px; top: 50%; height: 2px; background: var(--muted); }
+.arch .link::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 5px);
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.arch .link span { position: relative; top: -6px; padding: 0 4px; }
+.arch .link.no { color: var(--ng); }
+.arch .link.no::before { background: repeating-linear-gradient(90deg, var(--ng) 0 6px, transparent 6px 11px); }
+.arch .link.no::after { border-left-color: var(--ng); }
+@media (max-width: 720px) {
+  .arch { flex-direction: column; }
+  .arch .link { flex-basis: 48px; width: 100%; align-items: center; }
+  .arch .link::before { left: 50%; right: auto; top: 4px; bottom: 12px; width: 2px; height: auto; }
+  .arch .link::after {
+    right: auto; left: calc(50% - 5px); top: auto; bottom: 2px;
+    border: 0; border-top: 9px solid var(--muted); border-left: 6px solid transparent; border-right: 6px solid transparent;
+  }
+  .arch .link span { top: 0; left: 44px; }
+}
+
+/* シーケンス図: ol.seq を study.js が描く。スクリプトが動かないときは番号つきの一覧として読める */
+.seq-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(120px, 1fr));
+  row-gap: 14px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+}
+.seq-actor {
+  justify-self: center;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.seq-actor img { width: 36px; height: 36px; border-radius: 6px; }
+.seq-life { justify-self: center; width: 0; border-left: 2px dashed var(--line); }
+.seq-msg { z-index: 1; display: flex; flex-direction: column; margin-inline: calc(100% / (2 * var(--span))); }
+.seq-label { align-self: center; padding: 0 8px 3px; background: var(--bg); font-size: 0.82rem; line-height: 1.45; text-align: center; }
+.seq-no {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5em;
+  text-align: center;
+}
+.seq-line { position: relative; height: 2px; background: var(--muted); }
+.seq-line::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.seq-msg.rtl .seq-line::after { right: auto; left: -1px; border-left: 0; border-right: 9px solid var(--muted); }
+.seq-msg.reply .seq-line { height: 0; background: none; border-top: 2px dashed var(--muted); }
+.seq-msg.fail .seq-line { background: var(--ng); }
+.seq-msg.fail .seq-line::after { border-left-color: var(--ng); }
+.seq-msg.fail .seq-label { color: var(--ng); font-weight: 700; }
+.seq-self {
+  z-index: 1;
+  justify-self: center;
+  max-width: 240px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+ol.seq { font-size: 0.9rem; }
+
+/* 切り分けの手順 */
+.checks { list-style: none; counter-reset: check; margin: 16px 0; padding: 0; }
+.checks > li {
+  counter-increment: check;
+  position: relative;
+  margin: 0 0 10px;
+  padding: 10px 14px 10px 52px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+.checks > li::before {
+  content: counter(check);
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+.checks .then { display: block; margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
+.checks .then::before { content: "→ "; color: var(--accent); font-weight: 700; }
+
+/* 分野の地図 */
+.overview { margin-top: 28px; }
+.overview > h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.map .group { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.map .group-label { display: block; margin-bottom: 8px; color: var(--accent); font-size: 0.82rem; font-weight: 700; }
+.map ul { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.map li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.map li img { width: 28px; height: 28px; border-radius: 5px; flex: none; }
+.src { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+.src::before { content: "出典　"; font-weight: 700; }
+
+/* 問題 */
+.quiz { margin-top: 30px; }
+.quiz > h3 { font-size: 1.1rem; margin: 0 0 4px; }
+.q {
+  margin-top: 16px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-no { font-weight: 700; color: var(--accent); margin-right: 8px; }
+.q-kind { font-size: 0.8rem; color: var(--muted); }
+.q-stem { margin: 6px 0 10px; }
+.q-choices { list-style: upper-alpha; padding-left: 1.6em; margin: 0; }
+.q-choices li { margin: 6px 0; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; }
+.js .q-choices li { cursor: pointer; border-color: var(--line); }
+.js .q-choices li:hover { border-color: var(--accent); }
+.js .q-choices li.picked { border-color: var(--accent); background: var(--accent-soft); }
+.js .q.answered .q-choices li { cursor: default; }
+.js .q.answered .q-choices li.right { border-color: var(--ok); background: var(--ok-soft); }
+.js .q.answered .q-choices li.picked:not(.right) { border-color: var(--ng); background: var(--ng-soft); }
+.js .q:not(.answered) .q-explain { display: none; }
+.q-explain { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 0.95rem; }
+.q-why { padding-left: 1.6em; list-style: upper-alpha; }
+.q-result { font-weight: 700; margin: 12px 0 0; }
+.q-result.ok { color: var(--ok); }
+.q-result.ng { color: var(--ng); }
+
+/* 操作 */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.on-ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+button.on-ask { background: var(--ask-soft); border-color: var(--ask); color: var(--ask); }
+button:disabled { opacity: 0.5; cursor: default; }
+textarea {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+/* つまずきの書き出し */
+#feedback-panel {
+  margin-top: 56px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 2px solid var(--ask);
+  border-radius: 12px;
+}
+#feedback-panel h2 { margin: 0 0 6px; font-size: 1.15rem; }
+#feedback-panel ul { padding-left: 1.3em; font-size: 0.92rem; }
+#feedback-panel .hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+.toast { color: var(--ok); font-size: 0.85rem; }
+
+/* 試験のトップページ */
+.domain-list { list-style: none; padding: 0; margin: 24px 0; }
+.domain-list li {
+  margin-top: 12px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.domain-list .name { font-weight: 700; font-size: 1.05rem; }
+.domain-list .weight { color: var(--muted); font-size: 0.85rem; margin-left: 8px; }
+.domain-list .todo { color: var(--muted); font-size: 0.85rem; }
+.domain-list .prog { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  #toc, .bar, textarea, #feedback-panel, #progress, .theme-toggle { display: none !important; }
+  .js .q:not(.answered) .q-explain { display: block; }
+  .q, figure.diagram, .table-wrap, .card { break-inside: avoid; }
+}
+
+/* ---------- サービス別のページ（scripts/build_services.py が作る） ---------- */
+.task > h2 .ico { margin-right: 8px; }
+.origin { margin: 10px 0 0; font-size: 0.82rem; }
+.see { margin: 28px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 0.88rem; }
+.see p { margin: 0 0 4px; font-weight: 700; }
+.see ul { margin: 0; padding-left: 1.3em; }
+.svc-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 0.88rem; }
+.svc-links a { display: inline-flex; align-items: center; gap: 6px; }
+.svc-links img { width: 22px; height: 22px; border-radius: 4px; flex: none; }
+</style>
+</head>
+<body data-exam="dop-c02" data-kind="service" data-page="s3-operations-fault-injection-service">
+<div class="wrap">
+<header class="page-head">
+<p class="crumb"><a href="../../../../index.html">学習ノート</a> / <a href="../../index.html">DOP-C02</a> / <a href="../s3-operations.html">サービス別 3: 運用の自動化と構成の管理</a></p>
+<h1>AWS Fault Injection Service（FIS）</h1>
+<div id="progress"></div>
+</header>
+<nav id="toc" aria-label="目次"></nav>
+<main>
+<section class="task" id="svc-fault-injection-service">
+  <h2><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLUZhdWx0LUluamVjdGlvbi1TZXJ2aWNlXzQ4Ij4KPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0RldmVsb3Blci1Ub29scyI+CjxyZWN0IGlkPSJSZWN0YW5nbGUiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI0M5MjVEMSIvPgo8L2c+CjxnIGlkPSJJY29uLVNlcnZpY2UvNDgvQVdTLUZhdWx0LUluamVjdGlvbi1TaW11bGF0b3JfNDgiPgo8cGF0aCBpZD0iRmlsbCA1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTM2LjY5OCAzMi43MjExTDM4LjQ5MSAzMC45MjgxTDQwLjI4NCAzMi43MjExTDQxLjY5OCAzMS4zMDcxTDM5LjkwNSAyOS41MTQxTDQxLjY5OCAyNy43MjExTDQwLjI4NCAyNi4zMDcxTDM4LjQ5MSAyOC4xMDAxTDM2LjY5OCAyNi4zMDcxTDM1LjI4NCAyNy43MjExTDM3LjA3NyAyOS41MTQxTDM1LjI4NCAzMS4zMDcxTDM2LjY5OCAzMi43MjExWk0xOS45OTEgMzEuMDE0MUgyMS45OTFDMjEuOTkxIDI5LjkxMTEgMjIuODg4IDI5LjAxNDEgMjMuOTkxIDI5LjAxNDFDMjUuMDk0IDI5LjAxNDEgMjUuOTkxIDI5LjkxMTEgMjUuOTkxIDMxLjAxNDFIMjcuOTkxQzI3Ljk5MSAyOC44MDgxIDI2LjE5NyAyNy4wMTQxIDIzLjk5MSAyNy4wMTQxQzIxLjc4NSAyNy4wMTQxIDE5Ljk5MSAyOC44MDgxIDE5Ljk5MSAzMS4wMTQxWk0yNy40OTEgMjIuMDE0MUMyOC4zMTggMjIuMDE0MSAyOC45OTEgMjEuMzQxMSAyOC45OTEgMjAuNTE0MUMyOC45OTEgMTkuNjg3MSAyOC4zMTggMTkuMDE0MSAyNy40OTEgMTkuMDE0MUMyNi42NjQgMTkuMDE0MSAyNS45OTEgMTkuNjg3MSAyNS45OTEgMjAuNTE0MUMyNS45OTEgMjEuMzQxMSAyNi42NjQgMjIuMDE0MSAyNy40OTEgMjIuMDE0MVpNMjcuNDkxIDI0LjAxNDFDMjUuNTYxIDI0LjAxNDEgMjMuOTkxIDIyLjQ0NDEgMjMuOTkxIDIwLjUxNDFDMjMuOTkxIDE4LjU4NDEgMjUuNTYxIDE3LjAxNDEgMjcuNDkxIDE3LjAxNDFDMjkuNDIxIDE3LjAxNDEgMzAuOTkxIDE4LjU4NDEgMzAuOTkxIDIwLjUxNDFDMzAuOTkxIDIyLjQ0NDEgMjkuNDIxIDI0LjAxNDEgMjcuNDkxIDI0LjAxNDFaTTI1Ljk5MSAzNS4wMTQxSDIxLjk5MVY0NC44NzkxQzI0LjEwNCA0NC4zMzgxIDI1Ljk5MSA0Mi4yNTQxIDI1Ljk5MSA0MS4wMTQxVjM1LjAxNDFaTTI1Ljk5MSA1MC4wMTQxVjQ0LjgwNzFDMjQuOTA3IDQ1Ljg0MjEgMjMuNDg3IDQ2LjY1NDEgMjEuOTkxIDQ2LjkxNjFWNTAuMDE0MUMyMS45OTEgNTEuNDUzMSAyMi41NTIgNTIuMDE0MSAyMy45OTEgNTIuMDE0MUMyNS40MyA1Mi4wMTQxIDI1Ljk5MSA1MS40NTMxIDI1Ljk5MSA1MC4wMTQxWk0yOS45OTEgMzUuMDE0MUgyNy45OTFWNTAuMDE0MUMyNy45OTEgNTIuNTU2MSAyNi41MzMgNTQuMDE0MSAyMy45OTEgNTQuMDE0MUMyMS40NDkgNTQuMDE0MSAxOS45OTEgNTIuNTU2MSAxOS45OTEgNTAuMDE0MVYzNS4wMTQxSDE3Ljk5MVYzMy4wMTQxSDI5Ljk5MVYzNS4wMTQxWk01My45OTEgMzAuNDYzMUM1My45OTEgMzYuNzYzMSA0OC44MDYgMzguODA5MSA0Ni4wNjQgMzkuMDExMUwyOS45OTEgMzkuMDE0MVYzNy4wMTQxSDQ1Ljk5MUM0Ni4xNjMgMzYuOTk3MSA1MS45OTEgMzYuNDYyMSA1MS45OTEgMzAuNDYzMUM1MS45OTEgMjUuNDMyMSA0Ny43NTQgMjQuMTU4MSA0NS45MzEgMjMuODQ1MUM0NS4zOTYgMjMuNzUyMSA0NS4wMzIgMjMuMjQ5MSA0NS4xMTIgMjIuNzExMUM0NS4xMTQgMjAuNTI2MSA0NC4xOTMgMTguOTMzMSA0Mi41ODkgMTguNDA2MUM0MS4xNzMgMTcuOTQxMSAzOS42MTggMTguNDU2MSAzOC43MTMgMTkuNjg0MUMzOC40OTQgMTkuOTgyMSAzOC4xMjQgMjAuMTM1MSAzNy43NiAyMC4wODAxQzM3LjM5NCAyMC4wMjYxIDM3LjA4OCAxOS43NzMxIDM2Ljk2NSAxOS40MjQxQzM2LjM0IDE3LjY0OTEgMzUuNDM0IDE2LjE1ODEgMzQuMjc2IDE0Ljk5MjFDMzIuODU1IDEzLjU2NDEgMjguOTYzIDEwLjQ5NTEgMjMuNDY4IDEyLjgyOTFDMjAuMjk1IDE0LjE3NzEgMTcuODA5IDE4LjA2MTEgMTcuODA5IDIxLjY3MzFMMTcuODg2IDIyLjkzNDFDMTcuOTE0IDIzLjQxMjEgMTcuNTk5IDIzLjg0MzEgMTcuMTM2IDIzLjk2MjFDMTUuMjc2IDI0LjQ0MDEgMTIuMTU1IDI1LjkxMTEgMTIuMTU1IDMwLjM5ODFDMTIuMTU1IDMzLjc3MjEgMTMuOTggMzUuNjMzMSAxNS41MTEgMzYuNTk5MUMxNS45NTIgMzYuODc3MSAxNi41MTggMzcuMDEzMSAxNy4yNDEgMzcuMDE0MUwxNy4yMzkgMzkuMDE0MUMxNi4xMjggMzkuMDEzMSAxNS4yMTQgMzguNzc2MSAxNC40NDQgMzguMjkwMUMxMi44NDIgMzcuMjc5MSAxMC4xNTUgMzQuOTA5MSAxMC4xNTUgMzAuMzk4MUMxMC4xNTUgMjUuMDY2MSAxMy42NzIgMjMuMDIwMSAxNS44NDMgMjIuMjY1MUwxNS44MTEgMjEuNzMyMUMxNS44MDkgMTcuMjQ3MSAxOC43NjUgMTIuNjUzMSAyMi42ODYgMTAuOTg4MUMyNy4yNzUgOS4wNDAxIDMyLjE0MSAxMC4wMDcxIDM1LjY5NCAxMy41ODIxQzM2LjczNCAxNC42MjcxIDM3LjU5NSAxNS44ODIxIDM4LjI2NyAxNy4zMjUxQzM5LjY3MiAxNi4yNzkxIDQxLjUwNSAxNS45NDUxIDQzLjIxMyAxNi41MDYxQzQ1LjQ2MiAxNy4yNDUxIDQ2Ljg3NiAxOS4yODkxIDQ3LjA4NyAyMi4wNDUxQzUwLjU2MSAyMi45MDgxIDUzLjk5MSAyNS41MDAxIDUzLjk5MSAzMC40NjMxWiIgZmlsbD0id2hpdGUiLz4KPC9nPgo8L2c+Cjwvc3ZnPgo=" alt="">AWS Fault Injection Service（FIS）</h2>
+  <p class="gist">AZ やリージョンの障害を実験として起こし、切り替えと復旧を試す。</p>
+  <div class="point"><p>「AZ の停電を再現する」「実験が行き過ぎたら自動で止める」。止める条件は自分で付ける。</p></div>
+  <div class="trap"><p>1 つのデータベースの切り替えを試すだけなら、データベースの側のフェイルオーバーの操作で足りる。</p></div>
+
+  <section class="topic guide" id="guide-fault-injection-service" data-note="fault-injection-service-basics">
+    <h3>AWS Fault Injection Service を理解する</h3>
+    <p class="gist">わざと障害を起こして、システムが想定どおりに耐えるかを確かめる実験のサービス。</p>
+  
+    <h4>何のためのサービスか</h4>
+    <p>「AZ が 1 つ止まっても動き続ける」という設計で作り、構成図にもそう書いてある。しかし、実際に止めてみたことはない。切り替わるはずのデータベースにアプリがつなぎ直せない、アラームが鳴らない、といった問題は、本物の障害の日に初めて見つかる。手作業でサーバーを止めて試そうにも、影響が広がったときに実験を打ち切る方法が決まっていないので、踏み切れない。</p>
+    <p>FIS は起こす障害、対象、止める条件を前もって決めて実験できるようにする。日時と人をそろえた状態で弱い所を見つけ、本物の障害の前に直せる。</p>
+  
+    <h4>部品と用語</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>用語</th><th>何を指すか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">実験</th><td>障害を起こして、システムの反応を見ること。FIS で実行する単位</td></tr>
+      <tr><th scope="row">実験テンプレート</th><td>実験の設計図。アクション、ターゲット、停止条件などを書く</td></tr>
+      <tr><th scope="row">アクション</th><td>起こす障害。例は EC2 インスタンスの停止、通信の遅延、RDS のフェイルオーバー</td></tr>
+      <tr><th scope="row">ターゲット</th><td>障害を起こす対象のリソース。ARN やタグで選ぶ</td></tr>
+      <tr><th scope="row">停止条件</th><td>CloudWatch アラームで決める、実験を途中で止める条件</td></tr>
+      <tr><th scope="row">定常状態</th><td>システムがふだんどおり動いているときの、指標の値</td></tr>
+      <tr><th scope="row">仮説</th><td>「この障害が起きても、指標はここまでしか悪くならない」という予想</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>しくみ</h4>
+    <figure class="diagram">
+      <ol class="seq" data-actors="担当者|AWS FIS|対象のリソース|CloudWatch アラーム"
+          data-icons="|data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLUZhdWx0LUluamVjdGlvbi1TZXJ2aWNlXzQ4Ij4KPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0RldmVsb3Blci1Ub29scyI+CjxyZWN0IGlkPSJSZWN0YW5nbGUiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI0M5MjVEMSIvPgo8L2c+CjxnIGlkPSJJY29uLVNlcnZpY2UvNDgvQVdTLUZhdWx0LUluamVjdGlvbi1TaW11bGF0b3JfNDgiPgo8cGF0aCBpZD0iRmlsbCA1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTM2LjY5OCAzMi43MjExTDM4LjQ5MSAzMC45MjgxTDQwLjI4NCAzMi43MjExTDQxLjY5OCAzMS4zMDcxTDM5LjkwNSAyOS41MTQxTDQxLjY5OCAyNy43MjExTDQwLjI4NCAyNi4zMDcxTDM4LjQ5MSAyOC4xMDAxTDM2LjY5OCAyNi4zMDcxTDM1LjI4NCAyNy43MjExTDM3LjA3NyAyOS41MTQxTDM1LjI4NCAzMS4zMDcxTDM2LjY5OCAzMi43MjExWk0xOS45OTEgMzEuMDE0MUgyMS45OTFDMjEuOTkxIDI5LjkxMTEgMjIuODg4IDI5LjAxNDEgMjMuOTkxIDI5LjAxNDFDMjUuMDk0IDI5LjAxNDEgMjUuOTkxIDI5LjkxMTEgMjUuOTkxIDMxLjAxNDFIMjcuOTkxQzI3Ljk5MSAyOC44MDgxIDI2LjE5NyAyNy4wMTQxIDIzLjk5MSAyNy4wMTQxQzIxLjc4NSAyNy4wMTQxIDE5Ljk5MSAyOC44MDgxIDE5Ljk5MSAzMS4wMTQxWk0yNy40OTEgMjIuMDE0MUMyOC4zMTggMjIuMDE0MSAyOC45OTEgMjEuMzQxMSAyOC45OTEgMjAuNTE0MUMyOC45OTEgMTkuNjg3MSAyOC4zMTggMTkuMDE0MSAyNy40OTEgMTkuMDE0MUMyNi42NjQgMTkuMDE0MSAyNS45OTEgMTkuNjg3MSAyNS45OTEgMjAuNTE0MUMyNS45OTEgMjEuMzQxMSAyNi42NjQgMjIuMDE0MSAyNy40OTEgMjIuMDE0MVpNMjcuNDkxIDI0LjAxNDFDMjUuNTYxIDI0LjAxNDEgMjMuOTkxIDIyLjQ0NDEgMjMuOTkxIDIwLjUxNDFDMjMuOTkxIDE4LjU4NDEgMjUuNTYxIDE3LjAxNDEgMjcuNDkxIDE3LjAxNDFDMjkuNDIxIDE3LjAxNDEgMzAuOTkxIDE4LjU4NDEgMzAuOTkxIDIwLjUxNDFDMzAuOTkxIDIyLjQ0NDEgMjkuNDIxIDI0LjAxNDEgMjcuNDkxIDI0LjAxNDFaTTI1Ljk5MSAzNS4wMTQxSDIxLjk5MVY0NC44NzkxQzI0LjEwNCA0NC4zMzgxIDI1Ljk5MSA0Mi4yNTQxIDI1Ljk5MSA0MS4wMTQxVjM1LjAxNDFaTTI1Ljk5MSA1MC4wMTQxVjQ0LjgwNzFDMjQuOTA3IDQ1Ljg0MjEgMjMuNDg3IDQ2LjY1NDEgMjEuOTkxIDQ2LjkxNjFWNTAuMDE0MUMyMS45OTEgNTEuNDUzMSAyMi41NTIgNTIuMDE0MSAyMy45OTEgNTIuMDE0MUMyNS40MyA1Mi4wMTQxIDI1Ljk5MSA1MS40NTMxIDI1Ljk5MSA1MC4wMTQxWk0yOS45OTEgMzUuMDE0MUgyNy45OTFWNTAuMDE0MUMyNy45OTEgNTIuNTU2MSAyNi41MzMgNTQuMDE0MSAyMy45OTEgNTQuMDE0MUMyMS40NDkgNTQuMDE0MSAxOS45OTEgNTIuNTU2MSAxOS45OTEgNTAuMDE0MVYzNS4wMTQxSDE3Ljk5MVYzMy4wMTQxSDI5Ljk5MVYzNS4wMTQxWk01My45OTEgMzAuNDYzMUM1My45OTEgMzYuNzYzMSA0OC44MDYgMzguODA5MSA0Ni4wNjQgMzkuMDExMUwyOS45OTEgMzkuMDE0MVYzNy4wMTQxSDQ1Ljk5MUM0Ni4xNjMgMzYuOTk3MSA1MS45OTEgMzYuNDYyMSA1MS45OTEgMzAuNDYzMUM1MS45OTEgMjUuNDMyMSA0Ny43NTQgMjQuMTU4MSA0NS45MzEgMjMuODQ1MUM0NS4zOTYgMjMuNzUyMSA0NS4wMzIgMjMuMjQ5MSA0NS4xMTIgMjIuNzExMUM0NS4xMTQgMjAuNTI2MSA0NC4xOTMgMTguOTMzMSA0Mi41ODkgMTguNDA2MUM0MS4xNzMgMTcuOTQxMSAzOS42MTggMTguNDU2MSAzOC43MTMgMTkuNjg0MUMzOC40OTQgMTkuOTgyMSAzOC4xMjQgMjAuMTM1MSAzNy43NiAyMC4wODAxQzM3LjM5NCAyMC4wMjYxIDM3LjA4OCAxOS43NzMxIDM2Ljk2NSAxOS40MjQxQzM2LjM0IDE3LjY0OTEgMzUuNDM0IDE2LjE1ODEgMzQuMjc2IDE0Ljk5MjFDMzIuODU1IDEzLjU2NDEgMjguOTYzIDEwLjQ5NTEgMjMuNDY4IDEyLjgyOTFDMjAuMjk1IDE0LjE3NzEgMTcuODA5IDE4LjA2MTEgMTcuODA5IDIxLjY3MzFMMTcuODg2IDIyLjkzNDFDMTcuOTE0IDIzLjQxMjEgMTcuNTk5IDIzLjg0MzEgMTcuMTM2IDIzLjk2MjFDMTUuMjc2IDI0LjQ0MDEgMTIuMTU1IDI1LjkxMTEgMTIuMTU1IDMwLjM5ODFDMTIuMTU1IDMzLjc3MjEgMTMuOTggMzUuNjMzMSAxNS41MTEgMzYuNTk5MUMxNS45NTIgMzYuODc3MSAxNi41MTggMzcuMDEzMSAxNy4yNDEgMzcuMDE0MUwxNy4yMzkgMzkuMDE0MUMxNi4xMjggMzkuMDEzMSAxNS4yMTQgMzguNzc2MSAxNC40NDQgMzguMjkwMUMxMi44NDIgMzcuMjc5MSAxMC4xNTUgMzQuOTA5MSAxMC4xNTUgMzAuMzk4MUMxMC4xNTUgMjUuMDY2MSAxMy42NzIgMjMuMDIwMSAxNS44NDMgMjIuMjY1MUwxNS44MTEgMjEuNzMyMUMxNS44MDkgMTcuMjQ3MSAxOC43NjUgMTIuNjUzMSAyMi42ODYgMTAuOTg4MUMyNy4yNzUgOS4wNDAxIDMyLjE0MSAxMC4wMDcxIDM1LjY5NCAxMy41ODIxQzM2LjczNCAxNC42MjcxIDM3LjU5NSAxNS44ODIxIDM4LjI2NyAxNy4zMjUxQzM5LjY3MiAxNi4yNzkxIDQxLjUwNSAxNS45NDUxIDQzLjIxMyAxNi41MDYxQzQ1LjQ2MiAxNy4yNDUxIDQ2Ljg3NiAxOS4yODkxIDQ3LjA4NyAyMi4wNDUxQzUwLjU2MSAyMi45MDgxIDUzLjk5MSAyNS41MDAxIDUzLjk5MSAzMC40NjMxWiIgZmlsbD0id2hpdGUiLz4KPC9nPgo8L2c+Cjwvc3ZnPgo=|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9NYW5hZ2VtZW50LUdvdmVybmFuY2UvUmVzX0FtYXpvbi1DbG91ZFdhdGNoX0FsYXJtXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL01hbmFnZW1lbnQtR292ZXJuYW5jZS9SZXNfQW1hem9uLUNsb3VkV2F0Y2hfQWxhcm1fNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik00MS40MjQ2LDQwLjY2NzUgTDM0LjYzNjYsNDAuNjY3NSBMMzQuNjM2NiwxOS44MzA1IEMzNi44MjE2LDIwLjUyNjUgMzkuMjM4NiwyMC41MjY1IDQxLjQyNDYsMTkuODMwNSBMNDEuNDI0Niw0MC42Njc1IFogTTQxLjk5NDYsMTcuNDU5NSBDMzkuNDk5NiwxOC42NDc1IDM2LjU1OTYsMTguNjQ2NSAzNC4wNjY2LDE3LjQ1OTUgQzMzLjc1ODYsMTcuMzEyNSAzMy4zOTQ2LDE3LjMzMzUgMzMuMTAyNiwxNy41MTY1IEMzMi44MTI2LDE3LjY5OTUgMzIuNjM2NiwxOC4wMTg1IDMyLjYzNjYsMTguMzYxNSBMMzIuNjM2Niw0MS42Njc1IEMzMi42MzY2LDQyLjIyMDUgMzMuMDgzNiw0Mi42Njc1IDMzLjYzNjYsNDIuNjY3NSBMNDIuNDI0Niw0Mi42Njc1IEM0Mi45Nzc2LDQyLjY2NzUgNDMuNDI0Niw0Mi4yMjA1IDQzLjQyNDYsNDEuNjY3NSBMNDMuNDI0NiwxOC4zNjE1IEM0My40MjQ2LDE4LjAxODUgNDMuMjQ4NiwxNy42OTk1IDQyLjk1ODYsMTcuNTE2NSBDNDIuNjY3NiwxNy4zMzM1IDQyLjMwMzYsMTcuMzExNSA0MS45OTQ2LDE3LjQ1OTUgTDQxLjk5NDYsMTcuNDU5NSBaIE0zOC4wMzA2LDQuMDAwNSBDNDAuODcxNiw0LjAwMDUgNDMuMTgyNiw2LjMxMTUgNDMuMTgyNiw5LjE1MTUgQzQzLjE4MjYsMTEuOTkyNSA0MC44NzE2LDE0LjMwMzUgMzguMDMwNiwxNC4zMDM1IEMzNS4xOTA2LDE0LjMwMzUgMzIuODc5NiwxMS45OTI1IDMyLjg3OTYsOS4xNTE1IEMzMi44Nzk2LDYuMzExNSAzNS4xOTA2LDQuMDAwNSAzOC4wMzA2LDQuMDAwNSBMMzguMDMwNiw0LjAwMDUgWiBNMzguMDMwNiwxNi4zMDM1IEM0MS45NzQ2LDE2LjMwMzUgNDUuMTgyNiwxMy4wOTU1IDQ1LjE4MjYsOS4xNTE1IEM0NS4xODI2LDUuMjA4NSA0MS45NzQ2LDIuMDAwNSAzOC4wMzA2LDIuMDAwNSBDMzQuMDg3NiwyLjAwMDUgMzAuODc5Niw1LjIwODUgMzAuODc5Niw5LjE1MTUgQzMwLjg3OTYsMTMuMDk1NSAzNC4wODc2LDE2LjMwMzUgMzguMDMwNiwxNi4zMDM1IEwzOC4wMzA2LDE2LjMwMzUgWiBNMi4wMDA2LDQ2LjE4MzUgTDQ1Ljk0MDYsNDYuMTgzNSBMNDUuOTQwNiw0NC4xODM1IEwyLjAwMDYsNDQuMTgzNSBMMi4wMDA2LDQ2LjE4MzUgWiBNMjAuNTc1Niw0MC42Njc1IEwyNy4zNjM2LDQwLjY2NzUgTDI3LjM2MzYsMjcuNzI4NSBMMjAuNTc1NiwyNy43Mjg1IEwyMC41NzU2LDQwLjY2NzUgWiBNMTkuNTc1Niw0Mi42Njc1IEwyOC4zNjM2LDQyLjY2NzUgQzI4LjkxNjYsNDIuNjY3NSAyOS4zNjM2LDQyLjIyMDUgMjkuMzYzNiw0MS42Njc1IEwyOS4zNjM2LDI2LjcyODUgQzI5LjM2MzYsMjYuMTc1NSAyOC45MTY2LDI1LjcyODUgMjguMzYzNiwyNS43Mjg1IEwxOS41NzU2LDI1LjcyODUgQzE5LjAyMzYsMjUuNzI4NSAxOC41NzU2LDI2LjE3NTUgMTguNTc1NiwyNi43Mjg1IEwxOC41NzU2LDQxLjY2NzUgQzE4LjU3NTYsNDIuMjIwNSAxOS4wMjM2LDQyLjY2NzUgMTkuNTc1Niw0Mi42Njc1IEwxOS41NzU2LDQyLjY2NzUgWiBNNi41MTU2LDQwLjY2NzUgTDEzLjMwMzYsNDAuNjY3NSBMMTMuMzAzNiwyMy4zMzQ1IEw2LjUxNTYsMjMuMzM0NSBMNi41MTU2LDQwLjY2NzUgWiBNNS41MTU2LDQyLjY2NzUgTDE0LjMwMzYsNDIuNjY3NSBDMTQuODU2Niw0Mi42Njc1IDE1LjMwMzYsNDIuMjIwNSAxNS4zMDM2LDQxLjY2NzUgTDE1LjMwMzYsMjIuMzM0NSBDMTUuMzAzNiwyMS43ODE1IDE0Ljg1NjYsMjEuMzM0NSAxNC4zMDM2LDIxLjMzNDUgTDUuNTE1NiwyMS4zMzQ1IEM0Ljk2MjYsMjEuMzM0NSA0LjUxNTYsMjEuNzgxNSA0LjUxNTYsMjIuMzM0NSBMNC41MTU2LDQxLjY2NzUgQzQuNTE1Niw0Mi4yMjA1IDQuOTYyNiw0Mi42Njc1IDUuNTE1Niw0Mi42Njc1IEw1LjUxNTYsNDIuNjY3NSBaIiBpZD0iQW1hem9uLUNsb3Vkd2F0Y2hfYWxhcm1fUmVzb3VyY2UtSWNvbl9saWdodC1iZyIgZmlsbD0iI0U3MTU3QiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=">
+        <li data-from="1" data-to="2">テンプレートから実験を始める</li>
+        <li data-from="2" data-to="2">条件に合う対象を決める</li>
+        <li data-from="2" data-to="3">アクションを実行する（例: インスタンスの停止）</li>
+        <li data-from="2" data-to="4">実験の間、アラームの状態を見る</li>
+        <li data-from="4" data-to="2" data-kind="reply">しきい値を超えたことを伝える</li>
+        <li data-from="2" data-to="3">実験を止める</li>
+      </ol>
+      <figcaption>停止条件のアラームが鳴ると、FIS は実験を止める。アラームには、利用者への影響を表す指標を選んでおく。</figcaption>
+    </figure>
+    <p>実験の前に、ふだんの指標と仮説を決める。たとえば「1 つのインスタンスが止まっても、エラーの割合は 1% を超えない」と予想する。実験で予想どおりなら、その障害への備えを確かめられたことになる。予想を超えたら、弱い所が見つかったことになり、直してもう一度試す。</p>
+    <p>FIS は実際のリソースに実際の操作をする。対象は実験の開始時に決まり、途中では変わらない。最初は本番ではない環境で、対象を少なくして始める。始める前にプレビューを使うと、タグの付け間違いで想定外のリソースが選ばれていないかを確かめられる。</p>
+  
+    <h4>主な機能</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機能</th><th>できること</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">シナリオライブラリ</th><td>よくある障害のひな形を使う。1 つの AZ の電源断や、リージョン間の接続の断などがある</td></tr>
+      <tr><th scope="row">ターゲットのプレビュー</th><td>障害を起こさずに、対象になるリソースだけを確かめる</td></tr>
+      <tr><th scope="row">セーフティレバー</th><td>アカウントのそのリージョンで、動いている実験をすべて止め、新しい実験も始められなくする</td></tr>
+      <tr><th scope="row">複数アカウントの実験</th><td>1 つのアカウントから、ほかのアカウントのリソースにも障害を起こす</td></tr>
+      <tr><th scope="row">ログとレポート</th><td>ログを S3 か CloudWatch Logs に、結果のレポートを PDF で S3 に残す</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>使うときに知っておくこと</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>内容</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">権限</th><td>FIS が引き受ける IAM ロールを作り、使うアクションの分だけ許可する</td></tr>
+      <tr><th scope="row">停止条件</th><td>付けなくても実験は作れる。本番に近い環境では、必ずアラームを付けておく。実験が止まっても影響がすぐ消えるとは限らないので、元に戻す手順も用意する</td></tr>
+      <tr><th scope="row">やり直し</th><td>終わった実験や止まった実験は再開できない。同じテンプレートから新しく始める</td></tr>
+      <tr><th scope="row">監視</th><td>メトリクスとアラームが先に無いと、実験の結果を判断できない</td></tr>
+      <tr><th scope="row">料金の考え方</th><td>アクションが動いた時間（分）と、対象のアカウントの数で決まる。レポートを出すと別にかかる</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>できないこと</h4>
+    <ul>
+      <li>利用者が増えたときの性能は測れない。大量のリクエストを送る負荷テストを使う。</li>
+      <li>復旧の目標（RTO と RPO）に照らした構成の評価はしない。AWS Resilience Hub が受け持つ。</li>
+      <li>見つかった弱点は直さない。構成の変更やアラームの追加は、自分たちで行う。</li>
+    </ul>
+  
+    <p class="src"><a href="https://docs.aws.amazon.com/fis/latest/userguide/what-is.html">What is AWS Fault Injection Service?</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/targets.html">Targets for AWS FIS</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html">Stop conditions for AWS FIS</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/experiments.html">Managing AWS FIS experiments</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/safety-lever.html">Safety levers for AWS FIS</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/generate-target-preview.html">Generate a target preview</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/getting-started-iam-service-role.html">IAM roles for AWS FIS experiments</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/scenario-library.html">AWS FIS scenario library</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/fis-actions-reference.html">AWS FIS actions reference</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/multi-account.html">Multi-account experiments</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/monitoring-logging.html">Monitoring AWS FIS experiments</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/experiment-report-configuration.html">Experiment report configurations</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/getting-started-planning.html">Plan your AWS FIS experiments</a>、<a href="https://aws.amazon.com/fis/pricing/">AWS FIS pricing</a>（確認 2026-12-28）</p>
+  </section>
+
+  <section class="topic" id="t-3-3-test-fis" data-skills="3.3.1" data-note="dr-assessment-testing-chaos">
+<h3><img class="ico" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLUZhdWx0LUluamVjdGlvbi1TZXJ2aWNlXzQ4Ij4KPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0RldmVsb3Blci1Ub29scyI+CjxyZWN0IGlkPSJSZWN0YW5nbGUiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI0M5MjVEMSIvPgo8L2c+CjxnIGlkPSJJY29uLVNlcnZpY2UvNDgvQVdTLUZhdWx0LUluamVjdGlvbi1TaW11bGF0b3JfNDgiPgo8cGF0aCBpZD0iRmlsbCA1IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTM2LjY5OCAzMi43MjExTDM4LjQ5MSAzMC45MjgxTDQwLjI4NCAzMi43MjExTDQxLjY5OCAzMS4zMDcxTDM5LjkwNSAyOS41MTQxTDQxLjY5OCAyNy43MjExTDQwLjI4NCAyNi4zMDcxTDM4LjQ5MSAyOC4xMDAxTDM2LjY5OCAyNi4zMDcxTDM1LjI4NCAyNy43MjExTDM3LjA3NyAyOS41MTQxTDM1LjI4NCAzMS4zMDcxTDM2LjY5OCAzMi43MjExWk0xOS45OTEgMzEuMDE0MUgyMS45OTFDMjEuOTkxIDI5LjkxMTEgMjIuODg4IDI5LjAxNDEgMjMuOTkxIDI5LjAxNDFDMjUuMDk0IDI5LjAxNDEgMjUuOTkxIDI5LjkxMTEgMjUuOTkxIDMxLjAxNDFIMjcuOTkxQzI3Ljk5MSAyOC44MDgxIDI2LjE5NyAyNy4wMTQxIDIzLjk5MSAyNy4wMTQxQzIxLjc4NSAyNy4wMTQxIDE5Ljk5MSAyOC44MDgxIDE5Ljk5MSAzMS4wMTQxWk0yNy40OTEgMjIuMDE0MUMyOC4zMTggMjIuMDE0MSAyOC45OTEgMjEuMzQxMSAyOC45OTEgMjAuNTE0MUMyOC45OTEgMTkuNjg3MSAyOC4zMTggMTkuMDE0MSAyNy40OTEgMTkuMDE0MUMyNi42NjQgMTkuMDE0MSAyNS45OTEgMTkuNjg3MSAyNS45OTEgMjAuNTE0MUMyNS45OTEgMjEuMzQxMSAyNi42NjQgMjIuMDE0MSAyNy40OTEgMjIuMDE0MVpNMjcuNDkxIDI0LjAxNDFDMjUuNTYxIDI0LjAxNDEgMjMuOTkxIDIyLjQ0NDEgMjMuOTkxIDIwLjUxNDFDMjMuOTkxIDE4LjU4NDEgMjUuNTYxIDE3LjAxNDEgMjcuNDkxIDE3LjAxNDFDMjkuNDIxIDE3LjAxNDEgMzAuOTkxIDE4LjU4NDEgMzAuOTkxIDIwLjUxNDFDMzAuOTkxIDIyLjQ0NDEgMjkuNDIxIDI0LjAxNDEgMjcuNDkxIDI0LjAxNDFaTTI1Ljk5MSAzNS4wMTQxSDIxLjk5MVY0NC44NzkxQzI0LjEwNCA0NC4zMzgxIDI1Ljk5MSA0Mi4yNTQxIDI1Ljk5MSA0MS4wMTQxVjM1LjAxNDFaTTI1Ljk5MSA1MC4wMTQxVjQ0LjgwNzFDMjQuOTA3IDQ1Ljg0MjEgMjMuNDg3IDQ2LjY1NDEgMjEuOTkxIDQ2LjkxNjFWNTAuMDE0MUMyMS45OTEgNTEuNDUzMSAyMi41NTIgNTIuMDE0MSAyMy45OTEgNTIuMDE0MUMyNS40MyA1Mi4wMTQxIDI1Ljk5MSA1MS40NTMxIDI1Ljk5MSA1MC4wMTQxWk0yOS45OTEgMzUuMDE0MUgyNy45OTFWNTAuMDE0MUMyNy45OTEgNTIuNTU2MSAyNi41MzMgNTQuMDE0MSAyMy45OTEgNTQuMDE0MUMyMS40NDkgNTQuMDE0MSAxOS45OTEgNTIuNTU2MSAxOS45OTEgNTAuMDE0MVYzNS4wMTQxSDE3Ljk5MVYzMy4wMTQxSDI5Ljk5MVYzNS4wMTQxWk01My45OTEgMzAuNDYzMUM1My45OTEgMzYuNzYzMSA0OC44MDYgMzguODA5MSA0Ni4wNjQgMzkuMDExMUwyOS45OTEgMzkuMDE0MVYzNy4wMTQxSDQ1Ljk5MUM0Ni4xNjMgMzYuOTk3MSA1MS45OTEgMzYuNDYyMSA1MS45OTEgMzAuNDYzMUM1MS45OTEgMjUuNDMyMSA0Ny43NTQgMjQuMTU4MSA0NS45MzEgMjMuODQ1MUM0NS4zOTYgMjMuNzUyMSA0NS4wMzIgMjMuMjQ5MSA0NS4xMTIgMjIuNzExMUM0NS4xMTQgMjAuNTI2MSA0NC4xOTMgMTguOTMzMSA0Mi41ODkgMTguNDA2MUM0MS4xNzMgMTcuOTQxMSAzOS42MTggMTguNDU2MSAzOC43MTMgMTkuNjg0MUMzOC40OTQgMTkuOTgyMSAzOC4xMjQgMjAuMTM1MSAzNy43NiAyMC4wODAxQzM3LjM5NCAyMC4wMjYxIDM3LjA4OCAxOS43NzMxIDM2Ljk2NSAxOS40MjQxQzM2LjM0IDE3LjY0OTEgMzUuNDM0IDE2LjE1ODEgMzQuMjc2IDE0Ljk5MjFDMzIuODU1IDEzLjU2NDEgMjguOTYzIDEwLjQ5NTEgMjMuNDY4IDEyLjgyOTFDMjAuMjk1IDE0LjE3NzEgMTcuODA5IDE4LjA2MTEgMTcuODA5IDIxLjY3MzFMMTcuODg2IDIyLjkzNDFDMTcuOTE0IDIzLjQxMjEgMTcuNTk5IDIzLjg0MzEgMTcuMTM2IDIzLjk2MjFDMTUuMjc2IDI0LjQ0MDEgMTIuMTU1IDI1LjkxMTEgMTIuMTU1IDMwLjM5ODFDMTIuMTU1IDMzLjc3MjEgMTMuOTggMzUuNjMzMSAxNS41MTEgMzYuNTk5MUMxNS45NTIgMzYuODc3MSAxNi41MTggMzcuMDEzMSAxNy4yNDEgMzcuMDE0MUwxNy4yMzkgMzkuMDE0MUMxNi4xMjggMzkuMDEzMSAxNS4yMTQgMzguNzc2MSAxNC40NDQgMzguMjkwMUMxMi44NDIgMzcuMjc5MSAxMC4xNTUgMzQuOTA5MSAxMC4xNTUgMzAuMzk4MUMxMC4xNTUgMjUuMDY2MSAxMy42NzIgMjMuMDIwMSAxNS44NDMgMjIuMjY1MUwxNS44MTEgMjEuNzMyMUMxNS44MDkgMTcuMjQ3MSAxOC43NjUgMTIuNjUzMSAyMi42ODYgMTAuOTg4MUMyNy4yNzUgOS4wNDAxIDMyLjE0MSAxMC4wMDcxIDM1LjY5NCAxMy41ODIxQzM2LjczNCAxNC42MjcxIDM3LjU5NSAxNS44ODIxIDM4LjI2NyAxNy4zMjUxQzM5LjY3MiAxNi4yNzkxIDQxLjUwNSAxNS45NDUxIDQzLjIxMyAxNi41MDYxQzQ1LjQ2MiAxNy4yNDUxIDQ2Ljg3NiAxOS4yODkxIDQ3LjA4NyAyMi4wNDUxQzUwLjU2MSAyMi45MDgxIDUzLjk5MSAyNS41MDAxIDUzLjk5MSAzMC40NjMxWiIgZmlsbD0id2hpdGUiLz4KPC9nPgo8L2c+Cjwvc3ZnPgo=" alt="">AWS FIS で、AZ とリージョンの障害をまとめて起こす</h3>
+<p><span class="tag">3.3.1</span></p>
+<p class="gist">1 つの部品ではなく、AZ の停電やリージョンの間の切断を再現するなら、シナリオライブラリ。止める条件は自分で付ける。</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>シナリオ</th><th>起きること</th><th>確かめられること</th></tr></thead>
+  <tbody>
+  <tr><th scope="row">AZ Availability: Power Interruption</th><td>1 つの AZ の EC2 の停止、通信の遮断、RDS の切り替えなど</td><td>残りの AZ だけで動くか</td></tr>
+  <tr><th scope="row">Cross-Region: Connectivity</th><td>相手のリージョンへの通信の遮断、S3 と DynamoDB の複製の一時停止</td><td>片方のリージョンだけで動くか</td></tr>
+  </tbody>
+</table></div>
+<ol class="checks">
+  <li>ふだんの状態を利用者から見た値で決める。<span class="then">1 秒あたりの注文の数、成功率など。CPU 使用率では決めない。</span></li>
+  <li>仮説を立てる。<span class="then">例: AZ が 1 つ止まっても、成功率は 99% を下回らない。</span></li>
+  <li>停止条件に CloudWatch アラームを付ける。<span class="then">シナリオには入っていない。</span></li>
+  <li>本番ではない環境で、小さい範囲から始める。<span class="then">結果を見て直し、くり返す。</span></li>
+</ol>
+<p>FIS の正式な名前は AWS Fault Injection Service。以前は AWS Fault Injection Simulator と呼ばれていた。</p>
+<div class="trap"><p>「AZ Availability: Power Interruption」は、Fargate の上のタスクと Pod を対象にしない。</p></div>
+<p class="src"><a href="https://docs.aws.amazon.com/fis/latest/userguide/az-availability-scenario.html">AZ Availability: Power Interruption</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/cross-region-scenario.html">Cross-Region: Connectivity</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/fis-actions-reference.html">AWS FIS actions reference</a>（確認 2026-12-28）</p>
+    <p class="origin"><a href="../../domains/d3-resilient-cloud-solutions/task-3-3.html#t-3-3-test-fis">分野 3 のページで見る</a></p>
+  </section>
+
+  <section class="quiz" id="quiz-fault-injection-service">
+    <h3>確認問題</h3>
+
+    <article class="q" id="q-3-3-08" data-answer="c" data-skills="3.3.1">
+  <p class="q-stem">東京と大阪で、DynamoDB グローバルテーブル（結果整合性）と S3 の両方向のレプリケーションを使う、アクティブ／アクティブのシステムがある。大阪との通信が切れ、複製も止まった状態で、東京だけで処理を続けられるかを確かめたい。スクリプトは書かず、注文の成功率が下がったら自動で中止したい。どうするか。</p>
+  <ol class="q-choices">
+    <li data-key="a">AWS FIS の「AZ Availability: Power Interruption」のシナリオを東京で実行する。</li>
+    <li data-key="b">大阪のテーブルのレプリカを削除し、東京の動きを確かめてから、レプリカを作り直す。</li>
+    <li data-key="c">AWS FIS の「Cross-Region: Connectivity」のシナリオに、成功率のアラームを停止条件として加える。</li>
+    <li data-key="d">AWS FIS の「Cross-Region: Connectivity」のシナリオから実験を作り、用意されている停止条件をそのまま使う。</li>
+  </ol>
+  <div class="q-explain">
+    <p>決め手は「複製も止まった状態」と「自動で中止」。シナリオを選ぶだけでは、2 つ目の条件が満たせない。</p>
+    <ul class="q-why">
+      <li data-key="a">1 つの AZ の停電を起こすシナリオ。リージョンの間の通信と複製は止まらない。</li>
+      <li data-key="b">構成そのものを変えることになり、作り直すあいだの備えも無くなる。自動の中止も無い。</li>
+      <li data-key="c">正しい。通信の遮断と、S3 と DynamoDB の複製の一時停止がまとめて起きる。停止条件は入っていないので、自分で足す。</li>
+      <li data-key="d">シナリオに停止条件は入っていない。成功率が下がっても中止されない。</li>
+    </ul>
+    <p class="src"><a href="https://docs.aws.amazon.com/fis/latest/userguide/cross-region-scenario.html">Cross-Region: Connectivity</a>、<a href="https://docs.aws.amazon.com/fis/latest/userguide/az-availability-scenario.html">AZ Availability: Power Interruption</a>（確認 2026-12-28）</p>
+  </div>
+</article>
+  </section>
+
+  <div class="see">
+    <p>ほかの節にある、関連するトピックと問題</p>
+    <ul>
+      <li><a href="../s7-data/rds.html#t-3-3-test-db-failover">データベースの切り替えの試し方は、種類ごとに決まっている（比較）</a></li>
+      <li><a href="../s12-cross-service/testing.html#t-1-2-load-testing">大きな負荷をかけて、性能を基準と比べる</a></li>
+      <li><a href="../s7-data/rds.html#q-3-3-04">問題 q-3-3-04</a></li>
+    </ul>
+  </div>
+</section>
+
+
+</main>
+<p class="crumb"><a href="../s3-operations.html">このページの目次</a> · <a href="config.html">前: AWS Config</a></p>
+</div>
+<script>
+/* 学習ページ共通のスクリプト。
+ * - 解答・理解度・「わからない」メモをブラウザ（localStorage）に保存する
+ * - つまずきを JSON に書き出す（feedback/inbox/ に置いて reflect-feedback スキルに渡す）
+ * ページ側は HTML の構造（templates/domain.html）を守るだけでよい。
+ */
+(function () {
+  'use strict';
+  var body = document.body;
+  var exam = body.dataset.exam;
+  if (!exam) return;
+  document.documentElement.classList.add('js');
+
+  var SCHEMA = 'awscert-feedback/1';
+  function key(page) { return 'awscert:' + exam + ':' + page; }
+  function load(page) {
+    try { return JSON.parse(localStorage.getItem(key(page))) || {}; } catch (e) { return {}; }
+  }
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function pill(label, value, cls) {
+    var p = el('span', { 'class': 'pill' + (cls ? ' ' + cls : '') });
+    p.append(label + ' ');
+    p.append(el('b', {}, value));
+    return p;
+  }
+  function pills(target, summary) {
+    target.textContent = '';
+    if (!summary) { target.append(el('span', { 'class': 'todo' }, 'まだ記録がありません')); return; }
+    target.append(pill('理解したトピック', summary.topics_ok + ' / ' + summary.topics_total));
+    target.append(pill('正解した問題', summary.questions_correct + ' / ' + summary.questions_total));
+    if (summary.unclear > 0) target.append(pill('わからない', String(summary.unclear), 'ask'));
+  }
+
+  /* ---------- 配色の切り替え（自動 / ライト / ダーク）。選んだ値は全ページ共通で覚える ---------- */
+  (function () {
+    var THEME_KEY = 'awscert:theme';
+    var root = document.documentElement;
+    function read() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+    function apply(value) {
+      if (value === 'light' || value === 'dark') root.setAttribute('data-theme', value);
+      else root.removeAttribute('data-theme');
+    }
+    var current = read();
+    apply(current);
+    var head = document.querySelector('.page-head');
+    if (!head) return;
+    var box = el('div', { 'class': 'theme-toggle', role: 'group', 'aria-label': '配色' });
+    var buttons = [['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(function (pair) {
+      var b = el('button', { type: 'button' }, pair[1]);
+      b.addEventListener('click', function () {
+        current = pair[0];
+        try { localStorage.setItem(THEME_KEY, current); } catch (e) { /* 保存できなくても、このページでは切り替わる */ }
+        apply(current);
+        paint();
+      });
+      box.append(b);
+      return [pair[0], b];
+    });
+    function paint() {
+      buttons.forEach(function (pair) { pair[1].setAttribute('aria-pressed', pair[0] === current ? 'true' : 'false'); });
+    }
+    paint();
+    head.append(box);
+  })();
+
+  /* ---------- 試験のトップページ ---------- */
+  if (body.dataset.kind === 'exam-index') {
+    document.querySelectorAll('[data-progress-for]').forEach(function (node) {
+      pills(node, load(node.dataset.progressFor).summary);
+    });
+    return;
+  }
+
+  /* ---------- 分野のページ ---------- */
+  var page = body.dataset.page;
+  if (!page) return;
+  var state = load(page);
+  state.topics = state.topics || {};
+  state.questions = state.questions || {};
+  state.page_memo = state.page_memo || '';
+
+  var topics = Array.prototype.slice.call(document.querySelectorAll('section.topic'));
+  var questions = Array.prototype.slice.call(document.querySelectorAll('article.q'));
+
+  function answerOf(q) {
+    return (q.dataset.answer || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).sort();
+  }
+  function summarize() {
+    var unclear = 0, ok = 0, correct = 0, answered = 0, first = 0;
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status === 'ok') ok++;
+      if (s.status === 'unclear') unclear++;
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      if (s.attempts) answered++;
+      if (s.correct) correct++;
+      if (s.first_correct) first++;
+      if (s.unclear) unclear++;
+    });
+    return {
+      topics_ok: ok, topics_total: topics.length,
+      questions_correct: correct, questions_first_correct: first,
+      questions_answered: answered, questions_total: questions.length,
+      unclear: unclear
+    };
+  }
+  function save() {
+    state.summary = summarize();
+    state.updated_at = new Date().toISOString();
+    try { localStorage.setItem(key(page), JSON.stringify(state)); } catch (e) { /* 保存できなくても学習は続けられる */ }
+    renderProgress();
+    renderPanel();
+    renderTocMarks();
+  }
+
+  /* 目次 */
+  var toc = document.getElementById('toc');
+  function buildToc() {
+    if (!toc) return;
+    var top = el('ol');
+    document.querySelectorAll('section.task').forEach(function (task) {
+      var h2 = task.querySelector('h2');
+      var li = el('li');
+      li.append(el('a', { href: '#' + task.id }, h2 ? h2.textContent : task.id));
+      var sub = el('ol');
+      task.querySelectorAll('section.topic').forEach(function (t) {
+        var h3 = t.querySelector('h3');
+        var item = el('li');
+        item.append(el('a', { href: '#' + t.id }, h3 ? h3.textContent : t.id));
+        item.append(el('span', { 'class': 'mark', 'data-mark-for': t.id }));
+        sub.append(item);
+      });
+      var quiz = task.querySelector('section.quiz');
+      if (quiz && quiz.id) {
+        var qi = el('li');
+        qi.append(el('a', { href: '#' + quiz.id }, '確認問題（' + quiz.querySelectorAll('article.q').length + ' 問）'));
+        sub.append(qi);
+      }
+      li.append(sub);
+      top.append(li);
+    });
+    toc.append(top);
+  }
+  function renderTocMarks() {
+    document.querySelectorAll('[data-mark-for]').forEach(function (m) {
+      var s = (state.topics[m.dataset.markFor] || {}).status;
+      m.textContent = s === 'ok' ? '✓' : s === 'unclear' ? '？' : '';
+    });
+  }
+
+  /* 進み具合 */
+  var progress = document.getElementById('progress');
+  function renderProgress() { if (progress) pills(progress, summarize()); }
+
+  /* メモ欄 */
+  function memoBox(placeholder, value, onChange) {
+    var ta = el('textarea', { placeholder: placeholder });
+    ta.value = value || '';
+    ta.addEventListener('input', function () { onChange(ta.value); });
+    return ta;
+  }
+
+  /* トピック: 理解した / わからない */
+  function setupTopic(t) {
+    var s = state.topics[t.id] = state.topics[t.id] || {};
+    var bar = el('div', { 'class': 'bar' });
+    var okBtn = el('button', { type: 'button' }, '理解した');
+    var askBtn = el('button', { type: 'button' }, 'わからない');
+    var memo = memoBox('どこがわからないか（1 行でよい）。例: 集約とロールアップの違いが区別できない', s.memo, function (v) {
+      s.memo = v; save();
+    });
+    function paint() {
+      okBtn.className = s.status === 'ok' ? 'on-ok' : '';
+      askBtn.className = s.status === 'unclear' ? 'on-ask' : '';
+      t.classList.toggle('is-ok', s.status === 'ok');
+      t.classList.toggle('is-unclear', s.status === 'unclear');
+      memo.hidden = s.status !== 'unclear';
+    }
+    okBtn.addEventListener('click', function () { s.status = s.status === 'ok' ? '' : 'ok'; paint(); save(); });
+    askBtn.addEventListener('click', function () { s.status = s.status === 'unclear' ? '' : 'unclear'; paint(); save(); });
+    bar.append(okBtn, askBtn);
+    t.append(bar, memo);
+    paint();
+  }
+
+  /* 問題 */
+  function setupQuestion(q, index) {
+    var s = state.questions[q.id] = state.questions[q.id] || {};
+    var answer = answerOf(q);
+    var multi = answer.length > 1;
+    var items = Array.prototype.slice.call(q.querySelectorAll('.q-choices > li'));
+    var stem = q.querySelector('.q-stem');
+    var explain = q.querySelector('.q-explain');
+    var picked = [];
+
+    var head = el('div');
+    head.append(el('span', { 'class': 'q-no' }, '問 ' + (index + 1)));
+    head.append(el('span', { 'class': 'q-kind' }, multi ? answer.length + ' つ選ぶ' : '1 つ選ぶ'));
+    q.insertBefore(head, q.firstChild);
+
+    var bar = el('div', { 'class': 'bar' });
+    var submit = el('button', { type: 'button', 'class': 'primary' }, '回答する');
+    var retry = el('button', { type: 'button' }, 'やり直す');
+    var result = el('p', { 'class': 'q-result' });
+    bar.append(submit, retry);
+    q.insertBefore(bar, explain);
+    q.insertBefore(result, explain);
+
+    var askBar = el('div', { 'class': 'bar' });
+    var askBtn = el('button', { type: 'button' }, '解説を読んでもわからない');
+    var memo = memoBox('どこがわからないか。例: なぜ B ではだめなのかがわからない', s.memo, function (v) { s.memo = v; save(); });
+    askBar.append(askBtn);
+    if (explain) explain.append(askBar, memo);
+
+    function paintPicked() {
+      items.forEach(function (li) {
+        li.classList.toggle('picked', picked.indexOf(li.dataset.key) >= 0);
+        li.setAttribute('aria-pressed', picked.indexOf(li.dataset.key) >= 0 ? 'true' : 'false');
+      });
+      submit.disabled = picked.length !== answer.length;
+    }
+    function paintAsk() {
+      askBtn.className = s.unclear ? 'on-ask' : '';
+      memo.hidden = !s.unclear;
+    }
+    function showAnswered() {
+      q.classList.add('answered');
+      items.forEach(function (li) { li.classList.toggle('right', answer.indexOf(li.dataset.key) >= 0); });
+      result.textContent = s.correct ? '正解' : '不正解（正解は緑の選択肢）';
+      result.className = 'q-result ' + (s.correct ? 'ok' : 'ng');
+      submit.hidden = true;
+      retry.hidden = false;
+    }
+    function showOpen() {
+      q.classList.remove('answered');
+      items.forEach(function (li) { li.classList.remove('right'); });
+      result.textContent = '';
+      submit.hidden = false;
+      retry.hidden = true;
+      paintPicked();
+    }
+    function choose(k) {
+      if (q.classList.contains('answered')) return;
+      if (multi) {
+        var at = picked.indexOf(k);
+        if (at >= 0) picked.splice(at, 1); else picked.push(k);
+      } else {
+        picked = [k];
+      }
+      paintPicked();
+    }
+    items.forEach(function (li) {
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+      li.addEventListener('click', function () { choose(li.dataset.key); });
+      li.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(li.dataset.key); }
+      });
+    });
+    submit.addEventListener('click', function () {
+      var chosen = picked.slice().sort();
+      var correct = chosen.join(',') === answer.join(',');
+      s.attempts = (s.attempts || 0) + 1;
+      if (s.attempts === 1) { s.first_chosen = chosen; s.first_correct = correct; }
+      s.chosen = chosen;
+      s.correct = correct;
+      s.at = new Date().toISOString();
+      showAnswered();
+      save();
+    });
+    retry.addEventListener('click', function () { picked = []; showOpen(); });
+    askBtn.addEventListener('click', function () { s.unclear = !s.unclear; paintAsk(); save(); });
+
+    if (s.attempts) { picked = (s.chosen || []).slice(); paintPicked(); showAnswered(); } else { showOpen(); }
+    paintAsk();
+    q.dataset.stem = stem ? stem.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  }
+
+  /* つまずきの一覧と書き出し */
+  function titleOf(node, sel) {
+    var h = node.querySelector(sel);
+    return h ? h.textContent.replace(/\s+/g, ' ').trim() : node.id;
+  }
+  function collect() {
+    var items = [];
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status !== 'unclear') return;
+      items.push({
+        kind: 'topic', id: t.id, title: titleOf(t, 'h3'),
+        skills: t.dataset.skills || '', note: t.dataset.note || '', memo: s.memo || ''
+      });
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      var missed = s.attempts && s.first_correct === false;
+      if (!s.unclear && !missed) return;
+      items.push({
+        kind: 'question', id: q.id, stem: q.dataset.stem || '',
+        skills: q.dataset.skills || '', answer: answerOf(q),
+        first_chosen: s.first_chosen || [], chosen: s.chosen || [],
+        first_correct: s.first_correct === true, correct: s.correct === true,
+        attempts: s.attempts || 0, unclear: !!s.unclear, memo: s.memo || ''
+      });
+    });
+    return items;
+  }
+  function payload() {
+    return {
+      schema: SCHEMA, exam: exam, page: page, title: document.title,
+      exported_at: new Date().toISOString(),
+      summary: summarize(), page_memo: state.page_memo || '', items: collect()
+    };
+  }
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  var panel = document.getElementById('feedback-panel');
+  var list, toast;
+  function buildPanel() {
+    if (!panel) return;
+    panel.append(el('h2', {}, 'つまずきを書き出す'));
+    panel.append(el('p', { 'class': 'hint' },
+      '「わからない」を付けたトピックと、1 回目で間違えた問題がここに並びます。書き出した JSON を feedback/inbox/ に置き、Claude Code で「つまずきを反映して」と頼むと、資料に取り込まれます。'));
+    list = el('ul');
+    panel.append(list);
+    panel.append(memoBox('このページ全体への質問・要望（任意）。例: 図がほしい、Security Lake の問題をもっと解きたい', state.page_memo, function (v) {
+      state.page_memo = v; save();
+    }));
+    var bar = el('div', { 'class': 'bar' });
+    var dl = el('button', { type: 'button', 'class': 'primary' }, 'JSON を書き出す');
+    var cp = el('button', { type: 'button' }, 'クリップボードにコピー');
+    var reset = el('button', { type: 'button' }, 'このページの記録を消す');
+    toast = el('span', { 'class': 'toast' });
+    dl.addEventListener('click', function () {
+      var blob = new Blob([JSON.stringify(payload(), null, 2) + '\n'], { type: 'application/json' });
+      var a = el('a', { href: URL.createObjectURL(blob), download: 'feedback_' + exam + '_' + page + '_' + stamp() + '.json' });
+      document.body.append(a); a.click(); a.remove();
+      toast.textContent = '書き出しました。ダウンロードフォルダから feedback/inbox/ に移してください。';
+    });
+    cp.addEventListener('click', function () {
+      var text = JSON.stringify(payload(), null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { toast.textContent = 'コピーしました。Claude Code にそのまま貼り付けられます。'; },
+          function () { toast.textContent = 'コピーできませんでした。「JSON を書き出す」を使ってください。'; });
+      } else {
+        toast.textContent = 'この環境ではコピーできません。「JSON を書き出す」を使ってください。';
+      }
+    });
+    reset.addEventListener('click', function () {
+      if (!window.confirm('このページの解答・理解度・メモをすべて消します。よろしいですか？')) return;
+      try { localStorage.removeItem(key(page)); } catch (e) { /* 何もしない */ }
+      window.location.reload();
+    });
+    bar.append(dl, cp, reset, toast);
+    panel.append(bar);
+  }
+  function renderPanel() {
+    if (!list) return;
+    list.textContent = '';
+    var items = collect();
+    if (!items.length) { list.append(el('li', {}, 'いまのところ、つまずきはありません。')); return; }
+    items.forEach(function (it) {
+      var label = it.kind === 'topic' ? 'トピック: ' + it.title
+        : '問題 ' + it.id + (it.first_correct ? '' : '（1 回目は不正解）') + (it.unclear ? '（解説がわからない）' : '');
+      var li = el('li');
+      li.append(el('a', { href: '#' + it.id }, label));
+      if (it.memo) li.append(' — ' + it.memo);
+      list.append(li);
+    });
+  }
+
+  /* シーケンス図: <ol class="seq" data-actors="A|B|C" data-icons="a.svg||c.svg"> を格子に描き直す */
+  function drawSequence(ol) {
+    var actors = (ol.dataset.actors || '').split('|');
+    var icons = (ol.dataset.icons || '').split('|');
+    var steps = Array.prototype.slice.call(ol.children).filter(function (li) { return li.tagName === 'LI'; });
+    if (actors.length < 2 || !steps.length) return;
+    var grid = el('div', { 'class': 'seq-grid' });
+    grid.style.setProperty('--n', actors.length);
+    actors.forEach(function (name, i) {
+      var cell = el('div', { 'class': 'seq-actor' });
+      cell.style.gridColumn = String(i + 1);
+      cell.style.gridRow = '1';
+      if (icons[i]) cell.append(el('img', { src: icons[i], alt: '' }));
+      cell.append(el('span', {}, name));
+      grid.append(cell);
+      var life = el('div', { 'class': 'seq-life' });
+      life.style.gridColumn = String(i + 1);
+      life.style.gridRow = '2 / ' + (steps.length + 2);
+      grid.append(life);
+    });
+    steps.forEach(function (li, r) {
+      var from = parseInt(li.dataset.from, 10), to = parseInt(li.dataset.to || li.dataset.from, 10);
+      var label = el('span', { 'class': from === to ? '' : 'seq-label' });
+      label.append(el('span', { 'class': 'seq-no' }, String(r + 1)));
+      Array.prototype.slice.call(li.childNodes).forEach(function (n) { label.append(n.cloneNode(true)); });
+      var box;
+      if (from === to) {
+        box = el('div', { 'class': 'seq-self' });
+        box.style.gridColumn = String(from);
+        box.append(label);
+      } else {
+        var lo = Math.min(from, to), hi = Math.max(from, to);
+        box = el('div', { 'class': 'seq-msg' + (to < from ? ' rtl' : '') + (li.dataset.kind ? ' ' + li.dataset.kind : '') });
+        box.style.gridColumn = lo + ' / ' + (hi + 1);
+        box.style.setProperty('--span', hi - lo + 1);
+        box.append(label, el('span', { 'class': 'seq-line' }));
+      }
+      box.style.gridRow = String(r + 2);
+      grid.append(box);
+    });
+    ol.hidden = true;
+    ol.parentNode.insertBefore(grid, ol.nextSibling);
+  }
+  document.querySelectorAll('ol.seq').forEach(drawSequence);
+
+  buildToc();
+  topics.forEach(setupTopic);
+  questions.forEach(setupQuestion);
+  buildPanel();
+  renderProgress();
+  renderPanel();
+  renderTocMarks();
+})();
+</script>
+</body>
+</html>

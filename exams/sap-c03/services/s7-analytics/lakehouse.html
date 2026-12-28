@@ -1,0 +1,1314 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Glue・AWS Lake Formation・Amazon Athena | AWS 認定 学習ノート</title>
+<style>
+/* 学習ページ共通のスタイル。ページごとの <style> は書かず、ここを直す。 */
+:root {
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #5c6670;
+  --line: #dcd9d1;
+  --accent: #b4540a;
+  --accent-soft: #fdf1e3;
+  --ok: #1a7f4b;
+  --ok-soft: #e6f5ec;
+  --ng: #b3261e;
+  --ng-soft: #fbe9e7;
+  --ask: #6f42c1;
+  --ask-soft: #f1ebfb;
+  --code: #f1efe9;
+  --stripe: #f7f5f0;
+}
+/* 暗い配色。既定は OS の設定に従い、ページ右上のボタンで選んだときはそれを優先する（html の data-theme） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181b;
+    --surface: #1f2226;
+    --text: #e6e3dc;
+    --muted: #a0a8b0;
+    --line: #383c42;
+    --accent: #f0a04b;
+    --accent-soft: #33291c;
+    --ok: #5fc98f;
+    --ok-soft: #1c3327;
+    --ng: #f28b82;
+    --ng-soft: #3a2220;
+    --ask: #b79cf0;
+    --ask-soft: #2b2440;
+    --code: #2a2d32;
+    --stripe: #24272b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181b;
+  --surface: #1f2226;
+  --text: #e6e3dc;
+  --muted: #a0a8b0;
+  --line: #383c42;
+  --accent: #f0a04b;
+  --accent-soft: #33291c;
+  --ok: #5fc98f;
+  --ok-soft: #1c3327;
+  --ng: #f28b82;
+  --ng-soft: #3a2220;
+  --ask: #b79cf0;
+  --ask-soft: #2b2440;
+  --code: #2a2d32;
+  --stripe: #24272b;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.85;
+  font-size: 16px;
+}
+a { color: var(--accent); }
+code {
+  background: var(--code);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+}
+pre {
+  margin: 14px 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 80px; }
+@media (min-width: 1180px) {
+  body:not([data-kind]) .wrap {
+    max-width: 1240px;
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  body:not([data-kind]) .page-head { grid-column: 1 / -1; }
+  body:not([data-kind]) #toc {
+    grid-column: 1;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    margin: 24px 0 0;
+    font-size: 0.85rem;
+  }
+  body:not([data-kind]) main, body:not([data-kind]) #feedback-panel { grid-column: 2; }
+}
+
+/* 見出し部 */
+.page-head { position: relative; padding: 36px 0 20px; border-bottom: 1px solid var(--line); }
+.theme-toggle { position: absolute; top: 14px; right: 0; display: flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.theme-toggle button { border: 0; border-radius: 0; padding: 3px 12px; font-size: 0.78rem; background: transparent; color: var(--muted); }
+.theme-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.crumb { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.page-head h1 { margin: 0; font-size: 1.7rem; line-height: 1.4; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+.lead { margin: 14px 0 0; }
+
+/* 進み具合 */
+#progress { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 14px;
+  font-size: 0.85rem;
+}
+.pill b { font-variant-numeric: tabular-nums; }
+.pill.ask { border-color: var(--ask); color: var(--ask); }
+
+/* 目次 */
+#toc {
+  margin: 24px 0;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+#toc ol { margin: 0; padding-left: 1.3em; }
+#toc ol ol { color: var(--muted); }
+#toc a { text-decoration: none; }
+#toc a:hover { text-decoration: underline; }
+#toc .mark { margin-left: 6px; font-size: 0.8em; }
+
+/* タスクとトピック */
+.task { margin-top: 48px; }
+.task > h2 {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 5px solid var(--accent);
+}
+.task-en { margin: 6px 0 0 17px; color: var(--muted); font-size: 0.85rem; }
+.skills { margin: 12px 0 0; padding: 10px 16px 10px 34px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.85rem; color: var(--muted); }
+.skills li.uncovered::after { content: "　未作成"; color: var(--ng); font-size: 0.85em; }
+.skills li.partial::after { content: "　一部のみ"; color: var(--accent); font-size: 0.85em; }
+.topic {
+  margin-top: 26px;
+  padding: 20px 22px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.topic > h3 { margin: 0 0 6px; font-size: 1.15rem; line-height: 1.5; }
+.topic > h4 { margin: 26px 0 6px; font-size: 1rem; line-height: 1.5; color: var(--accent); }
+.guide { border-top: 5px solid var(--accent); }
+.topic.is-ok { border-left: 5px solid var(--ok); }
+.topic.is-unclear { border-left: 5px solid var(--ask); }
+.tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--code);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.point, .trap, .added {
+  margin: 14px 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.point { background: var(--accent-soft); }
+.point::before { content: "見分け方　"; font-weight: 700; color: var(--accent); }
+.trap { background: var(--ng-soft); }
+.trap::before { content: "落とし穴　"; font-weight: 700; color: var(--ng); }
+.added { background: var(--ask-soft); }
+.added::before { content: "補足（つまずきから追加）　"; font-weight: 700; color: var(--ask); }
+.point > :first-child, .trap > :first-child, .added > :first-child { display: inline; }
+/* 表: 見出し行を色で分け、行を 1 本おきに薄く塗る。行の見出し（th[scope=row]）は太字 */
+.table-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.65; }
+th, td { padding: 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tr:last-child > th, tr:last-child > td { border-bottom: 0; }
+thead th { background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+tbody th { font-weight: 700; min-width: 9em; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+td.c, th.c { text-align: center; }
+.with-ico { display: inline-flex; align-items: center; gap: 8px; }
+.yes, .no, .cond {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.yes { background: var(--ok-soft); color: var(--ok); }
+.yes::before { content: "○ "; }
+.no { background: var(--ng-soft); color: var(--ng); }
+.no::before { content: "× "; }
+.cond { background: var(--code); color: var(--muted); }
+
+/* アイコン */
+.ico { width: 22px; height: 22px; border-radius: 4px; vertical-align: -5px; flex: none; }
+h3 .ico { width: 26px; height: 26px; margin-right: 8px; vertical-align: -6px; }
+
+/* ひとことで */
+.gist {
+  margin: 10px 0 14px;
+  padding: 10px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--stripe);
+  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+}
+
+/* サービスカード */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 16px 0; }
+.card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.card-head { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1.4; }
+.card-head img { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.card dl { margin: 10px 0 0; font-size: 0.88rem; }
+.card dt { color: var(--muted); font-size: 0.75rem; font-weight: 700; margin-top: 8px; }
+.card dd { margin: 0; }
+.card .key { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+
+/* 図の枠 */
+figure.diagram {
+  margin: 18px 0;
+  padding: 18px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+figure.diagram figcaption { margin-top: 12px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+/* 構成図・流れ図: 左から右へ、ノードと矢印を並べる */
+.arch { display: flex; align-items: center; justify-content: safe center; overflow-x: auto; padding: 10px 0 4px; }
+.arch .group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 8px 8px;
+  border: 1.5px dashed var(--muted);
+  border-radius: 12px;
+  min-width: 150px;
+}
+.arch .group-label {
+  position: absolute;
+  top: -0.75em;
+  left: 12px;
+  padding: 0 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.arch .stack { display: flex; flex-direction: column; gap: 14px; }
+.node {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  min-width: 140px;
+}
+.node img { grid-row: span 2; width: 40px; height: 40px; border-radius: 6px; }
+.node b { align-self: end; white-space: nowrap; }
+.node:not(:has(small)) b { align-self: center; grid-row: span 2; }
+.arch > .node, .arch .group, .arch .stack { flex: 0 1 auto; min-width: min-content; }
+.node small { grid-column: 2; align-self: start; color: var(--muted); font-size: 0.78rem; max-width: 19em; }
+.arch .node { padding: 8px 10px; column-gap: 8px; }
+.arch .node img { width: 36px; height: 36px; }
+.node.plain { display: block; text-align: center; }
+.node.plain small { display: block; }
+.node.main { border: 2px solid var(--accent); }
+.arch .link {
+  position: relative;
+  flex: none;
+  min-width: 56px;
+  padding: 0 4px;
+  white-space: nowrap;
+  align-self: center;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.arch .link::before { content: ""; position: absolute; left: 8px; right: 14px; top: 50%; height: 2px; background: var(--muted); }
+.arch .link::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 5px);
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.arch .link span { position: relative; top: -6px; padding: 0 4px; }
+.arch .link.no { color: var(--ng); }
+.arch .link.no::before { background: repeating-linear-gradient(90deg, var(--ng) 0 6px, transparent 6px 11px); }
+.arch .link.no::after { border-left-color: var(--ng); }
+@media (max-width: 720px) {
+  .arch { flex-direction: column; }
+  .arch .link { flex-basis: 48px; width: 100%; align-items: center; }
+  .arch .link::before { left: 50%; right: auto; top: 4px; bottom: 12px; width: 2px; height: auto; }
+  .arch .link::after {
+    right: auto; left: calc(50% - 5px); top: auto; bottom: 2px;
+    border: 0; border-top: 9px solid var(--muted); border-left: 6px solid transparent; border-right: 6px solid transparent;
+  }
+  .arch .link span { top: 0; left: 44px; }
+}
+
+/* シーケンス図: ol.seq を study.js が描く。スクリプトが動かないときは番号つきの一覧として読める */
+.seq-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(120px, 1fr));
+  row-gap: 14px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+}
+.seq-actor {
+  justify-self: center;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.seq-actor img { width: 36px; height: 36px; border-radius: 6px; }
+.seq-life { justify-self: center; width: 0; border-left: 2px dashed var(--line); }
+.seq-msg { z-index: 1; display: flex; flex-direction: column; margin-inline: calc(100% / (2 * var(--span))); }
+.seq-label { align-self: center; padding: 0 8px 3px; background: var(--bg); font-size: 0.82rem; line-height: 1.45; text-align: center; }
+.seq-no {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5em;
+  text-align: center;
+}
+.seq-line { position: relative; height: 2px; background: var(--muted); }
+.seq-line::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.seq-msg.rtl .seq-line::after { right: auto; left: -1px; border-left: 0; border-right: 9px solid var(--muted); }
+.seq-msg.reply .seq-line { height: 0; background: none; border-top: 2px dashed var(--muted); }
+.seq-msg.fail .seq-line { background: var(--ng); }
+.seq-msg.fail .seq-line::after { border-left-color: var(--ng); }
+.seq-msg.fail .seq-label { color: var(--ng); font-weight: 700; }
+.seq-self {
+  z-index: 1;
+  justify-self: center;
+  max-width: 240px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+ol.seq { font-size: 0.9rem; }
+
+/* 切り分けの手順 */
+.checks { list-style: none; counter-reset: check; margin: 16px 0; padding: 0; }
+.checks > li {
+  counter-increment: check;
+  position: relative;
+  margin: 0 0 10px;
+  padding: 10px 14px 10px 52px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+.checks > li::before {
+  content: counter(check);
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+.checks .then { display: block; margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
+.checks .then::before { content: "→ "; color: var(--accent); font-weight: 700; }
+
+/* 分野の地図 */
+.overview { margin-top: 28px; }
+.overview > h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.map .group { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.map .group-label { display: block; margin-bottom: 8px; color: var(--accent); font-size: 0.82rem; font-weight: 700; }
+.map ul { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.map li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.map li img { width: 28px; height: 28px; border-radius: 5px; flex: none; }
+.src { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+.src::before { content: "出典　"; font-weight: 700; }
+
+/* 問題 */
+.quiz { margin-top: 30px; }
+.quiz > h3 { font-size: 1.1rem; margin: 0 0 4px; }
+.q {
+  margin-top: 16px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-no { font-weight: 700; color: var(--accent); margin-right: 8px; }
+.q-kind { font-size: 0.8rem; color: var(--muted); }
+.q-stem { margin: 6px 0 10px; }
+.q-choices { list-style: upper-alpha; padding-left: 1.6em; margin: 0; }
+.q-choices li { margin: 6px 0; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; }
+.js .q-choices li { cursor: pointer; border-color: var(--line); }
+.js .q-choices li:hover { border-color: var(--accent); }
+.js .q-choices li.picked { border-color: var(--accent); background: var(--accent-soft); }
+.js .q.answered .q-choices li { cursor: default; }
+.js .q.answered .q-choices li.right { border-color: var(--ok); background: var(--ok-soft); }
+.js .q.answered .q-choices li.picked:not(.right) { border-color: var(--ng); background: var(--ng-soft); }
+.js .q:not(.answered) .q-explain { display: none; }
+.q-explain { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 0.95rem; }
+.q-why { padding-left: 1.6em; list-style: upper-alpha; }
+.q-result { font-weight: 700; margin: 12px 0 0; }
+.q-result.ok { color: var(--ok); }
+.q-result.ng { color: var(--ng); }
+
+/* 操作 */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.on-ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+button.on-ask { background: var(--ask-soft); border-color: var(--ask); color: var(--ask); }
+button:disabled { opacity: 0.5; cursor: default; }
+textarea {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+/* つまずきの書き出し */
+#feedback-panel {
+  margin-top: 56px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 2px solid var(--ask);
+  border-radius: 12px;
+}
+#feedback-panel h2 { margin: 0 0 6px; font-size: 1.15rem; }
+#feedback-panel ul { padding-left: 1.3em; font-size: 0.92rem; }
+#feedback-panel .hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+.toast { color: var(--ok); font-size: 0.85rem; }
+
+/* 試験のトップページ */
+.domain-list { list-style: none; padding: 0; margin: 24px 0; }
+.domain-list li {
+  margin-top: 12px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.domain-list .name { font-weight: 700; font-size: 1.05rem; }
+.domain-list .weight { color: var(--muted); font-size: 0.85rem; margin-left: 8px; }
+.domain-list .todo { color: var(--muted); font-size: 0.85rem; }
+.domain-list .prog { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  #toc, .bar, textarea, #feedback-panel, #progress, .theme-toggle { display: none !important; }
+  .js .q:not(.answered) .q-explain { display: block; }
+  .q, figure.diagram, .table-wrap, .card { break-inside: avoid; }
+}
+
+/* ---------- サービス別のページ（scripts/build_services.py が作る） ---------- */
+.task > h2 .ico { margin-right: 8px; }
+.origin { margin: 10px 0 0; font-size: 0.82rem; }
+.see { margin: 28px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 0.88rem; }
+.see p { margin: 0 0 4px; font-weight: 700; }
+.see ul { margin: 0; padding-left: 1.3em; }
+.svc-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 0.88rem; }
+.svc-links a { display: inline-flex; align-items: center; gap: 6px; }
+.svc-links img { width: 22px; height: 22px; border-radius: 4px; flex: none; }
+</style>
+</head>
+<body data-exam="sap-c03" data-kind="service" data-page="s7-analytics-lakehouse">
+<div class="wrap">
+<header class="page-head">
+<p class="crumb"><a href="../../../../index.html">学習ノート</a> / <a href="../../index.html">SAP-C03</a> / <a href="../s7-analytics.html">サービス別 7: データ分析とデータレイク</a></p>
+<h1>AWS Glue・AWS Lake Formation・Amazon Athena</h1>
+<div id="progress"></div>
+</header>
+<nav id="toc" aria-label="目次"></nav>
+<main>
+<section class="task" id="svc-lakehouse">
+  <h2><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtTGFrZS1Gb3JtYXRpb25fNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLUxha2UtRm9ybWF0aW9uXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQW5hbHl0aWNzIiBmaWxsPSIjOEM0RkZGIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik00My42NDMyMTQxLDM2LjUxNyBDNDQuMzIxOTUzMSwzNy4yMDEgNDUuMjU0NTk0NCwzNy42MzggNDYuMjUwMjExNSwzNy42MzggQzQ4LjEzODQ4NTIsMzcuNjM4IDQ5LjU2MjkzNzMsMzYuMDc0IDQ5LjU2MjkzNzMsMzQgTDQ3LjU2MzcwNjMsMzQgQzQ3LjU2MzcwNjMsMzQuODE0IDQ3LjExMjg3OTcsMzUuNjM4IDQ2LjI1MDIxMTUsMzUuNjM4IEM0NS4zODM1NDQ4LDM1LjYzOCA0NC41NjQ4NTk3LDM0Ljg0MiA0NC41NjQ4NTk3LDM0IEw0Mi41NjU2Mjg2LDM0IEM0Mi41NjU2Mjg2LDM0LjgwNiA0Mi4wNDM4MjkzLDM1LjYzOCA0MS4xNzIxNjQ2LDM1LjYzOCBDNDAuMzMxNDg3OSwzNS42MzggMzkuNTY2NzgyLDM0Ljg1NyAzOS41NjY3ODIsMzQgTDM3LjU2NzU1MDksMzQgQzM3LjU2NzU1MDksMzQuODg4IDM2Ljg5MjgxMDUsMzUuNjM4IDM2LjA5NDExNzYsMzUuNjM4IEMzNS4yNjc0MzU2LDM1LjYzOCAzNC41Njg3MDQzLDM0Ljg4OCAzNC41Njg3MDQzLDM0IEwzMi41Njk0NzMzLDM0IEMzMi41Njk0NzMzLDM0Ljg3MyAzMS44NDI3NTI4LDM1LjYzOCAzMS4wMTUwNzExLDM1LjYzOCBMMzEuMDE1MDcxMSwzNy42MzggQzMyLjAwMzY5MDksMzcuNjM4IDMyLjkxNDM0MDYsMzcuMTk5IDMzLjU2NTA5MDMsMzYuNTA2IEMzNC4yMTA4NDIsMzcuMTk5IDM1LjExNDQ5NDQsMzcuNjM4IDM2LjA5NDExNzYsMzcuNjM4IEMzNy4wNzc3MzkzLDM3LjYzOCAzNy45NjUzOTc5LDM3LjIwOCAzOC41OTgxNTQ2LDM2LjUxOCBDMzkuMjU3OTAwOCwzNy4yMDUgNDAuMTc1NTQ3OSwzNy42MzggNDEuMTcyMTY0NiwzNy42MzggQzQyLjE1NTc4NjIsMzcuNjM4IDQzLjAyOTQ1MDIsMzcuMjExIDQzLjY0MzIxNDEsMzYuNTE3IEw0My42NDMyMTQxLDM2LjUxNyBaIE00My4yMDAzODQ1LDI1LjMyMyBMNDEuMjAxMTUzNCwyNS4zMjMgQzQxLjIwMTE1MzQsMjYuMTcyIDQwLjUxMDQxOTEsMjYuODYzIDM5LjY2MTc0NTUsMjYuODYzIEMzOC44MTIwNzIzLDI2Ljg2MyAzOC4xMjIzMzc2LDI2LjE3MiAzOC4xMjIzMzc2LDI1LjMyMyBMMzYuMTIzMTA2NSwyNS4zMjMgQzM2LjEyMzEwNjUsMjYuMTcyIDM1LjQzMjM3MjIsMjYuODYzIDM0LjU4MzY5ODYsMjYuODYzIEMzMy43MzQwMjU0LDI2Ljg2MyAzMy4wNDMyOTEsMjYuMTcyIDMzLjA0MzI5MSwyNS4zMjMgTDMxLjA0NDA2LDI1LjMyMyBDMzEuMDQ0MDYsMjYuMTcyIDMwLjM1NDMyNTMsMjYuODYzIDI5LjUwNDY1MjEsMjYuODYzIEwyOS41MDQ2NTIxLDI4Ljg2MyBDMzAuNTAwMjY5MSwyOC44NjMgMzEuNDAwOTIyNywyOC40NSAzMi4wNDM2NzU1LDI3Ljc4NyBDMzIuNjg3NDI3OSwyOC40NSAzMy41ODgwODE1LDI4Ljg2MyAzNC41ODM2OTg2LDI4Ljg2MyBDMzUuNTc4MzE2LDI4Ljg2MyAzNi40Nzg5Njk2LDI4LjQ1IDM3LjEyMjcyMiwyNy43ODcgQzM3Ljc2NTQ3NDgsMjguNDUgMzguNjY2MTI4NCwyOC44NjMgMzkuNjYxNzQ1NSwyOC44NjMgQzQwLjY1NjM2MjksMjguODYzIDQxLjU1NzAxNjUsMjguNDUgNDIuMjAwNzY4OSwyNy43ODcgQzQyLjg0MzUyMTcsMjguNDUgNDMuNzQ1MTc0OSwyOC44NjMgNDQuNzM5NzkyNCwyOC44NjMgTDQ0LjczOTc5MjQsMjYuODYzIEM0My44OTAxMTkyLDI2Ljg2MyA0My4yMDAzODQ1LDI2LjE3MiA0My4yMDAzODQ1LDI1LjMyMyBMNDMuMjAwMzg0NSwyNS4zMjMgWiBNMzAuMjUyMzY0NSw0Ny41MDIgQzMxLjI0Njk4MTksNDcuNTAyIDMyLjE0NzYzNTUsNDcuMDkzIDMyLjc5MTM4NzksNDYuNDM3IEMzMy40MzQxNDA3LDQ3LjA5MyAzNC4zMzQ3OTQzLDQ3LjUwMiAzNS4zMzA0MTE0LDQ3LjUwMiBDMzYuMzQyMDIyMyw0Ny41MDIgMzcuMjU3NjcwMSw0Ny4wNzkgMzcuOTAzNDIxOCw0Ni40MDIgQzM4LjU4MjE2MDcsNDcuMDc1IDM5LjUzMjc5NTEsNDcuNTAyIDQwLjU2NjM5NzUsNDcuNTAyIEw0MC41NjYzOTc1LDQ1LjUwMiBDMzkuNjYyNzQ1MSw0NS41MDIgMzguODY5MDUwNCw0NC44IDM4Ljg2OTA1MDQsNDQgTDM2Ljg2OTgxOTMsNDQgQzM2Ljg2OTgxOTMsNDQuODQyIDM2LjE5MzA3OTYsNDUuNTAyIDM1LjMzMDQxMTQsNDUuNTAyIEMzNC40NjY3NDM2LDQ1LjUwMiAzMy43OTEwMDM1LDQ0Ljg0MiAzMy43OTEwMDM1LDQ0IEwzMS43OTE3NzI0LDQ0IEMzMS43OTE3NzI0LDQ0Ljg0MiAzMS4xMTUwMzI3LDQ1LjUwMiAzMC4yNTIzNjQ1LDQ1LjUwMiBDMjkuMzg4Njk2Nyw0NS41MDIgMjguNzExOTU2OSw0NC44NDIgMjguNzExOTU2OSw0NCBMMjYuNzEyNzI1OSw0NCBDMjYuNzEyNzI1OSw0NC41NjEgMjYuNTY0NzgyOCw0NS41MDIgMjUuNTcyMTY0Niw0NS41MDIgTDI1LjU3MjE2NDYsNDcuNTAyIEMyNi40ODc4MTI0LDQ3LjUwMiAyNy4yNjY1MTI5LDQ3LjE0OSAyNy44MjAyOTk5LDQ2LjU0MSBDMjguNDU1MDU1Nyw0Ny4xMzcgMjkuMzEwNzI2Niw0Ny41MDIgMzAuMjUyMzY0NSw0Ny41MDIgTDMwLjI1MjM2NDUsNDcuNTAyIFogTTE3LjU3NTI0MDMsMTQgTDE4LjU3NDg1NTgsMTQgTDE4LjU3NDg1NTgsMTMgTDE3LjU3NTI0MDMsMTMgTDE3LjU3NTI0MDMsMTQgWiBNMTUuNTc2MDA5MiwxNSBMMTUuNTc2MDA5MiwxMiBDMTUuNTc2MDA5MiwxMS40NDggMTYuMDIyODM3NCwxMSAxNi41NzU2MjQ4LDExIEwxOS41NzQ0NzE0LDExIEMyMC4xMjcyNTg3LDExIDIwLjU3NDA4NjksMTEuNDQ4IDIwLjU3NDA4NjksMTIgTDIwLjU3NDA4NjksMTUgQzIwLjU3NDA4NjksMTUuNTUzIDIwLjEyNzI1ODcsMTYgMTkuNTc0NDcxNCwxNiBMMTYuNTc1NjI0OCwxNiBDMTYuMDIyODM3NCwxNiAxNS41NzYwMDkyLDE1LjU1MyAxNS41NzYwMDkyLDE1IEwxNS41NzYwMDkyLDE1IFogTTI0LjU3MjU0OSwxNyBMMjUuNTcyMTY0NiwxNyBMMjUuNTcyMTY0NiwxNiBMMjQuNTcyNTQ5LDE2IEwyNC41NzI1NDksMTcgWiBNMjIuNTczMzE4LDE4IEwyMi41NzMzMTgsMTUgQzIyLjU3MzMxOCwxNC40NDggMjMuMDIwMTQ2MSwxNCAyMy41NzI5MzM1LDE0IEwyNi41NzE3ODAxLDE0IEMyNy4xMjQ1Njc1LDE0IDI3LjU3MTM5NTYsMTQuNDQ4IDI3LjU3MTM5NTYsMTUgTDI3LjU3MTM5NTYsMTggQzI3LjU3MTM5NTYsMTguNTUzIDI3LjEyNDU2NzUsMTkgMjYuNTcxNzgwMSwxOSBMMjMuNTcyOTMzNSwxOSBDMjMuMDIwMTQ2MSwxOSAyMi41NzMzMTgsMTguNTUzIDIyLjU3MzMxOCwxOCBMMjIuNTczMzE4LDE4IFogTTIyLjk5ODE1NDYsMjIuNjc5IEMyMi4yNzY0MzIxLDIyLjY3OSAxOS44MzMzNzE4LDIyLjY1MiAxNy42NzEyMDM0LDIyLjM1MyBMMjIuMzkzMzg3MiwyOS40MjggQzIyLjUxMDM0MjIsMjkuNTk2IDIyLjU3MzMxOCwyOS43OTYgMjIuNTczMzE4LDMwIEwyMi41NzMzMTgsMzEuMjU3IEMyMi45MjgxODE1LDMxLjMzMiAyMy4yNDAwNjE1LDMxLjMzNSAyMy41NzI5MzM1LDMxLjI2OCBMMjMuNTcyOTMzNSwzMCBDMjMuNTcyOTMzNSwyOS44MDcgMjMuNjI4OTEyLDI5LjYxOCAyMy43MzM4NzE2LDI5LjQ1NSBMMjguMzQ3MDk3MywyMi4zNTYgQzI2LjcxMzcyNTUsMjIuNTgzIDI0Ljc1OTQ3NzEsMjIuNjc5IDIyLjk5ODE1NDYsMjIuNjc5IEwyMi45OTgxNTQ2LDIyLjY3OSBaIE0xMy44NjU2NjcxLDIwLjUyOSBDMTMuODU0NjcxMywyMC40NyAxMy44NDM2NzU1LDIwLjM3OCAxMy44NDM2NzU1LDIwLjMxOCBDMTMuODQzNjc1NSwxOS43MTggMTMuODQzNjc1NSwxOC4xMjUgMjIuMDIzNTI5NCwxNy45NjYgTDIyLjA2MjUxNDQsMTkuOTY2IEMyMC4wOTgyNjk5LDIwLjAwNCAxOC42MDI4NDUxLDIwLjE1MSAxNy41NDcyNTExLDIwLjMxOSBDMTguNzk4NzY5NywyMC41MTUgMjAuNjM2MDYzMSwyMC42NzkgMjIuOTk4MTU0NiwyMC42NzkgQzI1LjMyNTI1OTUsMjAuNjc5IDI3LjE4MzU0NDgsMjAuNTIgMjguNDYyMDUzMSwyMC4zMTkgQzI4LjIzMTE0MTksMjAuMjgzIDI3Ljk3NDI0MDcsMjAuMjQ2IDI3LjY4ODM1MDYsMjAuMjExIEwyNy45MzAyNTc2LDE4LjIyNiBDMzAuOTI5MTA0MiwxOC41OTIgMzIuMTUyNjMzNiwxOS4xOTggMzIuMTUyNjMzNiwyMC4zMTggQzMyLjE1MjYzMzYsMjAuNTY4IDMyLjA3MDY2NTEsMjEuMDQ4IDMxLjUxNzg3NzcsMjEuNDQyIEMzMS40Mjc5MTIzLDIxLjUwNiAzMS4zMjI5NTI3LDIxLjU2NiAzMS4yMDc5OTY5LDIxLjYyNCBMMjUuNTcyMTY0NiwzMC4yOTcgTDI1LjU3MjE2NDYsMzIgQzI1LjU3MjE2NDYsMzIuNDA5IDI1LjMyNDI1OTksMzIuNzc2IDI0Ljk0NTQwNTYsMzIuOTI4IEMyNC4zMDQ2NTIxLDMzLjE4NSAyMy43MTM4NzkzLDMzLjMxNCAyMy4xMTExMTExLDMzLjMxNCBDMjIuNTE1MzQwMywzMy4zMTQgMjEuOTA4NTczNiwzMy4xODkgMjEuMjI3ODM1NCwzMi45MzkgQzIwLjgzNTk4NjIsMzIuNzk0IDIwLjU3NDA4NjksMzIuNDE5IDIwLjU3NDA4NjksMzIgTDIwLjU3NDA4NjksMzAuMzE1IEwxNC44NDMyOTEsMjEuNjM4IEMxNC42MDEzODQxLDIxLjUyMSAxNC4zOTI0NjQ0LDIxLjM5MyAxNC4yNDg1MTk4LDIxLjI0OCBDMTQuMTgzNTQ0OCwyMS4xODQgMTQuMTI4NTY1OSwyMS4xMTEgMTQuMDgzNTgzMiwyMS4wMzEgTDEzLjk3NTYyNDgsMjAuODM5IEMxMy45MjI2NDUxLDIwLjc0MyAxMy44ODQ2NTk3LDIwLjYzOCAxMy44NjU2NjcxLDIwLjUyOSBMMTMuODY1NjY3MSwyMC41MjkgWiBNMjIuNTczMzE4LDM3IEwyMi41NzMzMTgsMzQgTDIwLjU3NDA4NjksMzQgTDIwLjU3NDA4NjksMzYgTDE4LjU3NDg1NTgsMzYgQzE4LjE4MDAwNzcsMzYgMTcuODIyMTQ1MywzNi4yMzMgMTcuNjYyMjA2OCwzNi41OTQgQzE3LjUwMTI2ODcsMzYuOTU0IDE3LjU2NzI0MzQsMzcuMzc2IDE3LjgzMjE0MTUsMzcuNjY5IEwyMi4zMzA0MTE0LDQyLjY2OSBDMjIuNTE5MzM4Nyw0Mi44OCAyMi43OTAyMzQ1LDQzIDIzLjA3MzEyNTcsNDMgQzIzLjM1NjAxNjksNDMgMjMuNjI2OTEyNyw0Mi44OCAyMy44MTU4NDAxLDQyLjY2OSBMMjguMzE0MTEsMzcuNjY5IEMyOC41NzkwMDgxLDM3LjM3NiAyOC42NDQ5ODI3LDM2Ljk1NCAyOC40ODQwNDQ2LDM2LjU5NCBDMjguMzI0MTA2MSwzNi4yMzMgMjcuOTY1MjQ0MSwzNiAyNy41NzEzOTU2LDM2IEwyNS41NzIxNjQ2LDM2IEwyNS41NzIxNjQ2LDM0IEwyMy41NzI5MzM1LDM0IEwyMy41NzI5MzM1LDM3IEMyMy41NzI5MzM1LDM3LjU1MyAyNC4wMTk3NjE2LDM4IDI0LjU3MjU0OSwzOCBMMjUuMzI3MjU4NywzOCBMMjMuMDczMTI1Nyw0MC41MDYgTDIwLjgxODk5MjcsMzggTDIxLjU3MzcwMjQsMzggQzIyLjEyNjQ4OTgsMzggMjIuNTczMzE4LDM3LjU1MyAyMi41NzMzMTgsMzcgTDIyLjU3MzMxOCwzNyBaIE01MiwzNC40OTMgQzUyLDQ1LjI0OSA0My4yNTIzNjQ1LDU0IDMyLjUwMDQ5OTgsNTQgQzIxLjc0NzYzNTUsNTQgMTMsNDUuMjQ5IDEzLDM0LjQ5MyBDMTMsMzEuNTIxIDEzLjY1MDc0OTcsMjguNjY3IDE0LjkzNTI1NTcsMjYuMDEgTDE2LjczNTU2MzIsMjYuODgxIEMxNS41ODMwMDY1LDI5LjI2NSAxNC45OTkyMzExLDMxLjgyNSAxNC45OTkyMzExLDM0LjQ5MyBDMTQuOTk5MjMxMSw0NC4xNDYgMjIuODQ5MjExOCw1MiAzMi41MDA0OTk4LDUyIEM0Mi4xNTA3ODgyLDUyIDUwLjAwMDc2ODksNDQuMTQ2IDUwLjAwMDc2ODksMzQuNDkzIEM1MC4wMDA3Njg5LDI0LjgzOSA0Mi4xNTA3ODgyLDE2Ljk4NSAzMi41MDA0OTk4LDE2Ljk4NSBDMzEuNDc4ODkyNywxNi45ODUgMzAuNDU1Mjg2NCwxNy4wNzQgMjkuNDU1NjcwOSwxNy4yNDggTDI5LjEwOTgwMzksMTUuMjc5IEMzMC4yMjMzNzU2LDE1LjA4MyAzMS4zNjM5MzY5LDE0Ljk4NSAzMi41MDA0OTk4LDE0Ljk4NSBDNDMuMjUyMzY0NSwxNC45ODUgNTIsMjMuNzM2IDUyLDM0LjQ5MyBMNTIsMzQuNDkzIFoiIGlkPSJBV1MtTGFrZS1Gb3JtYXRpb25fSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">AWS Glue・AWS Lake Formation・Amazon Athena</h2>
+  <p class="gist">Glue は表の定義を Data Catalog に置き、大きなデータの変換を受け持つ。Lake Formation は表への権限をまとめる。Athena は S3 のデータをサーバーレスで SQL から調べる。</p>
+  <div class="point"><p>「S3 をすぐに SQL で調べたい」は Athena。「表への許可を 1 か所にまとめ、複数のエンジンに効かせる」は Lake Formation（行やセルの制御に対応するかは、エンジンで違う）。「毎回、全データを読み直してしまう」は Glue のジョブブックマーク。</p></div>
+  <div class="trap"><p>S3 の履歴を Redshift の表と結合するのは Redshift Spectrum。元の行を他社に見せられないなら AWS Clean Rooms。HBase や Trino を使う、動かす環境を自分で決める、といった処理は Amazon EMR。行単位の更新やタイムトラベルは、権限ではなく表の形式（Apache Iceberg）が受け持つ。</p></div>
+
+  <section class="topic guide" id="guide-log-analysis-athena" data-note="athena-basics">
+    <h3>Amazon Athena を理解する</h3>
+    <p class="gist">S3 に置いたファイルを、サーバーもデータの読み込みも用意せずに SQL で調べるサービス。</p>
+  
+    <h4>何のためのサービスか</h4>
+    <p>CloudTrail や VPC Flow Logs のログを S3 にためておくと、数か月で大量のファイルになる。ふだんは見ないが、問題が起きたら「先月、このアクセスキーで何をしたか」を調べたい。そのためにデータベースを立ててログを読み込ませておくと、使わない間も費用と手間がかかる。</p>
+    <p>Athena はファイルを S3 に置いたまま SQL で問い合わせる。必要になったときにテーブルの定義を作れば、その場で調べ始められる。ログの調査だけでなく、売上データの集計やデータレイクの分析など、S3 にあるデータ全般に使う。</p>
+  
+    <h4>部品と用語</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>用語</th><th>何を指すか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">テーブル</th><td>データの場所と、列の読み方を書いた定義。データそのものは入っていない</td></tr>
+      <tr><th scope="row">AWS Glue Data Catalog</th><td>テーブルの定義を置く場所。ほかの分析サービスとも共有できる</td></tr>
+      <tr><th scope="row">スキーマオンリード</th><td>データを入れるときではなく読むときに列の定義を当てはめる方式</td></tr>
+      <tr><th scope="row">パーティション</th><td>日付やリージョンなどで区切ったデータのまとまり。必要な区切りだけを読むために使う</td></tr>
+      <tr><th scope="row">ワークグループ</th><td>利用者や用途を分ける単位。設定や読む量の上限をまとめて決める</td></tr>
+      <tr><th scope="row">列指向の形式</th><td>Parquet や ORC のように、列ごとにまとめて保存する形式。必要な列だけを読める</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>しくみ</h4>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="node plain"><b>利用者</b><small>SQL を送る</small></div>
+        <div class="link"><span>問い合わせ</span></div>
+        <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQXRoZW5hXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1BdGhlbmFfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9BbmFseXRpY3MiIGZpbGw9IiM4QzRGRkYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTMwLjY5MTkyMzEsMjMuMTU2MTU1OSBDMzMuNjU1MTQwNywyMy4xNTYxNTU5IDM1LjUzMzc2MjEsMjMuNzQ2NDkyNiAzNi4xMTM4OTQ5LDI0LjE1MTY2NDYgQzM1LjUzMzc2MjEsMjQuNTU2ODM2NiAzMy42NTUxNDA3LDI1LjE0NzE3MzIgMzAuNjkxOTIzMSwyNS4xNDcxNzMyIEMyNy43Mjg3MDU1LDI1LjE0NzE3MzIgMjUuODUwMDg0MSwyNC41NTY4MzY2IDI1LjI2OTk1MTIsMjQuMTUxNjY0NiBDMjUuODUwMDg0MSwyMy43NDY0OTI2IDI3LjcyODcwNTUsMjMuMTU2MTU1OSAzMC42OTE5MjMxLDIzLjE1NjE1NTkgTDMwLjY5MTkyMzEsMjMuMTU2MTU1OSBaIE0yOS45NjI0NjkxLDI4LjY2NzI5MTggQzI5Ljk2MjQ2OTEsMjguMzIwODU0NyAzMC4yNDc5OTU0LDI4LjA0MDEyMTMgMzAuNTk3MDg0LDI4LjA0MDEyMTMgQzMwLjY5OTk5NDUsMjguMDQwMTIxMyAzMC43OTI4MTU4LDI4LjA2OTk4NjYgMzAuODc4NTc0NSwyOC4xMTE3OTc5IEwzMC4zMTY2MDI0LDI5LjIyMTc5MDEgQzMwLjEwOTc3MjQsMjkuMTE4MjU3MiAyOS45NjI0NjkxLDI4LjkxMTE5MTQgMjkuOTYyNDY5MSwyOC42NjcyOTE4IEwyOS45NjI0NjkxLDI4LjY2NzI5MTggWiBNMzQuNzY4OTk1NywzNS4yMjM3MTE2IEMzNC40MDQ3NzMyLDM1LjQ5NjQ4MSAzMy4yMzY0MzYxLDM2LjA5Nzc2ODIgMzEuMTk2Mzg2NCwzNi4wOTc3NjgyIEMyOC43Mzg2NDExLDM2LjA5Nzc2ODIgMjcuMDg3MDI4MSwzNS42MTc5MzMgMjYuNjI3OTY2NSwzNS4zMjAyNzYgTDI1LjQ1MDU0OTEsMjYuNDE3NDQyMiBDMjYuOTI0NTkxLDI2LjkyNjE0NzIgMjguODg0OTM1NCwyNy4xMzgxOTA1IDMwLjY5MTkyMzEsMjcuMTM4MTkwNSBDMzIuNDk4OTEwNywyNy4xMzgxOTA1IDM0LjQ1OTI1NTIsMjYuOTI2MTQ3MiAzNS45MzMyOTcxLDI2LjQxNzQ0MjIgTDM1LjQ5NzQ0MDcsMjkuNzE4NTQ4OSBDMzQuNDE5OTA3MSwyOS4zMTQzNzI0IDMzLjEzMDQ5ODgsMjguNzYwODY5NiAzMS44ODQ0NzQ0LDI4LjE3NDUxNSBDMzEuNjgxNjgwMSwyNy42NjQ4MTQ2IDMxLjE4MzI3MDQsMjcuMzAyNDQ5NCAzMC41OTcwODQsMjcuMzAyNDQ5NCBDMjkuODM0MzM1NCwyNy4zMDI0NDk0IDI5LjIxNDg1NDUsMjcuOTE0Njg3MiAyOS4yMTQ4NTQ1LDI4LjY2NzI5MTggQzI5LjIxNDg1NDUsMjkuNDE5ODk2MyAyOS44MzQzMzU0LDMwLjAzMTEzODYgMzAuNTk3MDg0LDMwLjAzMTEzODYgQzMwLjczNzMyNDgsMzAuMDMxMTM4NiAzMC44NzE1MTIsMzAuMDA0MjU5OSAzMC45OTg2MzY4LDI5Ljk2NTQzNSBDMzIuNzg2NDU0OCwzMC44MjA1NzY5IDM0LjE3NTc0NjgsMzEuNDAyOTQ5NSAzNS4yMjYwMzk1LDMxLjc2NDMxOTEgTDM0Ljc2ODk5NTcsMzUuMjIzNzExNiBaIE0yMy4xMzQwNTM1LDI0LjI4MDA4NTIgTDI0LjY0MDM4MSwzNS42ODI2NDExIEMyNC43NzI1NTA0LDM4LjAyMTA5MDkgMzAuNTMzNTIxNiwzOC4wODg3ODU1IDMxLjE5NjM4NjQsMzguMDg4Nzg1NSBDMzQuMzQ3MjY0NCwzOC4wODg3ODU1IDM2LjU3OTAxMDEsMzYuODcwMjgyOSAzNi43MzY0MDI3LDM1LjcyODQzNDUgTDM3LjE5MjQzNzUsMzIuMjc3MDA2MSBDMzcuMzk0MjIyOSwzMi4zMDM4ODQ4IDM3LjU3Nzg0NzUsMzIuMzIxODA0IDM3LjczMzIyMjIsMzIuMzIxODA0IEMzOC41NDMzOTAzLDMyLjMyMTgwNCAzOC43NjgzODEsMzEuOTgyMzM1NSAzOC45NDI5MjUzLDMxLjcxODUyNTcgQzM5LjExNzQ2OTYsMzEuNDU0NzE1OSAzOS4xNjg5MjQ4LDMxLjEzMjE3MTEgMzkuMDg4MjEwNywzMC44MDg2MzA4IEMzOC45NDA5MDc0LDMwLjIxNjMwMzIgMzguMjA2NDA4OCwyOS40OTk1MzcgMzcuNjI0MjU4MSwyOS4wMTA3NDIyIEwzOC4yNDk3OTI3LDI0LjI4MDA4NTIgTDM4LjI0MzczOTEsMjQuMjc5MDg5NyBDMzguMjQ2NzY1OSwyNC4yMzYyODI4IDM4LjI1ODg3MywyNC4xOTY0NjI1IDM4LjI1ODg3MywyNC4xNTE2NjQ2IEMzOC4yNTg4NzMsMjEuOTQ3NjA4NSAzNC4xODI4MDkzLDIxLjE2NTEzODcgMzAuNjkxOTIzMSwyMS4xNjUxMzg3IEMyNy4yMDEwMzY5LDIxLjE2NTEzODcgMjMuMTI0OTczMiwyMS45NDc2MDg1IDIzLjEyNDk3MzIsMjQuMTUxNjY0NiBDMjMuMTI0OTczMiwyNC4xOTY0NjI1IDIzLjEzNzA4MDMsMjQuMjM2MjgyOCAyMy4xNDAxMDcxLDI0LjI3OTA4OTcgTDIzLjEzNDA1MzUsMjQuMjgwMDg1MiBaIE0zMC40NjY5MzI0LDE3LjA3ODU3NTcgQzM3LjQyMTQ2MzksMTcuMDc4NTc1NyA0My4wNzg1MTU2LDIyLjY2MDM5MjYgNDMuMDc4NTE1NiwyOS41MjI0MzM3IEM0My4wNzg1MTU2LDM2LjM4MzQ3OTIgMzcuNDIxNDYzOSw0MS45NjYyOTE2IDMwLjQ2NjkzMjQsNDEuOTY2MjkxNiBDMjMuNTEzNDA5OSw0MS45NjYyOTE2IDE3Ljg1NTM0OTMsMzYuMzgzNDc5MiAxNy44NTUzNDkzLDI5LjUyMjQzMzcgQzE3Ljg1NTM0OTMsMjIuNjYwMzkyNiAyMy41MTM0MDk5LDE3LjA3ODU3NTcgMzAuNDY2OTMyNCwxNy4wNzg1NzU3IEwzMC40NjY5MzI0LDE3LjA3ODU3NTcgWiBNMTIuMDI2NzgsMzMuMTExMjQyMyBMMTIuMDI2NzgsMzUuMTAyMjU5NiBMMTYuOTc2NTc0MSwzNS4xMDIyNTk2IEMxOS4xOTQxOTQ5LDQwLjI5ODgxNDcgMjQuNDA1MzAxMSw0My45NTczMDg5IDMwLjQ2NjkzMjQsNDMuOTU3MzA4OSBDMzguNTMzMzAxMSw0My45NTczMDg5IDQ1LjA5NjM2ODksMzcuNDgxNTI1MiA0NS4wOTYzNjg5LDI5LjUyMjQzMzcgQzQ1LjA5NjM2ODksMjEuNTYyMzQ2NiAzOC41MzMzMDExLDE1LjA4NzU1ODUgMzAuNDY2OTMyNCwxNS4wODc1NTg1IEMyMy45NDYyMzk1LDE1LjA4NzU1ODUgMTguNDEyMjc2OCwxOS4zMjA0NjEyIDE2LjUyOTYxOTYsMjUuMTQ3MTczMiBMMTIuMDI2NzgsMjUuMTQ3MTczMiBMMTIuMDI2NzgsMjcuMTM4MTkwNSBMMTYuMDU0NDE1MiwyNy4xMzgxOTA1IEMxNS45NDQ0NDIyLDI3Ljc4OTI1MzEgMTUuODc1ODM1MiwyOC40NTIyNjE5IDE1Ljg1NzY3NDUsMjkuMTI5MjA3OCBMOSwyOS4xMjkyMDc4IEw5LDMxLjEyMDIyNSBMMTUuOTMyMzM1LDMxLjEyMDIyNSBDMTYuMDA5MDEzNSwzMS44MDExNTI5IDE2LjE0NTIxODYsMzIuNDYyMTcwNyAxNi4zMTQ3MTgzLDMzLjExMTI0MjMgTDEyLjAyNjc4LDMzLjExMTI0MjMgWiBNNTIuMzQyNDgwMiw1MS4zNzg4MjU4IEM1MS41MjIyMjI4LDUyLjE4ODE3NDMgNTAuMTAwNjQ1Miw1Mi4xOTQxNDczIDQ5LjI4MTM5NjcsNTEuMzg1Nzk0MyBMNDEuOTQzNDczMSw0NC4xNDU0NiBDNDMuMDk4Njk0Miw0My4yNjI0NDM5IDQ0LjE1MTAwNDcsNDIuMjU2OTgwMSA0NS4wNjgxMTksNDEuMTM3MDMyOSBMNTIuMzUxNTYwNSw0OC4zNTg0NTI2IEM1Mi43NTkxNjY5LDQ4Ljc2MDYzODEgNTIuOTgzMTQ4Niw0OS4yOTcyMTcyIDUyLjk4MjE0MzEsNDkuODY3NjQzNyBDNTIuOTgxMTMwOCw1MC40MzkwNjU2IDUyLjc1NDEyMjMsNTAuOTc0NjQ5MyA1Mi4zNDI0ODAyLDUxLjM3ODgyNTggTDUyLjM0MjQ4MDIsNTEuMzc4ODI1OCBaIE01My43ODAyMDA3LDQ2Ljk1MTc5ODkgTDQ2LjI2MDY3MDMsMzkuNDk1NDM5MiBDNDguMTM2MjY1LDM2LjYxMjQ0NjIgNDkuMjM5MDIxOCwzMy4xOTQ4NjUgNDkuMjM5MDIxOCwyOS41MjI0MzM3IEM0OS4yMzkwMjE4LDE5LjMwODUxNTEgNDAuODE3NTExLDExIDMwLjQ2NjkzMjQsMTEgQzIzLjE1NTI0MSwxMSAxNi40NTc5ODU4LDE1LjIzNzg4MDMgMTMuNDAyOTU1OSwyMS43OTYyOTEyIEwxNS4yMzYxNzU3LDIyLjYyNzU0MDkgQzE3Ljk2MjI5NTUsMTYuNzcyOTU0NiAyMy45NDExOTQ4LDEyLjk5MTAxNzMgMzAuNDY2OTMyNCwxMi45OTEwMTczIEMzOS43MDU2NzM4LDEyLjk5MTAxNzMgNDcuMjIxMTY4NSwyMC40MDY1NjExIDQ3LjIyMTE2ODUsMjkuNTIyNDMzNyBDNDcuMjIxMTY4NSwzOC42MzczMTA3IDM5LjcwNTY3MzgsNDYuMDUyODU0NiAzMC40NjY5MzI0LDQ2LjA1Mjg1NDYgQzI0LjQxNDM4MTQsNDYuMDUyODU0NiAxOC44MTI4MjA2LDQyLjgxNDQ2NSAxNS44NDY1NzYzLDM3LjU5OTk5MDcgTDE0LjA4NzAwODIsMzguNTc0NTkzNyBDMTcuNDA5NDAzNyw0NC40MTUyNDI5IDIzLjY4NTkzNjQsNDguMDQzODcxOCAzMC40NjY5MzI0LDQ4LjA0Mzg3MTggQzM0LjA1NjY5MzUsNDguMDQzODcxOCAzNy40MDEyODUzLDQ3LjAyNzQ1NzUgNDAuMjU1NTM4OSw0NS4yOTYyNjggTDQ3Ljg1NTc4MzMsNTIuNzk0NDM5IEM0OC42NDM3NTUxLDUzLjU3MTkzMTMgNDkuNjkxMDIwOSw1NCA1MC44MDQ4NzYsNTQgQzUxLjkyMzc3NTYsNTQgNTIuOTc3MDk1LDUzLjU2ODk0NDggNTMuNzY2MDc1Nyw1Mi43ODg0NjYgQzU0LjU1OTA5Miw1Mi4wMTE5NjkzIDU0Ljk5Nzk3NTEsNTAuOTc1NjQ0OCA1NSw0OS44NzA2MzAyIEM1NS4wMDIwMTA4LDQ4Ljc2NzYwNjYgNTQuNTY4MTcyNCw0Ny43MzAyODY2IDUzLjc4MDIwMDcsNDYuOTUxNzk4OSBMNTMuNzgwMjAwNyw0Ni45NTE3OTg5IFoiIGlkPSJBbWF6b24tQXRoZW5hX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt=""><b>Athena</b><small>読んで計算する</small></div>
+        <div class="link"><span>参照</span></div>
+        <div class="group"><span class="group-label">読むもの</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9BbmFseXRpY3MvUmVzX0FXUy1HbHVlX0RhdGEtQ2F0YWxvZ180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9BbmFseXRpY3MvUmVzX0FXUy1HbHVlX0RhdGEtQ2F0YWxvZ180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTIxLjMwNiwxOC4zNzUgQzIzLjY3OCwxOC45MzIgMjYuNjgsMTkgMjgsMTkgQzI5LjMyMSwxOSAzMi4zMjMsMTguOTMyIDM0LjY5NSwxOC4zNzUgTDI5LDI5Ljc2NCBMMjksMzMgTDI3LDMzIEwyNywyOS43NjQgTDIxLjMwNiwxOC4zNzUgWiBNMjgsMTUgQzMxLjk1LDE1IDM0LjU3MywxNS41NjEgMzUuNjE3LDE2IEMzNC41NzMsMTYuNDQxIDMxLjk1LDE3IDI4LDE3IEMyNC4wNTEsMTcgMjEuNDI5LDE2LjQ0MSAyMC4zODQsMTYgQzIxLjQyOSwxNS41NjEgMjQuMDUxLDE1IDI4LDE1IEwyOCwxNSBaIE0zMSwzNSBMMzEsMzAuMjM2IEwzNy42NDIsMTYuOTUyIEMzNy44NjgsMTYuNjc0IDM4LDE2LjM1OSAzOCwxNiBDMzgsMTMuMjE3IDMwLjM0NiwxMyAyOCwxMyBDMjUuNjU1LDEzIDE4LDEzLjIxNyAxOCwxNiBDMTgsMTYuMzU5IDE4LjEzMSwxNi42NzQgMTguMzU4LDE2Ljk1MiBMMjUsMzAuMjM2IEwyNSwzNSBMMzEsMzUgWiBNNCwyIEw5LDIgTDksNCBMNiw0IEw2LDQ0IEw5LDQ0IEw5LDQ2IEw0LDQ2IEw0LDIgWiBNMTYsNDIgTDQwLDQyIEw0MCw0MCBMMTYsNDAgTDE2LDQyIFogTTE2LDM4IEw0MCwzOCBMNDAsMzYgTDE2LDM2IEwxNiwzOCBaIE0xNiwxMiBMNDAsMTIgTDQwLDEwIEwxNiwxMCBMMTYsMTIgWiBNMTYsOCBMNDAsOCBMNDAsNiBMMTYsNiBMMTYsOCBaIE0xMyw0NCBMNDIsNDQgTDQyLDQgTDEzLDQgTDEzLDQ0IFogTTExLDQ2IEw0NCw0NiBMNDQsMiBMMTEsMiBMMTEsNDYgWiIgaWQ9Ikljb24tUmVzb3VyY2UvNDgvQVdTLUdsdWVfRGF0YS1DYXRhbG9nIiBmaWxsPSIjOEM0RkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>Data Catalog</b><small>テーブルの定義</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TdG9yYWdlL1Jlc19BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV9CdWNrZXRfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvU3RvcmFnZS9SZXNfQW1hem9uLVNpbXBsZS1TdG9yYWdlLVNlcnZpY2VfQnVja2V0XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNDAuNTAzOCwyNi4xNjAxIEw0MC43Mjc4LDI0LjQ5NDEgQzQyLjUxMTgsMjUuNTgxMSA0My4wNjI4LDI2LjIwOTEgNDMuMjIyOCwyNi40NzQxIEM0Mi43NDk4LDI2LjYxNzEgNDEuNzk0OCwyNi40OTExIDQwLjUwMzgsMjYuMTYwMSBMNDAuNTAzOCwyNi4xNjAxIFogTTIyLjgwMTgsMjAuMTExMSBDMjIuODAxOCwyMC4wNTgxIDIyLjg0NDgsMjAuMDE1MSAyMi44OTc4LDIwLjAxNTEgQzIyLjkxMjgsMjAuMDE1MSAyMi45MjM4LDIwLjAyNTEgMjIuOTM2OCwyMC4wMzIxIEwyMi44NjM4LDIwLjE3OTEgQzIyLjgzMDgsMjAuMTY5MSAyMi44MDE4LDIwLjE0OTEgMjIuODAxOCwyMC4xMTExIEwyMi44MDE4LDIwLjExMTEgWiBNMzYuNTEzOCw0MC43OTgxIEMzNi41MDc4LDQwLjg0MzEgMzYuNTA0OCw0MC44ODcxIDM2LjUwNDgsNDAuOTMxMSBDMzYuNTA0OCw0MS4wODYxIDM2LjEyNTgsNDEuNjc1MSAzNC40NDA4LDQyLjM0MDEgQzMzLjY4OTgsNDIuNjM3MSAzMi44MDI4LDQyLjkwMzEgMzEuODAyOCw0My4xMzMxIEMyOS4yMjc4LDQzLjcyOTEgMjYuMDYzOCw0NC4wNTcxIDIyLjg5NTgsNDQuMDU3MSBDMTQuNDI5OCw0NC4wNTcxIDkuMjg4OCw0MS44ODcxIDkuMjg4OCw0MC45MzExIEM5LjI4ODgsNDAuODg3MSA5LjI4NTgsNDAuODQzMSA5LjI3OTgsNDAuNzk4MSBMNS40NDA4LDEyLjI4NTEgQzUuNjg3OCwxMi40MjkxIDUuOTUyOCwxMi41NjYxIDYuMjMwOCwxMi43MDAxIEM2LjMwOTgsMTIuNzM4MSA2LjM5NTgsMTIuNzc0MSA2LjQ3NzgsMTIuODEyMSBDNi43MTc4LDEyLjkyMzEgNi45NjY4LDEzLjAzMDEgNy4yMjY4LDEzLjEzNDEgQzcuMzM4OCwxMy4xNzgxIDcuNDUxOCwxMy4yMjIxIDcuNTY2OCwxMy4yNjUxIEM3Ljg0MjgsMTMuMzY5MSA4LjEyNzgsMTMuNDY5MSA4LjQyMjgsMTMuNTY1MSBDOC41MDk4LDEzLjU5NDEgOC41OTI4LDEzLjYyNDEgOC42ODA4LDEzLjY1MTEgQzkuMDU5OCwxMy43NzAxIDkuNDUyOCwxMy44ODQxIDkuODU3OCwxMy45OTExIEM5Ljk3MDgsMTQuMDIxMSAxMC4wODc4LDE0LjA1MDEgMTAuMjAyOCwxNC4wNzgxIEMxMC41MTQ4LDE0LjE1ODEgMTAuODMyOCwxNC4yMzQxIDExLjE1NzgsMTQuMzA2MSBDMTEuMjk4OCwxNC4zMzgxIDExLjQzODgsMTQuMzY5MSAxMS41ODA4LDE0LjM5ODEgQzExLjk0NTgsMTQuNDc1MSAxMi4zMTg4LDE0LjU0OTEgMTIuNjk3OCwxNC42MTgxIEMxMi43Nzk4LDE0LjYzMzEgMTIuODU4OCwxNC42NDkxIDEyLjk0MTgsMTQuNjY0MSBDMTMuMzk5OCwxNC43NDQxIDEzLjg2ODgsMTQuODE4MSAxNC4zNDQ4LDE0Ljg4ODEgQzE0LjQ3ODgsMTQuOTA3MSAxNC42MTQ4LDE0LjkyNDEgMTQuNzUwOCwxNC45NDIxIEMxNS4xMTA4LDE0Ljk5MjEgMTUuNDc1OCwxNS4wMzgxIDE1Ljg0MzgsMTUuMDgxMSBDMTUuOTkzOCwxNS4wOTgxIDE2LjE0NDgsMTUuMTE2MSAxNi4yOTY4LDE1LjEzMzEgQzE2Ljc0MDgsMTUuMTgwMSAxNy4xODg4LDE1LjIyMzEgMTcuNjM5OCwxNS4yNjIxIEMxNy42OTI4LDE1LjI2NjEgMTcuNzQ2OCwxNS4yNzIxIDE3LjgwMTgsMTUuMjc2MSBDMTguMzA1OCwxNS4zMTcxIDE4LjgxMjgsMTUuMzUwMSAxOS4zMjA4LDE1LjM4MDEgQzE5LjQ2NTgsMTUuMzg4MSAxOS42MTA4LDE1LjM5NDEgMTkuNzU2OCwxNS40MDExIEMyMC4xNDA4LDE1LjQyMDEgMjAuNTI0OCwxNS40MzUxIDIwLjkwODgsMTUuNDQ4MSBDMjEuMDU5OCwxNS40NTMxIDIxLjIwODgsMTUuNDU4MSAyMS4zNTg4LDE1LjQ2MjEgQzIxLjg3MTgsMTUuNDczMSAyMi4zODQ4LDE1LjQ4MjEgMjIuODk1OCwxNS40ODIxIEMyMy40MDU4LDE1LjQ4MjEgMjMuOTE4OCwxNS40NzMxIDI0LjQzMTgsMTUuNDYyMSBDMjQuNTgxOCwxNS40NTgxIDI0LjczMjgsMTUuNDUzMSAyNC44ODI4LDE1LjQ0ODEgQzI1LjI2NzgsMTUuNDM1MSAyNS42NTA4LDE1LjQyMDEgMjYuMDMzOCwxNS40MDExIEMyNi4xODA4LDE1LjM5NDEgMjYuMzI1OCwxNS4zODgxIDI2LjQ3MTgsMTUuMzgwMSBDMjYuOTgwOCwxNS4zNTAxIDI3LjQ4NjgsMTUuMzE3MSAyNy45ODk4LDE1LjI3NjEgQzI4LjA0NTgsMTUuMjcxMSAyOC4xMDA4LDE1LjI2NTEgMjguMTU1OCwxNS4yNjIxIEMyOC42MDY4LDE1LjIyMzEgMjkuMDUxOCwxNS4xODAxIDI5LjQ5MzgsMTUuMTMzMSBDMjkuNjQ3OCwxNS4xMTYxIDI5Ljc5ODgsMTUuMDk4MSAyOS45NTA4LDE1LjA4MTEgQzMwLjMxNjgsMTUuMDM4MSAzMC42ODA4LDE0Ljk5MjEgMzEuMDM5OCwxNC45NDMxIEMzMS4xNzY4LDE0LjkyNTEgMzEuMzE0OCwxNC45MDcxIDMxLjQ0OTgsMTQuODg3MSBDMzEuOTI0OCwxNC44MTgxIDMyLjM5MjgsMTQuNzQ0MSAzMi44NTE4LDE0LjY2NDEgQzMyLjkzNDgsMTQuNjQ5MSAzMy4wMTU4LDE0LjYzMzEgMzMuMDk4OCwxNC42MTcxIEMzMy40NzY4LDE0LjU0OTEgMzMuODQ3OCwxNC40NzUxIDM0LjIxMjgsMTQuMzk4MSBDMzQuMzU1OCwxNC4zNjkxIDM0LjQ5NDgsMTQuMzM4MSAzNC42MzU4LDE0LjMwNjEgQzM0Ljk2MDgsMTQuMjMzMSAzNS4yNzg4LDE0LjE1NzEgMzUuNTkxOCwxNC4wNzgxIEMzNS43MDU4LDE0LjA0OTEgMzUuODIyOCwxNC4wMjExIDM1LjkzNTgsMTMuOTkyMSBDMzYuMzQxOCwxMy44ODQxIDM2LjczNDgsMTMuNzcwMSAzNy4xMTM4LDEzLjY1MTEgQzM3LjIwMDgsMTMuNjI0MSAzNy4yODI4LDEzLjU5NTEgMzcuMzY3OCwxMy41NjYxIEMzNy42NjQ4LDEzLjQ3MDEgMzcuOTUxOCwxMy4zNjkxIDM4LjIyOTgsMTMuMjY0MSBDMzguMzQyOCwxMy4yMjIxIDM4LjQ1NDgsMTMuMTc5MSAzOC41NjU4LDEzLjEzNTEgQzM4LjgyNzgsMTMuMDMwMSAzOS4wNzg4LDEyLjkyMjEgMzkuMzIxOCwxMi44MTAxIEMzOS40MDA4LDEyLjc3MzEgMzkuNDg0OCwxMi43MzgxIDM5LjU2MjgsMTIuNzAxMSBDMzkuODQwOCwxMi41NjcxIDQwLjEwNjgsMTIuNDI5MSA0MC4zNTM4LDEyLjI4NTEgTDM4LjU2MTgsMjUuNTkxMSBDMzQuOTI0OCwyNC40MjQxIDI5LjgxNjgsMjIuMzA3MSAyNC45ODE4LDIwLjAwODEgQzI0LjkyNjgsMTguOTAxMSAyNC4wMTc4LDE4LjAxNTEgMjIuODk3OCwxOC4wMTUxIEMyMS43NDE4LDE4LjAxNTEgMjAuODAxOCwxOC45NTYxIDIwLjgwMTgsMjAuMTExMSBDMjAuODAxOCwyMS4yNjYxIDIxLjc0MTgsMjIuMjA2MSAyMi44OTc4LDIyLjIwNjEgQzIzLjM1MTgsMjIuMjA2MSAyMy43Njk4LDIyLjA1NzEgMjQuMTEyOCwyMS44MTAxIEMyOC40NDQ4LDIzLjg4OTEgMzMuOTc1OCwyNi4zNDIxIDM4LjI5MjgsMjcuNTg4MSBMMzYuNTEzOCw0MC43OTgxIFogTTIyLjg5NTgsNC4wMDAxIEMzMy4zMTQ4LDQuMDAwMSA0MC42NTU4LDcuMjI4MSA0MC43OTE4LDkuMDIxMSBMNDAuNzY1OCw5LjIyOTEgQzQwLjc0NzgsOS4yOTExIDQwLjcwODgsOS4zNTQxIDQwLjY3NTgsOS40MTgxIEM0MC42NDg4LDkuNDcwMSA0MC42Mjg4LDkuNTIwMSA0MC41OTE4LDkuNTczMSBDNDAuNTQ3OCw5LjYzNTEgNDAuNDgyOCw5LjY5ODEgNDAuNDI1OCw5Ljc2MTEgQzQwLjM3NDgsOS44MTYxIDQwLjMzMTgsOS44NzExIDQwLjI3MDgsOS45MjcxIEM0MC4yMDI4LDkuOTg4MSA0MC4xMTU4LDEwLjA1MTEgNDAuMDM0OCwxMC4xMTMxIEMzOS45NTk4LDEwLjE3MTEgMzkuODkzOCwxMC4yMjgxIDM5LjgwNzgsMTAuMjg3MSBDMzkuNzE2OCwxMC4zNDcxIDM5LjYwNzgsMTAuNDA5MSAzOS41MDU4LDEwLjQ3MTEgQzM5LjQwNjgsMTAuNTMwMSAzOS4zMTU4LDEwLjU5MDEgMzkuMjA0OCwxMC42NDkxIEMzOS4wOTQ4LDEwLjcwOTEgMzguOTY1OCwxMC43NjcxIDM4Ljg0NDgsMTAuODI3MSBDMzguNzIwOCwxMC44ODgxIDM4LjYwNDgsMTAuOTQ4MSAzOC40Njg4LDExLjAwOTEgQzM4LjMzOTgsMTEuMDY2MSAzOC4xOTI4LDExLjEyMzEgMzguMDU0OCwxMS4xODAxIEMzNy45MDQ4LDExLjI0MDEgMzcuNzYzOCwxMS4zMDIxIDM3LjYwMzgsMTEuMzYxMSBDMzcuNDU1OCwxMS40MTcxIDM3LjI4OTgsMTEuNDcxMSAzNy4xMzI4LDExLjUyNTEgQzM2Ljk2MTgsMTEuNTg0MSAzNi43OTc4LDExLjY0NDEgMzYuNjE1OCwxMS43MDIxIEMzNi40NDY4LDExLjc1NjEgMzYuMjYwOCwxMS44MDYxIDM2LjA4MTgsMTEuODU5MSBDMzUuODkxOCwxMS45MTUxIDM1LjcwODgsMTEuOTcyMSAzNS41MDg4LDEyLjAyNjEgQzM1LjMxNjgsMTIuMDc4MSAzNS4xMDk4LDEyLjEyNjEgMzQuOTA5OCwxMi4xNzYxIEMzNC43MDI4LDEyLjIyNzEgMzQuNTAyOCwxMi4yODAxIDM0LjI4NTgsMTIuMzMwMSBDMzQuMDY5OCwxMi4zNzkxIDMzLjgzNzgsMTIuNDI0MSAzMy42MTE4LDEyLjQ3MTEgQzMzLjM5MzgsMTIuNTE2MSAzMy4xODE4LDEyLjU2NDEgMzIuOTUzOCwxMi42MDcxIEMzMi43MTM4LDEyLjY1MzEgMzIuNDU2OCwxMi42OTQxIDMyLjIwNjgsMTIuNzM3MSBDMzEuOTc2OCwxMi43NzYxIDMxLjc1MzgsMTIuODE4MSAzMS41MTQ4LDEyLjg1NTEgQzMxLjI1NDgsMTIuODk1MSAzMC45Nzg4LDEyLjkzMTEgMzAuNzA4OCwxMi45NjgxIEMzMC40NjQ4LDEzLjAwMTEgMzAuMjI2OCwxMy4wMzgxIDI5Ljk3NDgsMTMuMDY4MSBDMjkuNjgxOCwxMy4xMDQxIDI5LjM3MjgsMTMuMTM0MSAyOS4wNjk4LDEzLjE2NTEgQzI4LjgyNTgsMTMuMTkxMSAyOC41ODk4LDEzLjIyMDEgMjguMzM5OCwxMy4yNDIxIEMyOC4wMDM4LDEzLjI3MzEgMjcuNjUxOCwxMy4yOTYxIDI3LjMwNTgsMTMuMzIwMSBDMjcuMDcyOCwxMy4zMzgxIDI2Ljg0NzgsMTMuMzU4MSAyNi42MDk4LDEzLjM3MzEgQzI2LjIzMDgsMTMuMzk1MSAyNS44MzM4LDEzLjQwOTEgMjUuNDQwOCwxMy40MjYxIEMyNS4yMjQ4LDEzLjQzNDEgMjUuMDE0OCwxMy40NDcxIDI0Ljc5MzgsMTMuNDU0MSBDMjQuMTc0OCwxMy40NzIxIDIzLjU0MTgsMTMuNDgyMSAyMi44OTU4LDEzLjQ4MjEgQzIyLjI0OTgsMTMuNDgyMSAyMS42MTY4LDEzLjQ3MjEgMjAuOTk2OCwxMy40NTQxIEMyMC43NzQ4LDEzLjQ0NzEgMjAuNTYyOCwxMy40MzMxIDIwLjM0MjgsMTMuNDI1MSBDMTkuOTUyOCwxMy40MDkxIDE5LjU1OTgsMTMuMzk1MSAxOS4xODE4LDEzLjM3MzEgQzE4LjkzMTgsMTMuMzU3MSAxOC42OTM4LDEzLjMzNjEgMTguNDQ4OCwxMy4zMTgxIEMxOC4xMTU4LDEzLjI5NDEgMTcuNzc1OCwxMy4yNzIxIDE3LjQ1MjgsMTMuMjQyMSBDMTcuMjAxOCwxMy4yMjAxIDE2Ljk2NTgsMTMuMTkwMSAxNi43MjA4LDEzLjE2NTEgQzE2LjQxNzgsMTMuMTM0MSAxNi4xMDg4LDEzLjEwNDEgMTUuODE2OCwxMy4wNjgxIEMxNS41NjY4LDEzLjAzODEgMTUuMzI5OCwxMy4wMDIxIDE1LjA4NjgsMTIuOTY4MSBDMTQuODE2OCwxMi45MzExIDE0LjUzODgsMTIuODk2MSAxNC4yNzc4LDEyLjg1NTEgQzE0LjAyOTgsMTIuODE3MSAxMy43OTc4LDEyLjc3MzEgMTMuNTU4OCwxMi43MzIxIEMxMy4zMTc4LDEyLjY5MDEgMTMuMDcwOCwxMi42NTExIDEyLjgzOTgsMTIuNjA3MSBDMTIuNjA3OCwxMi41NjMxIDEyLjM5MjgsMTIuNTE1MSAxMi4xNjg4LDEyLjQ2OTEgQzExLjk0NjgsMTIuNDIyMSAxMS43MTg4LDEyLjM3ODEgMTEuNTA1OCwxMi4zMjkxIEMxMS4yODk4LDEyLjI4MDEgMTEuMDkwOCwxMi4yMjcxIDEwLjg4MzgsMTIuMTc2MSBDMTAuNjgzOCwxMi4xMjYxIDEwLjQ3NTgsMTIuMDc4MSAxMC4yODQ4LDEyLjAyNjEgQzEwLjA4MTgsMTEuOTcyMSA5Ljg5NjgsMTEuOTE0MSA5LjcwMzgsMTEuODU3MSBDOS41Mjc4LDExLjgwNjEgOS4zNDQ4LDExLjc1NTEgOS4xNzc4LDExLjcwMjEgQzguOTkyOCwxMS42NDMxIDguODI2OCwxMS41ODMxIDguNjUzOCwxMS41MjIxIEM4LjQ5ODgsMTEuNDY5MSA4LjMzNTgsMTEuNDE2MSA4LjE5MDgsMTEuMzYxMSBDOC4wMjg4LDExLjMwMjEgNy44ODc4LDExLjIzOTEgNy43Mzc4LDExLjE3OTEgQzcuNTk5OCwxMS4xMjIxIDcuNDUyOCwxMS4wNjUxIDcuMzI0OCwxMS4wMDkxIEM3LjE5MDgsMTAuOTQ4MSA3LjA3MzgsMTAuODg4MSA2Ljk0OTgsMTAuODI3MSBDNi44Mjg4LDEwLjc2NzEgNi42OTg4LDEwLjcwOTEgNi41ODg4LDEwLjY0ODEgQzYuNDc4OCwxMC41ODkxIDYuMzg2OCwxMC41MjkxIDYuMjg2OCwxMC40NjkxIEM2LjE4NTgsMTAuNDA4MSA2LjA3NjgsMTAuMzQ3MSA1Ljk4NjgsMTAuMjg3MSBDNS44OTk4LDEwLjIyNzEgNS44MzE4LDEwLjE2OTEgNS43NTU4LDEwLjExMDEgQzUuNjc2OCwxMC4wNDkxIDUuNTkwOCw5Ljk4NzEgNS41MjQ4LDkuOTI3MSBDNS40NjE4LDkuODcwMSA1LjQxNzgsOS44MTMxIDUuMzY1OCw5Ljc1ODEgQzUuMzA5OCw5LjY5NjEgNS4yNDY4LDkuNjM0MSA1LjIwMjgsOS41NzMxIEM1LjE2NDgsOS41MTkxIDUuMTQ1OCw5LjQ2NzEgNS4xMTc4LDkuNDEzMSBDNS4wODU4LDkuMzUxMSA1LjA0NjgsOS4yODkxIDUuMDI5OCw5LjIyOTEgTDUuMDAxOCw5LjAyMDEgQzUuMTQwOCw3LjIyNzEgMTIuNDc5OCw0LjAwMDEgMjIuODk1OCw0LjAwMDEgTDIyLjg5NTgsNC4wMDAxIFogTTQ1LjI1NDgsMjYuMjU3MSBDNDUuMDQxOCwyNS4xMDcxIDQzLjcxNjgsMjMuODg5MSA0MS4wMTc4LDIyLjM0NzEgTDQyLjczMzgsOS41OTUxIEw0Mi43MzM4LDkuNTkxMSBMNDIuNzMzOCw5LjU5MDEgTDQyLjc4NDgsOS4yMDAxIEM0Mi43OTA4LDkuMTU3MSA0Mi43OTM4LDkuMTE0MSA0Mi43OTM4LDkuMDcxMSBDNDIuNzkzOCw0LjkwNDEgMzIuMzA3OCwyLjAwMDEgMjIuODk1OCwyLjAwMDEgQzEzLjQ4NDgsMi4wMDAxIDIuOTk5OCw0LjkwNDEgMi45OTk4LDkuMDcxMSBDMi45OTk4LDkuMTE1MSAzLjAwMjgsOS4xNTkxIDMuMDA4OCw5LjIwMzEgTDMuMDYwOCw5LjU5MzEgTDMuMDYwOCw5LjU5NTEgTDcuMjg5OCw0MS4wMDkxIEM3LjQyMDgsNDQuNjg1MSAxNi45MDI4LDQ2LjA1NzEgMjIuODk1OCw0Ni4wNTcxIEMyNi4yMTA4LDQ2LjA1NzEgMjkuNTMzOCw0NS43MTExIDMyLjI1MjgsNDUuMDgyMSBDMzMuMzQ3OCw0NC44MzAxIDM0LjMzMDgsNDQuNTMzMSAzNS4xNzQ4LDQ0LjIwMDEgQzM3LjM0MDgsNDMuMzQ1MSAzOC40NTk4LDQyLjI3MTEgMzguNTAzOCw0MS4wMDkxIEw0MC4yNDQ4LDI4LjA4MDEgQzQxLjE5NjgsMjguMjgyMSA0Mi4wNjE4LDI4LjQwNTEgNDIuNzgwOCwyOC40MDUxIEM0My43NDk4LDI4LjQwNTEgNDQuNDc0OCwyOC4yMDAxIDQ0Ljg2NjgsMjcuNzMyMSBDNDUuMjE2OCwyNy4zMTYxIDQ1LjM1NDgsMjYuNzkyMSA0NS4yNTQ4LDI2LjI1NzEgTDQ1LjI1NDgsMjYuMjU3MSBaIiBpZD0iQVdTLUFtYXpvbi1TaW1wbGUtU3RvcmFnZV9CdWNrZXRfUmVzb3VyY2UtSWNvbl9saWdodC1iZyIgZmlsbD0iIzdBQTExNiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>S3 のデータ</b><small>ログなどのファイル</small></div>
+        </div>
+      </div>
+      <figcaption>Athena が持つのは計算の部分だけ。データは S3、読み方は Data Catalog にある。ログを読む外部テーブルなら、消しても元のファイルは残る（Iceberg 形式のテーブルは、消すとデータも削除される）。</figcaption>
+    </figure>
+    <p>Athena は問い合わせのたびに S3 のファイルを読む。索引を作っておくわけではないので、条件を工夫しなければ全部のファイルを読むことになる。読む量によって待ち時間も料金も変わる。</p>
+    <p>そこで、日付などでパーティションを切る。<code>WHERE</code> で日付を指定すれば、その日のファイルだけを読む。さらに圧縮し、Parquet などの列指向の形式にすると、読む量はもっと減る。新しい日付のパーティションは登録が要るが、パーティション射影を使えば、日付の範囲などの設定から計算させられる。</p>
+  
+    <h4>主な機能</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機能</th><th>できること</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">いろいろな形式の読み取り</th><td>CSV、JSON、Parquet、ORC、Avro などのファイルを、変換せずに読む</td></tr>
+      <tr><th scope="row">暗号化されたデータの照会</th><td>KMS キーなどで暗号化された S3 のデータも、権限があれば調べられる</td></tr>
+      <tr><th scope="row">フェデレーテッドクエリ</th><td>Lambda のコネクタを通して、S3 の外にあるデータベースなどのデータも SQL で調べる</td></tr>
+      <tr><th scope="row">ワークグループの制限</th><td>クエリ 1 つが読む量に上限を設け、超えたら取り消す。グループ全体の合計にもしきい値を置けるが、こちらは通知だけで、クエリは止まらない</td></tr>
+      <tr><th scope="row">外部ツールとの接続</th><td>JDBC や ODBC で、BI ツールから問い合わせる</td></tr>
+      <tr><th scope="row">Apache Spark</th><td>SQL では書きにくい処理を、Spark のプログラムで行う</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>使うときに知っておくこと</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>内容</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">権限</th><td>Athena を使う権限だけでは足りない。照会する人に S3 のデータを読む権限も要る</td></tr>
+      <tr><th scope="row">バケットポリシーとの関係</th><td>Athena が S3 を読む要求は、利用者の IP アドレスや VPC からは届かない。そのため、この要求は <code>aws:SourceIp</code> や <code>aws:SourceVpc</code> の条件では制御できない</td></tr>
+      <tr><th scope="row">結果の置き場</th><td>結果もデータである。自分の S3 バケットに置くなら、そのバケットの権限と保存期間も決める。Athena に管理させると、24 時間で消える</td></tr>
+      <tr><th scope="row">料金の考え方</th><td>Athena エンジンバージョン 3 の SQL では、基本は読んだデータの量で決まり、クエリを実行しない間はかからない。処理能力を予約する方式では予約した量と時間で決まる。S3 の料金は別</td></tr>
+      <tr><th scope="row">無料になるもの</th><td>テーブルの作成などの定義の操作と、失敗したクエリ。途中で取り消したクエリは読んだ分だけかかる</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>できないこと</h4>
+    <ul>
+      <li>ログが届いたそばから監視して知らせる用途には向かない。問い合わせを実行したときに、はじめて読む。</li>
+      <li>S3 のファイルを集めたり、ためたりはしない。ログを S3 に届けるのは各サービスの設定である。</li>
+      <li>多数の大きなテーブルを何度も結合する定型のレポートには、データウェアハウスの Redshift が向く。</li>
+    </ul>
+  
+    <p class="src"><a href="https://docs.aws.amazon.com/athena/latest/ug/what-is.html">What is Amazon Athena?</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/when-should-i-use-ate.html">When should I use Athena?</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/creating-tables.html">Create tables in Athena</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/partitions.html">Partition your data</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/workgroups-manage-queries-control-costs.html">Use workgroups to control query access and costs</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/s3-permissions.html">Control access to Amazon S3 from Athena</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/duckdb-query-results-storage.html">Choose where query results are stored</a>、<a href="https://aws.amazon.com/athena/pricing/">Amazon Athena pricing</a>、<a href="https://aws.amazon.com/athena/faqs/">Amazon Athena FAQs</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/workgroups-setting-control-limits-cloudwatch.html">Configure per-query and per-workgroup data usage controls</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/drop-table.html">DROP TABLE</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/querying-iceberg-drop-table.html">DROP TABLE (Iceberg)</a>（確認 2026-12-28）</p>
+  </section>
+  
+  <section class="topic guide" id="guide-lakehouse-glue" data-note="glue-basics">
+    <h3>AWS Glue を理解する</h3>
+    <p class="gist">データの在りかと形を記録し、分析しやすい形に作り変える処理（ETL）を、サーバーを持たずに動かすサービス。</p>
+  
+    <h4>何のためのサービスか</h4>
+    <p>売上は RDS に、アクセスログは S3 に CSV で、在庫は別のデータベースにある。合わせて分析するには、どこに何があるかを調べ、列の名前や型をそろえ、重複を除き、読みやすい形式で 1 か所に置く必要がある。この準備のために処理のサーバーを用意し続けるのは手間がかかる。</p>
+    <p>Glue はこの準備を 2 つに分けて受け持つ。1 つはデータの在りかと列の定義を記録する目録（Data Catalog）。もう 1 つはデータを読んで変換して書き出すジョブ。どちらもサーバーレスで、ジョブは動いた分だけ課金される。</p>
+  
+    <h4>部品と用語</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>用語</th><th>何を指すか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Data Catalog</th><td>表の定義の目録。アカウントとリージョンごとに 1 つある。入るのは定義だけで、データは元の場所に残る</td></tr>
+      <tr><th scope="row">データベース・テーブル</th><td>データベースは表をまとめる入れ物。テーブルには、列の名前と型、データの場所、形式が書いてある</td></tr>
+      <tr><th scope="row">クローラー</th><td>データを見て回り、形式と列を推定して、テーブルを作ったり更新したりする。推定に使う規則を分類子という</td></tr>
+      <tr><th scope="row">接続</th><td>データベースなどにつなぐための情報。接続先やネットワークの設定を入れておく</td></tr>
+      <tr><th scope="row">ジョブ</th><td>データを読み、変換し、書き出す処理。Apache Spark（Python か Scala で書く）か、Python シェルで動かす</td></tr>
+      <tr><th scope="row">トリガー・ワークフロー</th><td>トリガーは時刻やほかのジョブの終わりをきっかけに処理を始める。ワークフローはクローラーとジョブを順につなぐ</td></tr>
+      <tr><th scope="row">DPU</th><td>処理能力の単位。1 DPU は 4 vCPU とメモリ 16 GB</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>しくみ</h4>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="group"><span class="group-label">元のデータ</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tUkRTXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1SRFNfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9EYXRhYmFzZSIgZmlsbD0iI0M5MjVEMSI+CiAgICAgICAgICAgIDxyZWN0IGlkPSJSZWN0YW5nbGUiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PC9yZWN0PgogICAgICAgIDwvZz4KICAgICAgICA8cGF0aCBkPSJNNTQsMTEgTDU0LDE5IEw1MiwxOSBMNTIsMTMuNDE0IEw0NS43MDcsMTkuNzA3IEw0NC4yOTMsMTguMjkzIEw1MC41ODYsMTIgTDQ1LjEyNSwxMiBMNDUuMTI1LDEwIEw1MywxMCBDNTMuNTUzLDEwIDU0LDEwLjQ0OCA1NCwxMSBMNTQsMTEgWiBNMTIsMTguODc1IEwxMCwxOC44NzUgTDEwLDExIEMxMCwxMC40NDggMTAuNDQ3LDEwIDExLDEwIEwxOSwxMCBMMTksMTIgTDEzLjQxNCwxMiBMMTkuNzA3LDE4LjI5MyBMMTguMjkzLDE5LjcwNyBMMTIsMTMuNDE0IEwxMiwxOC44NzUgWiBNMTkuNzA3LDQ1LjcwNyBMMTMuNDE0LDUyIEwxOC44NzUsNTIgTDE4Ljg3NSw1NCBMMTEsNTQgQzEwLjQ0Nyw1NCAxMCw1My41NTIgMTAsNTMgTDEwLDQ1IEwxMiw0NSBMMTIsNTAuNTg2IEwxOC4yOTMsNDQuMjkzIEwxOS43MDcsNDUuNzA3IFogTTUxLjUsMzEuNzgxIEM1MS41LDI5LjM1MiA0OC42MzQsMjYuOTMyIDQzLjgzMywyNS4zMDcgTDQ0LjQ3NCwyMy40MTMgQzUwLjIxLDI1LjM1NCA1My41LDI4LjQwNCA1My41LDMxLjc4MSBDNTMuNSwzNS4xNTggNTAuMjEsMzguMjA4IDQ0LjQ3NCw0MC4xNSBMNDMuODMzLDM4LjI1NSBDNDguNjM0LDM2LjYzMSA1MS41LDM0LjIxIDUxLjUsMzEuNzgxIEw1MS41LDMxLjc4MSBaIE0xMi41NDMsMzEuNzgxIEMxMi41NDMsMzQuMTA1IDE1LjIyNCwzNi40NiAxOS43MTUsMzguMDgxIEwxOS4wMzUsMzkuOTYxIEMxMy42MzksMzguMDE0IDEwLjU0MywzNS4wMzMgMTAuNTQzLDMxLjc4MSBDMTAuNTQzLDI4LjUzIDEzLjYzOSwyNS41NDggMTkuMDM1LDIzLjYwMSBMMTkuNzE1LDI1LjQ4MiBDMTUuMjI0LDI3LjEwMyAxMi41NDMsMjkuNDU4IDEyLjU0MywzMS43ODEgTDEyLjU0MywzMS43ODEgWiBNNTIsNDUuMTI1IEw1NCw0NS4xMjUgTDU0LDUzIEM1NCw1My41NTIgNTMuNTUzLDU0IDUzLDU0IEw0NSw1NCBMNDUsNTIgTDUwLjU4Niw1MiBMNDQuMjkzLDQ1LjcwNyBMNDUuNzA3LDQ0LjI5MyBMNTIsNTAuNTg2IEw1Miw0NS4xMjUgWiBNMzIuMDIyLDMxLjQwMiBDMjYuOTk5LDMxLjQwMiAyNC4xMjYsMzAuMDU5IDI0LDI5LjQ4MyBMMjQsMjYuMjU3IEMyNi4xNTksMjcuMjY2IDI5LjYwOSwyNy41OTMgMzIsMjcuNTkzIEMzNC4zOTEsMjcuNTkzIDM3Ljg0MSwyNy4yNjYgNDAsMjYuMjU3IEw0MCwyOS40ODMgQzM5Ljg5NCwzMC4wNTcgMzcuMDUxLDMxLjQwMiAzMi4wMjIsMzEuNDAyIEwzMi4wMjIsMzEuNDAyIFogTTMyLjAyMiwzNy4xMyBDMjYuOTk5LDM3LjEzIDI0LjEyNiwzNS43ODYgMjQsMzUuMjEgTDI0LDMxLjk1NiBDMjUuOTUzLDMyLjkzNyAyOS4wNTUsMzMuNDAyIDMyLjAyMiwzMy40MDIgQzM0Ljk3MywzMy40MDIgMzguMDU1LDMyLjkzOCA0MCwzMS45NiBMNDAsMzUuMjEgQzM5Ljg5NCwzNS43ODUgMzcuMDUyLDM3LjEzIDMyLjAyMiwzNy4xMyBMMzIuMDIyLDM3LjEzIFogTTMyLDQyLjI2OCBDMjYuOTUsNDIuMjY4IDI0LjEwNCw0MC45MTcgMjQsNDAuMzQ2IEwyNCwzNy42ODMgQzI1Ljk1MywzOC42NjUgMjkuMDU1LDM5LjEzIDMyLjAyMiwzOS4xMyBDMzQuOTczLDM5LjEzIDM4LjA1NSwzOC42NjYgNDAsMzcuNjg3IEw0MCw0MC4zNDIgQzM5Ljg5Niw0MC45MTcgMzcuMDUsNDIuMjY4IDMyLDQyLjI2OCBMMzIsNDIuMjY4IFogTTMyLDIyLjE5MyBDMzYuOTcxLDIyLjE5MyAzOS42NDIsMjMuMzcgMzkuOTgyLDIzLjg5NCBDMzkuNjQyLDI0LjQxNyAzNi45NzEsMjUuNTkzIDMyLDI1LjU5MyBDMjYuOTA5LDI1LjU5MyAyNC4yMzMsMjQuMzYxIDI0LDIzLjk0OSBMMjQsMjMuOTMgQzI0LjIzMywyMy40MjYgMjYuOTA5LDIyLjE5MyAzMiwyMi4xOTMgTDMyLDIyLjE5MyBaIE0zMiwyMC4xOTMgQzI4LjI4NiwyMC4xOTMgMjIsMjAuOTczIDIyLDIzLjg5NCBMMjIsNDAuMzQ2IEMyMiw0My4wNDEgMjcuMTg0LDQ0LjI2OCAzMiw0NC4yNjggQzM2LjgxNiw0NC4yNjggNDIsNDMuMDQxIDQyLDQwLjM0NiBMNDIsMjMuODk0IEM0MiwyMC45NzMgMzUuNzE0LDIwLjE5MyAzMiwyMC4xOTMgTDMyLDIwLjE5MyBaIiBpZD0iQW1hem9uLVJEU19JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>RDS</b><small>売上の表</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TdG9yYWdlL1Jlc19BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV9CdWNrZXRfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvU3RvcmFnZS9SZXNfQW1hem9uLVNpbXBsZS1TdG9yYWdlLVNlcnZpY2VfQnVja2V0XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNDAuNTAzOCwyNi4xNjAxIEw0MC43Mjc4LDI0LjQ5NDEgQzQyLjUxMTgsMjUuNTgxMSA0My4wNjI4LDI2LjIwOTEgNDMuMjIyOCwyNi40NzQxIEM0Mi43NDk4LDI2LjYxNzEgNDEuNzk0OCwyNi40OTExIDQwLjUwMzgsMjYuMTYwMSBMNDAuNTAzOCwyNi4xNjAxIFogTTIyLjgwMTgsMjAuMTExMSBDMjIuODAxOCwyMC4wNTgxIDIyLjg0NDgsMjAuMDE1MSAyMi44OTc4LDIwLjAxNTEgQzIyLjkxMjgsMjAuMDE1MSAyMi45MjM4LDIwLjAyNTEgMjIuOTM2OCwyMC4wMzIxIEwyMi44NjM4LDIwLjE3OTEgQzIyLjgzMDgsMjAuMTY5MSAyMi44MDE4LDIwLjE0OTEgMjIuODAxOCwyMC4xMTExIEwyMi44MDE4LDIwLjExMTEgWiBNMzYuNTEzOCw0MC43OTgxIEMzNi41MDc4LDQwLjg0MzEgMzYuNTA0OCw0MC44ODcxIDM2LjUwNDgsNDAuOTMxMSBDMzYuNTA0OCw0MS4wODYxIDM2LjEyNTgsNDEuNjc1MSAzNC40NDA4LDQyLjM0MDEgQzMzLjY4OTgsNDIuNjM3MSAzMi44MDI4LDQyLjkwMzEgMzEuODAyOCw0My4xMzMxIEMyOS4yMjc4LDQzLjcyOTEgMjYuMDYzOCw0NC4wNTcxIDIyLjg5NTgsNDQuMDU3MSBDMTQuNDI5OCw0NC4wNTcxIDkuMjg4OCw0MS44ODcxIDkuMjg4OCw0MC45MzExIEM5LjI4ODgsNDAuODg3MSA5LjI4NTgsNDAuODQzMSA5LjI3OTgsNDAuNzk4MSBMNS40NDA4LDEyLjI4NTEgQzUuNjg3OCwxMi40MjkxIDUuOTUyOCwxMi41NjYxIDYuMjMwOCwxMi43MDAxIEM2LjMwOTgsMTIuNzM4MSA2LjM5NTgsMTIuNzc0MSA2LjQ3NzgsMTIuODEyMSBDNi43MTc4LDEyLjkyMzEgNi45NjY4LDEzLjAzMDEgNy4yMjY4LDEzLjEzNDEgQzcuMzM4OCwxMy4xNzgxIDcuNDUxOCwxMy4yMjIxIDcuNTY2OCwxMy4yNjUxIEM3Ljg0MjgsMTMuMzY5MSA4LjEyNzgsMTMuNDY5MSA4LjQyMjgsMTMuNTY1MSBDOC41MDk4LDEzLjU5NDEgOC41OTI4LDEzLjYyNDEgOC42ODA4LDEzLjY1MTEgQzkuMDU5OCwxMy43NzAxIDkuNDUyOCwxMy44ODQxIDkuODU3OCwxMy45OTExIEM5Ljk3MDgsMTQuMDIxMSAxMC4wODc4LDE0LjA1MDEgMTAuMjAyOCwxNC4wNzgxIEMxMC41MTQ4LDE0LjE1ODEgMTAuODMyOCwxNC4yMzQxIDExLjE1NzgsMTQuMzA2MSBDMTEuMjk4OCwxNC4zMzgxIDExLjQzODgsMTQuMzY5MSAxMS41ODA4LDE0LjM5ODEgQzExLjk0NTgsMTQuNDc1MSAxMi4zMTg4LDE0LjU0OTEgMTIuNjk3OCwxNC42MTgxIEMxMi43Nzk4LDE0LjYzMzEgMTIuODU4OCwxNC42NDkxIDEyLjk0MTgsMTQuNjY0MSBDMTMuMzk5OCwxNC43NDQxIDEzLjg2ODgsMTQuODE4MSAxNC4zNDQ4LDE0Ljg4ODEgQzE0LjQ3ODgsMTQuOTA3MSAxNC42MTQ4LDE0LjkyNDEgMTQuNzUwOCwxNC45NDIxIEMxNS4xMTA4LDE0Ljk5MjEgMTUuNDc1OCwxNS4wMzgxIDE1Ljg0MzgsMTUuMDgxMSBDMTUuOTkzOCwxNS4wOTgxIDE2LjE0NDgsMTUuMTE2MSAxNi4yOTY4LDE1LjEzMzEgQzE2Ljc0MDgsMTUuMTgwMSAxNy4xODg4LDE1LjIyMzEgMTcuNjM5OCwxNS4yNjIxIEMxNy42OTI4LDE1LjI2NjEgMTcuNzQ2OCwxNS4yNzIxIDE3LjgwMTgsMTUuMjc2MSBDMTguMzA1OCwxNS4zMTcxIDE4LjgxMjgsMTUuMzUwMSAxOS4zMjA4LDE1LjM4MDEgQzE5LjQ2NTgsMTUuMzg4MSAxOS42MTA4LDE1LjM5NDEgMTkuNzU2OCwxNS40MDExIEMyMC4xNDA4LDE1LjQyMDEgMjAuNTI0OCwxNS40MzUxIDIwLjkwODgsMTUuNDQ4MSBDMjEuMDU5OCwxNS40NTMxIDIxLjIwODgsMTUuNDU4MSAyMS4zNTg4LDE1LjQ2MjEgQzIxLjg3MTgsMTUuNDczMSAyMi4zODQ4LDE1LjQ4MjEgMjIuODk1OCwxNS40ODIxIEMyMy40MDU4LDE1LjQ4MjEgMjMuOTE4OCwxNS40NzMxIDI0LjQzMTgsMTUuNDYyMSBDMjQuNTgxOCwxNS40NTgxIDI0LjczMjgsMTUuNDUzMSAyNC44ODI4LDE1LjQ0ODEgQzI1LjI2NzgsMTUuNDM1MSAyNS42NTA4LDE1LjQyMDEgMjYuMDMzOCwxNS40MDExIEMyNi4xODA4LDE1LjM5NDEgMjYuMzI1OCwxNS4zODgxIDI2LjQ3MTgsMTUuMzgwMSBDMjYuOTgwOCwxNS4zNTAxIDI3LjQ4NjgsMTUuMzE3MSAyNy45ODk4LDE1LjI3NjEgQzI4LjA0NTgsMTUuMjcxMSAyOC4xMDA4LDE1LjI2NTEgMjguMTU1OCwxNS4yNjIxIEMyOC42MDY4LDE1LjIyMzEgMjkuMDUxOCwxNS4xODAxIDI5LjQ5MzgsMTUuMTMzMSBDMjkuNjQ3OCwxNS4xMTYxIDI5Ljc5ODgsMTUuMDk4MSAyOS45NTA4LDE1LjA4MTEgQzMwLjMxNjgsMTUuMDM4MSAzMC42ODA4LDE0Ljk5MjEgMzEuMDM5OCwxNC45NDMxIEMzMS4xNzY4LDE0LjkyNTEgMzEuMzE0OCwxNC45MDcxIDMxLjQ0OTgsMTQuODg3MSBDMzEuOTI0OCwxNC44MTgxIDMyLjM5MjgsMTQuNzQ0MSAzMi44NTE4LDE0LjY2NDEgQzMyLjkzNDgsMTQuNjQ5MSAzMy4wMTU4LDE0LjYzMzEgMzMuMDk4OCwxNC42MTcxIEMzMy40NzY4LDE0LjU0OTEgMzMuODQ3OCwxNC40NzUxIDM0LjIxMjgsMTQuMzk4MSBDMzQuMzU1OCwxNC4zNjkxIDM0LjQ5NDgsMTQuMzM4MSAzNC42MzU4LDE0LjMwNjEgQzM0Ljk2MDgsMTQuMjMzMSAzNS4yNzg4LDE0LjE1NzEgMzUuNTkxOCwxNC4wNzgxIEMzNS43MDU4LDE0LjA0OTEgMzUuODIyOCwxNC4wMjExIDM1LjkzNTgsMTMuOTkyMSBDMzYuMzQxOCwxMy44ODQxIDM2LjczNDgsMTMuNzcwMSAzNy4xMTM4LDEzLjY1MTEgQzM3LjIwMDgsMTMuNjI0MSAzNy4yODI4LDEzLjU5NTEgMzcuMzY3OCwxMy41NjYxIEMzNy42NjQ4LDEzLjQ3MDEgMzcuOTUxOCwxMy4zNjkxIDM4LjIyOTgsMTMuMjY0MSBDMzguMzQyOCwxMy4yMjIxIDM4LjQ1NDgsMTMuMTc5MSAzOC41NjU4LDEzLjEzNTEgQzM4LjgyNzgsMTMuMDMwMSAzOS4wNzg4LDEyLjkyMjEgMzkuMzIxOCwxMi44MTAxIEMzOS40MDA4LDEyLjc3MzEgMzkuNDg0OCwxMi43MzgxIDM5LjU2MjgsMTIuNzAxMSBDMzkuODQwOCwxMi41NjcxIDQwLjEwNjgsMTIuNDI5MSA0MC4zNTM4LDEyLjI4NTEgTDM4LjU2MTgsMjUuNTkxMSBDMzQuOTI0OCwyNC40MjQxIDI5LjgxNjgsMjIuMzA3MSAyNC45ODE4LDIwLjAwODEgQzI0LjkyNjgsMTguOTAxMSAyNC4wMTc4LDE4LjAxNTEgMjIuODk3OCwxOC4wMTUxIEMyMS43NDE4LDE4LjAxNTEgMjAuODAxOCwxOC45NTYxIDIwLjgwMTgsMjAuMTExMSBDMjAuODAxOCwyMS4yNjYxIDIxLjc0MTgsMjIuMjA2MSAyMi44OTc4LDIyLjIwNjEgQzIzLjM1MTgsMjIuMjA2MSAyMy43Njk4LDIyLjA1NzEgMjQuMTEyOCwyMS44MTAxIEMyOC40NDQ4LDIzLjg4OTEgMzMuOTc1OCwyNi4zNDIxIDM4LjI5MjgsMjcuNTg4MSBMMzYuNTEzOCw0MC43OTgxIFogTTIyLjg5NTgsNC4wMDAxIEMzMy4zMTQ4LDQuMDAwMSA0MC42NTU4LDcuMjI4MSA0MC43OTE4LDkuMDIxMSBMNDAuNzY1OCw5LjIyOTEgQzQwLjc0NzgsOS4yOTExIDQwLjcwODgsOS4zNTQxIDQwLjY3NTgsOS40MTgxIEM0MC42NDg4LDkuNDcwMSA0MC42Mjg4LDkuNTIwMSA0MC41OTE4LDkuNTczMSBDNDAuNTQ3OCw5LjYzNTEgNDAuNDgyOCw5LjY5ODEgNDAuNDI1OCw5Ljc2MTEgQzQwLjM3NDgsOS44MTYxIDQwLjMzMTgsOS44NzExIDQwLjI3MDgsOS45MjcxIEM0MC4yMDI4LDkuOTg4MSA0MC4xMTU4LDEwLjA1MTEgNDAuMDM0OCwxMC4xMTMxIEMzOS45NTk4LDEwLjE3MTEgMzkuODkzOCwxMC4yMjgxIDM5LjgwNzgsMTAuMjg3MSBDMzkuNzE2OCwxMC4zNDcxIDM5LjYwNzgsMTAuNDA5MSAzOS41MDU4LDEwLjQ3MTEgQzM5LjQwNjgsMTAuNTMwMSAzOS4zMTU4LDEwLjU5MDEgMzkuMjA0OCwxMC42NDkxIEMzOS4wOTQ4LDEwLjcwOTEgMzguOTY1OCwxMC43NjcxIDM4Ljg0NDgsMTAuODI3MSBDMzguNzIwOCwxMC44ODgxIDM4LjYwNDgsMTAuOTQ4MSAzOC40Njg4LDExLjAwOTEgQzM4LjMzOTgsMTEuMDY2MSAzOC4xOTI4LDExLjEyMzEgMzguMDU0OCwxMS4xODAxIEMzNy45MDQ4LDExLjI0MDEgMzcuNzYzOCwxMS4zMDIxIDM3LjYwMzgsMTEuMzYxMSBDMzcuNDU1OCwxMS40MTcxIDM3LjI4OTgsMTEuNDcxMSAzNy4xMzI4LDExLjUyNTEgQzM2Ljk2MTgsMTEuNTg0MSAzNi43OTc4LDExLjY0NDEgMzYuNjE1OCwxMS43MDIxIEMzNi40NDY4LDExLjc1NjEgMzYuMjYwOCwxMS44MDYxIDM2LjA4MTgsMTEuODU5MSBDMzUuODkxOCwxMS45MTUxIDM1LjcwODgsMTEuOTcyMSAzNS41MDg4LDEyLjAyNjEgQzM1LjMxNjgsMTIuMDc4MSAzNS4xMDk4LDEyLjEyNjEgMzQuOTA5OCwxMi4xNzYxIEMzNC43MDI4LDEyLjIyNzEgMzQuNTAyOCwxMi4yODAxIDM0LjI4NTgsMTIuMzMwMSBDMzQuMDY5OCwxMi4zNzkxIDMzLjgzNzgsMTIuNDI0MSAzMy42MTE4LDEyLjQ3MTEgQzMzLjM5MzgsMTIuNTE2MSAzMy4xODE4LDEyLjU2NDEgMzIuOTUzOCwxMi42MDcxIEMzMi43MTM4LDEyLjY1MzEgMzIuNDU2OCwxMi42OTQxIDMyLjIwNjgsMTIuNzM3MSBDMzEuOTc2OCwxMi43NzYxIDMxLjc1MzgsMTIuODE4MSAzMS41MTQ4LDEyLjg1NTEgQzMxLjI1NDgsMTIuODk1MSAzMC45Nzg4LDEyLjkzMTEgMzAuNzA4OCwxMi45NjgxIEMzMC40NjQ4LDEzLjAwMTEgMzAuMjI2OCwxMy4wMzgxIDI5Ljk3NDgsMTMuMDY4MSBDMjkuNjgxOCwxMy4xMDQxIDI5LjM3MjgsMTMuMTM0MSAyOS4wNjk4LDEzLjE2NTEgQzI4LjgyNTgsMTMuMTkxMSAyOC41ODk4LDEzLjIyMDEgMjguMzM5OCwxMy4yNDIxIEMyOC4wMDM4LDEzLjI3MzEgMjcuNjUxOCwxMy4yOTYxIDI3LjMwNTgsMTMuMzIwMSBDMjcuMDcyOCwxMy4zMzgxIDI2Ljg0NzgsMTMuMzU4MSAyNi42MDk4LDEzLjM3MzEgQzI2LjIzMDgsMTMuMzk1MSAyNS44MzM4LDEzLjQwOTEgMjUuNDQwOCwxMy40MjYxIEMyNS4yMjQ4LDEzLjQzNDEgMjUuMDE0OCwxMy40NDcxIDI0Ljc5MzgsMTMuNDU0MSBDMjQuMTc0OCwxMy40NzIxIDIzLjU0MTgsMTMuNDgyMSAyMi44OTU4LDEzLjQ4MjEgQzIyLjI0OTgsMTMuNDgyMSAyMS42MTY4LDEzLjQ3MjEgMjAuOTk2OCwxMy40NTQxIEMyMC43NzQ4LDEzLjQ0NzEgMjAuNTYyOCwxMy40MzMxIDIwLjM0MjgsMTMuNDI1MSBDMTkuOTUyOCwxMy40MDkxIDE5LjU1OTgsMTMuMzk1MSAxOS4xODE4LDEzLjM3MzEgQzE4LjkzMTgsMTMuMzU3MSAxOC42OTM4LDEzLjMzNjEgMTguNDQ4OCwxMy4zMTgxIEMxOC4xMTU4LDEzLjI5NDEgMTcuNzc1OCwxMy4yNzIxIDE3LjQ1MjgsMTMuMjQyMSBDMTcuMjAxOCwxMy4yMjAxIDE2Ljk2NTgsMTMuMTkwMSAxNi43MjA4LDEzLjE2NTEgQzE2LjQxNzgsMTMuMTM0MSAxNi4xMDg4LDEzLjEwNDEgMTUuODE2OCwxMy4wNjgxIEMxNS41NjY4LDEzLjAzODEgMTUuMzI5OCwxMy4wMDIxIDE1LjA4NjgsMTIuOTY4MSBDMTQuODE2OCwxMi45MzExIDE0LjUzODgsMTIuODk2MSAxNC4yNzc4LDEyLjg1NTEgQzE0LjAyOTgsMTIuODE3MSAxMy43OTc4LDEyLjc3MzEgMTMuNTU4OCwxMi43MzIxIEMxMy4zMTc4LDEyLjY5MDEgMTMuMDcwOCwxMi42NTExIDEyLjgzOTgsMTIuNjA3MSBDMTIuNjA3OCwxMi41NjMxIDEyLjM5MjgsMTIuNTE1MSAxMi4xNjg4LDEyLjQ2OTEgQzExLjk0NjgsMTIuNDIyMSAxMS43MTg4LDEyLjM3ODEgMTEuNTA1OCwxMi4zMjkxIEMxMS4yODk4LDEyLjI4MDEgMTEuMDkwOCwxMi4yMjcxIDEwLjg4MzgsMTIuMTc2MSBDMTAuNjgzOCwxMi4xMjYxIDEwLjQ3NTgsMTIuMDc4MSAxMC4yODQ4LDEyLjAyNjEgQzEwLjA4MTgsMTEuOTcyMSA5Ljg5NjgsMTEuOTE0MSA5LjcwMzgsMTEuODU3MSBDOS41Mjc4LDExLjgwNjEgOS4zNDQ4LDExLjc1NTEgOS4xNzc4LDExLjcwMjEgQzguOTkyOCwxMS42NDMxIDguODI2OCwxMS41ODMxIDguNjUzOCwxMS41MjIxIEM4LjQ5ODgsMTEuNDY5MSA4LjMzNTgsMTEuNDE2MSA4LjE5MDgsMTEuMzYxMSBDOC4wMjg4LDExLjMwMjEgNy44ODc4LDExLjIzOTEgNy43Mzc4LDExLjE3OTEgQzcuNTk5OCwxMS4xMjIxIDcuNDUyOCwxMS4wNjUxIDcuMzI0OCwxMS4wMDkxIEM3LjE5MDgsMTAuOTQ4MSA3LjA3MzgsMTAuODg4MSA2Ljk0OTgsMTAuODI3MSBDNi44Mjg4LDEwLjc2NzEgNi42OTg4LDEwLjcwOTEgNi41ODg4LDEwLjY0ODEgQzYuNDc4OCwxMC41ODkxIDYuMzg2OCwxMC41MjkxIDYuMjg2OCwxMC40NjkxIEM2LjE4NTgsMTAuNDA4MSA2LjA3NjgsMTAuMzQ3MSA1Ljk4NjgsMTAuMjg3MSBDNS44OTk4LDEwLjIyNzEgNS44MzE4LDEwLjE2OTEgNS43NTU4LDEwLjExMDEgQzUuNjc2OCwxMC4wNDkxIDUuNTkwOCw5Ljk4NzEgNS41MjQ4LDkuOTI3MSBDNS40NjE4LDkuODcwMSA1LjQxNzgsOS44MTMxIDUuMzY1OCw5Ljc1ODEgQzUuMzA5OCw5LjY5NjEgNS4yNDY4LDkuNjM0MSA1LjIwMjgsOS41NzMxIEM1LjE2NDgsOS41MTkxIDUuMTQ1OCw5LjQ2NzEgNS4xMTc4LDkuNDEzMSBDNS4wODU4LDkuMzUxMSA1LjA0NjgsOS4yODkxIDUuMDI5OCw5LjIyOTEgTDUuMDAxOCw5LjAyMDEgQzUuMTQwOCw3LjIyNzEgMTIuNDc5OCw0LjAwMDEgMjIuODk1OCw0LjAwMDEgTDIyLjg5NTgsNC4wMDAxIFogTTQ1LjI1NDgsMjYuMjU3MSBDNDUuMDQxOCwyNS4xMDcxIDQzLjcxNjgsMjMuODg5MSA0MS4wMTc4LDIyLjM0NzEgTDQyLjczMzgsOS41OTUxIEw0Mi43MzM4LDkuNTkxMSBMNDIuNzMzOCw5LjU5MDEgTDQyLjc4NDgsOS4yMDAxIEM0Mi43OTA4LDkuMTU3MSA0Mi43OTM4LDkuMTE0MSA0Mi43OTM4LDkuMDcxMSBDNDIuNzkzOCw0LjkwNDEgMzIuMzA3OCwyLjAwMDEgMjIuODk1OCwyLjAwMDEgQzEzLjQ4NDgsMi4wMDAxIDIuOTk5OCw0LjkwNDEgMi45OTk4LDkuMDcxMSBDMi45OTk4LDkuMTE1MSAzLjAwMjgsOS4xNTkxIDMuMDA4OCw5LjIwMzEgTDMuMDYwOCw5LjU5MzEgTDMuMDYwOCw5LjU5NTEgTDcuMjg5OCw0MS4wMDkxIEM3LjQyMDgsNDQuNjg1MSAxNi45MDI4LDQ2LjA1NzEgMjIuODk1OCw0Ni4wNTcxIEMyNi4yMTA4LDQ2LjA1NzEgMjkuNTMzOCw0NS43MTExIDMyLjI1MjgsNDUuMDgyMSBDMzMuMzQ3OCw0NC44MzAxIDM0LjMzMDgsNDQuNTMzMSAzNS4xNzQ4LDQ0LjIwMDEgQzM3LjM0MDgsNDMuMzQ1MSAzOC40NTk4LDQyLjI3MTEgMzguNTAzOCw0MS4wMDkxIEw0MC4yNDQ4LDI4LjA4MDEgQzQxLjE5NjgsMjguMjgyMSA0Mi4wNjE4LDI4LjQwNTEgNDIuNzgwOCwyOC40MDUxIEM0My43NDk4LDI4LjQwNTEgNDQuNDc0OCwyOC4yMDAxIDQ0Ljg2NjgsMjcuNzMyMSBDNDUuMjE2OCwyNy4zMTYxIDQ1LjM1NDgsMjYuNzkyMSA0NS4yNTQ4LDI2LjI1NzEgTDQ1LjI1NDgsMjYuMjU3MSBaIiBpZD0iQVdTLUFtYXpvbi1TaW1wbGUtU3RvcmFnZV9CdWNrZXRfUmVzb3VyY2UtSWNvbl9saWdodC1iZyIgZmlsbD0iIzdBQTExNiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>S3 バケット</b><small>CSV のログ</small></div>
+        </div>
+        <div class="link"><span>読む</span></div>
+        <div class="group"><span class="group-label">AWS Glue</span>
+          <div class="node plain"><b>クローラー</b><small>列を推定して定義を書く</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9BbmFseXRpY3MvUmVzX0FXUy1HbHVlX0RhdGEtQ2F0YWxvZ180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9BbmFseXRpY3MvUmVzX0FXUy1HbHVlX0RhdGEtQ2F0YWxvZ180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTIxLjMwNiwxOC4zNzUgQzIzLjY3OCwxOC45MzIgMjYuNjgsMTkgMjgsMTkgQzI5LjMyMSwxOSAzMi4zMjMsMTguOTMyIDM0LjY5NSwxOC4zNzUgTDI5LDI5Ljc2NCBMMjksMzMgTDI3LDMzIEwyNywyOS43NjQgTDIxLjMwNiwxOC4zNzUgWiBNMjgsMTUgQzMxLjk1LDE1IDM0LjU3MywxNS41NjEgMzUuNjE3LDE2IEMzNC41NzMsMTYuNDQxIDMxLjk1LDE3IDI4LDE3IEMyNC4wNTEsMTcgMjEuNDI5LDE2LjQ0MSAyMC4zODQsMTYgQzIxLjQyOSwxNS41NjEgMjQuMDUxLDE1IDI4LDE1IEwyOCwxNSBaIE0zMSwzNSBMMzEsMzAuMjM2IEwzNy42NDIsMTYuOTUyIEMzNy44NjgsMTYuNjc0IDM4LDE2LjM1OSAzOCwxNiBDMzgsMTMuMjE3IDMwLjM0NiwxMyAyOCwxMyBDMjUuNjU1LDEzIDE4LDEzLjIxNyAxOCwxNiBDMTgsMTYuMzU5IDE4LjEzMSwxNi42NzQgMTguMzU4LDE2Ljk1MiBMMjUsMzAuMjM2IEwyNSwzNSBMMzEsMzUgWiBNNCwyIEw5LDIgTDksNCBMNiw0IEw2LDQ0IEw5LDQ0IEw5LDQ2IEw0LDQ2IEw0LDIgWiBNMTYsNDIgTDQwLDQyIEw0MCw0MCBMMTYsNDAgTDE2LDQyIFogTTE2LDM4IEw0MCwzOCBMNDAsMzYgTDE2LDM2IEwxNiwzOCBaIE0xNiwxMiBMNDAsMTIgTDQwLDEwIEwxNiwxMCBMMTYsMTIgWiBNMTYsOCBMNDAsOCBMNDAsNiBMMTYsNiBMMTYsOCBaIE0xMyw0NCBMNDIsNDQgTDQyLDQgTDEzLDQgTDEzLDQ0IFogTTExLDQ2IEw0NCw0NiBMNDQsMiBMMTEsMiBMMTEsNDYgWiIgaWQ9Ikljb24tUmVzb3VyY2UvNDgvQVdTLUdsdWVfRGF0YS1DYXRhbG9nIiBmaWxsPSIjOEM0RkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>Data Catalog</b><small>表の定義の目録</small></div>
+          <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtR2x1ZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtR2x1ZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0FuYWx5dGljcyIgZmlsbD0iIzhDNEZGRiI+CiAgICAgICAgICAgIDxyZWN0IGlkPSJSZWN0YW5nbGUiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PC9yZWN0PgogICAgICAgIDwvZz4KICAgICAgICA8cGF0aCBkPSJNMjYuOTkwODI1MywxOC4wNDI3NzI5IEwyNy45ODk2Nzg1LDE4LjA0Mjc3MjkgTDI3Ljk4OTY3ODUsMTcuMDM3NDI2MyBMMjYuOTkwODI1MywxNy4wMzc0MjYzIEwyNi45OTA4MjUzLDE4LjA0Mjc3MjkgWiBNMjQuOTkzMTE5LDE5LjA0ODExOTUgTDI0Ljk5MzExOSwxNi4wMzIwNzk3IEMyNC45OTMxMTksMTUuNDc3MTI4NCAyNS40Mzk2MDY0LDE1LjAyNjczMzEgMjUuOTkxOTcyMiwxNS4wMjY3MzMxIEwyOC45ODg1MzE3LDE1LjAyNjczMzEgQzI5LjU0MDg5NzUsMTUuMDI2NzMzMSAyOS45ODczODQ5LDE1LjQ3NzEyODQgMjkuOTg3Mzg0OSwxNi4wMzIwNzk3IEwyOS45ODczODQ5LDE5LjA0ODExOTUgQzI5Ljk4NzM4NDksMTkuNjAzMDcwOSAyOS41NDA4OTc1LDIwLjA1MzQ2NjIgMjguOTg4NTMxNywyMC4wNTM0NjYyIEwyNS45OTE5NzIyLDIwLjA1MzQ2NjIgQzI1LjQzOTYwNjQsMjAuMDUzNDY2MiAyNC45OTMxMTksMTkuNjAzMDcwOSAyNC45OTMxMTksMTkuMDQ4MTE5NSBMMjQuOTkzMTE5LDE5LjA0ODExOTUgWiBNMzIuOTgzOTQ0NCwxMy4wMTYwMzk4IEwzMy45ODI3OTc1LDEzLjAxNjAzOTggTDMzLjk4Mjc5NzUsMTIuMDEwNjkzMiBMMzIuOTgzOTQ0NCwxMi4wMTA2OTMyIEwzMi45ODM5NDQ0LDEzLjAxNjAzOTggWiBNMzAuOTg2MjM4LDE0LjAyMTM4NjUgTDMwLjk4NjIzOCwxMS4wMDUzNDY2IEMzMC45ODYyMzgsMTAuNDUwMzk1MyAzMS40MzI3MjU0LDEwIDMxLjk4NTA5MTIsMTAgTDM0Ljk4MTY1MDcsMTAgQzM1LjUzNDAxNjUsMTAgMzUuOTgwNTAzOSwxMC40NTAzOTUzIDM1Ljk4MDUwMzksMTEuMDA1MzQ2NiBMMzUuOTgwNTAzOSwxNC4wMjEzODY1IEMzNS45ODA1MDM5LDE0LjU3NjMzNzggMzUuNTM0MDE2NSwxNS4wMjY3MzMxIDM0Ljk4MTY1MDcsMTUuMDI2NzMzMSBMMzEuOTg1MDkxMiwxNS4wMjY3MzMxIEMzMS40MzI3MjU0LDE1LjAyNjczMzEgMzAuOTg2MjM4LDE0LjU3NjMzNzggMzAuOTg2MjM4LDE0LjAyMTM4NjUgTDMwLjk4NjIzOCwxNC4wMjEzODY1IFogTTM0Ljk4MTY1MDcsMjEuMDU4ODEyOCBMMzUuOTgwNTAzOSwyMS4wNTg4MTI4IEwzNS45ODA1MDM5LDIwLjA1MzQ2NjIgTDM0Ljk4MTY1MDcsMjAuMDUzNDY2MiBMMzQuOTgxNjUwNywyMS4wNTg4MTI4IFogTTMzLjk4Mjc5NzUsMTguMDQyNzcyOSBMMzYuOTc5MzU3LDE4LjA0Mjc3MjkgQzM3LjUzMTcyMjgsMTguMDQyNzcyOSAzNy45NzgyMTAyLDE4LjQ5MzE2ODIgMzcuOTc4MjEwMiwxOS4wNDgxMTk1IEwzNy45NzgyMTAyLDIyLjA2NDE1OTQgQzM3Ljk3ODIxMDIsMjIuNjE5MTEwNyAzNy41MzE3MjI4LDIzLjA2OTUwNiAzNi45NzkzNTcsMjMuMDY5NTA2IEwzMy45ODI3OTc1LDIzLjA2OTUwNiBDMzMuNDMwNDMxNywyMy4wNjk1MDYgMzIuOTgzOTQ0NCwyMi42MTkxMTA3IDMyLjk4Mzk0NDQsMjIuMDY0MTU5NCBMMzIuOTgzOTQ0NCwxOS4wNDgxMTk1IEMzMi45ODM5NDQ0LDE4LjQ5MzE2ODIgMzMuNDMwNDMxNywxOC4wNDI3NzI5IDMzLjk4Mjc5NzUsMTguMDQyNzcyOSBMMzMuOTgyNzk3NSwxOC4wNDI3NzI5IFogTTIzLjYyMDY5NDgsMjYuNDc4NjM2NCBDMjMuMjgyMDgzNSwyNi40MjQzNDc3IDIyLjk3NzQzMzMsMjYuMzY4MDQ4MyAyMi42ODA3NzM5LDI2LjMxMDc0MzUgTDMwLjgxODQzMDcsMzguNTk3MDg0NSBDMzAuOTI3MzA1NywzOC43NjE5NjEzIDMwLjk4NjIzOCwzOC45NTY5OTg2IDMwLjk4NjIzOCwzOS4xNTUwNTE5IEwzMC45ODYyMzgsNDEuNDM4MTk0IEMzMi4wMzMwMzYxLDQxLjcyMzcxMjUgMzMuMDA5OTE0NSw0MS43Mjc3MzM5IDMzLjk4Mjc5NzUsNDEuNDUzMjc0MiBMMzMuOTgyNzk3NSwzOS4xNTUwNTE5IEMzMy45ODI3OTc1LDM4Ljk1NTk5MzIgMzQuMDQxNzI5OSwzOC43NjA5NTYgMzQuMTUxNjAzNywzOC41OTYwNzkxIEw0Mi4zMTUyMzA3LDI2LjMwOTczODIgQzQyLjAxNDU3NTksMjYuMzY3MDQyOSA0MS43MDU5MzAyLDI2LjQyNDM0NzcgNDEuMzY0MzIyNCwyNi40Nzg2MzY0IEMzOC45MTkxMjk5LDI2Ljg2NjcwMDIgMzUuNjgzODQ0NSwyNy4wODg4ODE4IDMyLjQ4NDUxNzgsMjcuMDg4ODgxOCBDMjkuMjg3MTg4OCwyNy4wODg4ODE4IDI2LjA1NTg5ODgsMjYuODY2NzAwMiAyMy42MjA2OTQ4LDI2LjQ3ODYzNjQgTDIzLjYyMDY5NDgsMjYuNDc4NjM2NCBaIE0xOS41MDk0MTUxLDI1LjE0ODU2MjggQzE5LjE2NzgwNzMsMjQuODQzOTQyOCAxOSwyNC40OTYwOTI5IDE5LDI0LjA4MTg5MDEgQzE5LDIyLjc5NzA1NzEgMjEuMTExNTc1NiwyMS4yNDM3OTY2IDMxLjE3MjAyNDcsMjEuMTM0MjEzOCBMMzEuMTkzMDAwNiwyMy4xNDQ5MDcgQzI2LjU2MTMxODUsMjMuMTk1MTc0MyAyMy40Mjk5MTM4LDIzLjY1NzYzMzggMjEuODkzNjc3NiwyNC4wNzI4NDE5IEMyMy42NTU2NTQ2LDI0LjU1MDM4MTYgMjcuNDEwMzQzNywyNS4wNzgxODg1IDMyLjQ4NDUxNzgsMjUuMDc4MTg4NSBDMzcuMjk3OTkxMiwyNS4wNzgxODg1IDQwLjkyNzgyMzYsMjQuNjA0NjcwMyA0Mi44MDE2NzIyLDI0LjE0OTI0ODMgQzQxLjk3NDYyMTcsMjMuOTU3MjI3MSA0MC43NDYwMzIzLDIzLjczNjA1MDggMzkuMDA0MDMyNCwyMy41MjE5MTIgTDM5LjI0Njc1MzcsMjEuNTI2Mjk5IEM0NS40OTE1ODM3LDIyLjI5NDM4MzggNDYsMjMuMTM3ODY5NiA0NiwyNC4wODE4OTAxIEM0NiwyNC40OTUwODc1IDQ1LjgzMTE5MzgsMjQuODQyOTM3NCA0NS40OTA1ODQ5LDI1LjE0NjU1MjEgTDM1Ljk4MDUwMzksMzkuNDYwNjc3MiBMMzUuOTgwNTAzOSw0Mi4xNzEwOTE3IEMzNS45ODA1MDM5LDQyLjU4MTI3MzEgMzUuNzMyNzg4Myw0Mi45NTEyNDA3IDM1LjM1NDIyMjksNDMuMTA0MDUzNCBDMzQuNDI2Mjg4Myw0My40NzkwNDc3IDMzLjQ5MzM1OTUsNDMuNjY3MDQ3NSAzMi41NDE0NTI0LDQzLjY2NzA0NzUgQzMxLjU5NzUzNjIsNDMuNjY3MDQ3NSAzMC42MzU2NDA2LDQzLjQ4MzA2OSAyOS42NDE3ODE3LDQzLjExNDEwNjggQzI5LjI1MDIzMTIsNDIuOTY4MzMxNiAyOC45ODg1MzE3LDQyLjU5MjMzMTkgMjguOTg4NTMxNyw0Mi4xNzEwOTE3IEwyOC45ODg1MzE3LDM5LjQ1OTY3MTkgTDE5LjUwOTQxNTEsMjUuMTQ4NTYyOCBaIE0zNy44OTYzMDQyLDQ3LjgwNTA1NDIgQzM4LjA1NDEyMyw0OC4xNzQwMTY0IDM3Ljk3OTIwOTEsNDguNjAxMjg4NyAzNy43MDY1MjIxLDQ4Ljg5Mzg0NDUgTDMzLjIxMTY4MjksNTMuNjg1MzI2NSBDMzMuMDIxOTAwOCw1My44ODYzOTU4IDMyLjc1OTIwMjQsNTQgMzIuNDg0NTE3OCw1NCBDMzIuMjA5ODMzMiw1NCAzMS45NDcxMzQ4LDUzLjg4NjM5NTggMzEuNzU3MzUyNyw1My42ODUzMjY1IEwyNy4yNjI1MTM0LDQ4Ljg5Mzg0NDUgQzI2Ljk4OTgyNjUsNDguNjAxMjg4NyAyNi45MTQ5MTI1LDQ4LjE3NDAxNjQgMjcuMDcyNzMxMyw0Ny44MDUwNTQyIEMyNy4yMzA1NTAxLDQ3LjQzNjA5MTkgMjcuNTkxMTM2MSw0Ny4xOTc4MjQ4IDI3Ljk4OTY3ODUsNDcuMTk3ODI0OCBMMjkuOTg3Mzg0OSw0Ny4xOTc4MjQ4IEwyOS45ODczODQ5LDQ1LjE4NzEzMTYgTDMxLjk4NTA5MTIsNDUuMTg3MTMxNiBMMzEuOTg1MDkxMiw0OC4yMDMxNzE0IEMzMS45ODUwOTEyLDQ4Ljc1ODEyMjcgMzEuNTM4NjAzOCw0OS4yMDg1MTggMzAuOTg2MjM4LDQ5LjIwODUxOCBMMzAuMzA2MDE5LDQ5LjIwODUxOCBMMzIuNDg0NTE3OCw1MS41MzA4Njg3IEwzNC42NjMwMTY1LDQ5LjIwODUxOCBMMzMuOTgyNzk3NSw0OS4yMDg1MTggQzMzLjQzMDQzMTcsNDkuMjA4NTE4IDMyLjk4Mzk0NDQsNDguNzU4MTIyNyAzMi45ODM5NDQ0LDQ4LjIwMzE3MTQgTDMyLjk4Mzk0NDQsNDUuMTg3MTMxNiBMMzQuOTgxNjUwNyw0NS4xODcxMzE2IEwzNC45ODE2NTA3LDQ3LjE5NzgyNDggTDM2Ljk3OTM1Nyw0Ny4xOTc4MjQ4IEMzNy4zNzc4OTk0LDQ3LjE5NzgyNDggMzcuNzM4NDg1NCw0Ny40MzYwOTE5IDM3Ljg5NjMwNDIsNDcuODA1MDU0MiBMMzcuODk2MzA0Miw0Ny44MDUwNTQyIFoiIGlkPSJBV1MtR2x1ZV9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>ジョブ</b><small>定義を使って読み、変換する</small></div>
+        </div>
+        <div class="link"><span>書き出す</span></div>
+        <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TdG9yYWdlL1Jlc19BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV9CdWNrZXRfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvU3RvcmFnZS9SZXNfQW1hem9uLVNpbXBsZS1TdG9yYWdlLVNlcnZpY2VfQnVja2V0XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNDAuNTAzOCwyNi4xNjAxIEw0MC43Mjc4LDI0LjQ5NDEgQzQyLjUxMTgsMjUuNTgxMSA0My4wNjI4LDI2LjIwOTEgNDMuMjIyOCwyNi40NzQxIEM0Mi43NDk4LDI2LjYxNzEgNDEuNzk0OCwyNi40OTExIDQwLjUwMzgsMjYuMTYwMSBMNDAuNTAzOCwyNi4xNjAxIFogTTIyLjgwMTgsMjAuMTExMSBDMjIuODAxOCwyMC4wNTgxIDIyLjg0NDgsMjAuMDE1MSAyMi44OTc4LDIwLjAxNTEgQzIyLjkxMjgsMjAuMDE1MSAyMi45MjM4LDIwLjAyNTEgMjIuOTM2OCwyMC4wMzIxIEwyMi44NjM4LDIwLjE3OTEgQzIyLjgzMDgsMjAuMTY5MSAyMi44MDE4LDIwLjE0OTEgMjIuODAxOCwyMC4xMTExIEwyMi44MDE4LDIwLjExMTEgWiBNMzYuNTEzOCw0MC43OTgxIEMzNi41MDc4LDQwLjg0MzEgMzYuNTA0OCw0MC44ODcxIDM2LjUwNDgsNDAuOTMxMSBDMzYuNTA0OCw0MS4wODYxIDM2LjEyNTgsNDEuNjc1MSAzNC40NDA4LDQyLjM0MDEgQzMzLjY4OTgsNDIuNjM3MSAzMi44MDI4LDQyLjkwMzEgMzEuODAyOCw0My4xMzMxIEMyOS4yMjc4LDQzLjcyOTEgMjYuMDYzOCw0NC4wNTcxIDIyLjg5NTgsNDQuMDU3MSBDMTQuNDI5OCw0NC4wNTcxIDkuMjg4OCw0MS44ODcxIDkuMjg4OCw0MC45MzExIEM5LjI4ODgsNDAuODg3MSA5LjI4NTgsNDAuODQzMSA5LjI3OTgsNDAuNzk4MSBMNS40NDA4LDEyLjI4NTEgQzUuNjg3OCwxMi40MjkxIDUuOTUyOCwxMi41NjYxIDYuMjMwOCwxMi43MDAxIEM2LjMwOTgsMTIuNzM4MSA2LjM5NTgsMTIuNzc0MSA2LjQ3NzgsMTIuODEyMSBDNi43MTc4LDEyLjkyMzEgNi45NjY4LDEzLjAzMDEgNy4yMjY4LDEzLjEzNDEgQzcuMzM4OCwxMy4xNzgxIDcuNDUxOCwxMy4yMjIxIDcuNTY2OCwxMy4yNjUxIEM3Ljg0MjgsMTMuMzY5MSA4LjEyNzgsMTMuNDY5MSA4LjQyMjgsMTMuNTY1MSBDOC41MDk4LDEzLjU5NDEgOC41OTI4LDEzLjYyNDEgOC42ODA4LDEzLjY1MTEgQzkuMDU5OCwxMy43NzAxIDkuNDUyOCwxMy44ODQxIDkuODU3OCwxMy45OTExIEM5Ljk3MDgsMTQuMDIxMSAxMC4wODc4LDE0LjA1MDEgMTAuMjAyOCwxNC4wNzgxIEMxMC41MTQ4LDE0LjE1ODEgMTAuODMyOCwxNC4yMzQxIDExLjE1NzgsMTQuMzA2MSBDMTEuMjk4OCwxNC4zMzgxIDExLjQzODgsMTQuMzY5MSAxMS41ODA4LDE0LjM5ODEgQzExLjk0NTgsMTQuNDc1MSAxMi4zMTg4LDE0LjU0OTEgMTIuNjk3OCwxNC42MTgxIEMxMi43Nzk4LDE0LjYzMzEgMTIuODU4OCwxNC42NDkxIDEyLjk0MTgsMTQuNjY0MSBDMTMuMzk5OCwxNC43NDQxIDEzLjg2ODgsMTQuODE4MSAxNC4zNDQ4LDE0Ljg4ODEgQzE0LjQ3ODgsMTQuOTA3MSAxNC42MTQ4LDE0LjkyNDEgMTQuNzUwOCwxNC45NDIxIEMxNS4xMTA4LDE0Ljk5MjEgMTUuNDc1OCwxNS4wMzgxIDE1Ljg0MzgsMTUuMDgxMSBDMTUuOTkzOCwxNS4wOTgxIDE2LjE0NDgsMTUuMTE2MSAxNi4yOTY4LDE1LjEzMzEgQzE2Ljc0MDgsMTUuMTgwMSAxNy4xODg4LDE1LjIyMzEgMTcuNjM5OCwxNS4yNjIxIEMxNy42OTI4LDE1LjI2NjEgMTcuNzQ2OCwxNS4yNzIxIDE3LjgwMTgsMTUuMjc2MSBDMTguMzA1OCwxNS4zMTcxIDE4LjgxMjgsMTUuMzUwMSAxOS4zMjA4LDE1LjM4MDEgQzE5LjQ2NTgsMTUuMzg4MSAxOS42MTA4LDE1LjM5NDEgMTkuNzU2OCwxNS40MDExIEMyMC4xNDA4LDE1LjQyMDEgMjAuNTI0OCwxNS40MzUxIDIwLjkwODgsMTUuNDQ4MSBDMjEuMDU5OCwxNS40NTMxIDIxLjIwODgsMTUuNDU4MSAyMS4zNTg4LDE1LjQ2MjEgQzIxLjg3MTgsMTUuNDczMSAyMi4zODQ4LDE1LjQ4MjEgMjIuODk1OCwxNS40ODIxIEMyMy40MDU4LDE1LjQ4MjEgMjMuOTE4OCwxNS40NzMxIDI0LjQzMTgsMTUuNDYyMSBDMjQuNTgxOCwxNS40NTgxIDI0LjczMjgsMTUuNDUzMSAyNC44ODI4LDE1LjQ0ODEgQzI1LjI2NzgsMTUuNDM1MSAyNS42NTA4LDE1LjQyMDEgMjYuMDMzOCwxNS40MDExIEMyNi4xODA4LDE1LjM5NDEgMjYuMzI1OCwxNS4zODgxIDI2LjQ3MTgsMTUuMzgwMSBDMjYuOTgwOCwxNS4zNTAxIDI3LjQ4NjgsMTUuMzE3MSAyNy45ODk4LDE1LjI3NjEgQzI4LjA0NTgsMTUuMjcxMSAyOC4xMDA4LDE1LjI2NTEgMjguMTU1OCwxNS4yNjIxIEMyOC42MDY4LDE1LjIyMzEgMjkuMDUxOCwxNS4xODAxIDI5LjQ5MzgsMTUuMTMzMSBDMjkuNjQ3OCwxNS4xMTYxIDI5Ljc5ODgsMTUuMDk4MSAyOS45NTA4LDE1LjA4MTEgQzMwLjMxNjgsMTUuMDM4MSAzMC42ODA4LDE0Ljk5MjEgMzEuMDM5OCwxNC45NDMxIEMzMS4xNzY4LDE0LjkyNTEgMzEuMzE0OCwxNC45MDcxIDMxLjQ0OTgsMTQuODg3MSBDMzEuOTI0OCwxNC44MTgxIDMyLjM5MjgsMTQuNzQ0MSAzMi44NTE4LDE0LjY2NDEgQzMyLjkzNDgsMTQuNjQ5MSAzMy4wMTU4LDE0LjYzMzEgMzMuMDk4OCwxNC42MTcxIEMzMy40NzY4LDE0LjU0OTEgMzMuODQ3OCwxNC40NzUxIDM0LjIxMjgsMTQuMzk4MSBDMzQuMzU1OCwxNC4zNjkxIDM0LjQ5NDgsMTQuMzM4MSAzNC42MzU4LDE0LjMwNjEgQzM0Ljk2MDgsMTQuMjMzMSAzNS4yNzg4LDE0LjE1NzEgMzUuNTkxOCwxNC4wNzgxIEMzNS43MDU4LDE0LjA0OTEgMzUuODIyOCwxNC4wMjExIDM1LjkzNTgsMTMuOTkyMSBDMzYuMzQxOCwxMy44ODQxIDM2LjczNDgsMTMuNzcwMSAzNy4xMTM4LDEzLjY1MTEgQzM3LjIwMDgsMTMuNjI0MSAzNy4yODI4LDEzLjU5NTEgMzcuMzY3OCwxMy41NjYxIEMzNy42NjQ4LDEzLjQ3MDEgMzcuOTUxOCwxMy4zNjkxIDM4LjIyOTgsMTMuMjY0MSBDMzguMzQyOCwxMy4yMjIxIDM4LjQ1NDgsMTMuMTc5MSAzOC41NjU4LDEzLjEzNTEgQzM4LjgyNzgsMTMuMDMwMSAzOS4wNzg4LDEyLjkyMjEgMzkuMzIxOCwxMi44MTAxIEMzOS40MDA4LDEyLjc3MzEgMzkuNDg0OCwxMi43MzgxIDM5LjU2MjgsMTIuNzAxMSBDMzkuODQwOCwxMi41NjcxIDQwLjEwNjgsMTIuNDI5MSA0MC4zNTM4LDEyLjI4NTEgTDM4LjU2MTgsMjUuNTkxMSBDMzQuOTI0OCwyNC40MjQxIDI5LjgxNjgsMjIuMzA3MSAyNC45ODE4LDIwLjAwODEgQzI0LjkyNjgsMTguOTAxMSAyNC4wMTc4LDE4LjAxNTEgMjIuODk3OCwxOC4wMTUxIEMyMS43NDE4LDE4LjAxNTEgMjAuODAxOCwxOC45NTYxIDIwLjgwMTgsMjAuMTExMSBDMjAuODAxOCwyMS4yNjYxIDIxLjc0MTgsMjIuMjA2MSAyMi44OTc4LDIyLjIwNjEgQzIzLjM1MTgsMjIuMjA2MSAyMy43Njk4LDIyLjA1NzEgMjQuMTEyOCwyMS44MTAxIEMyOC40NDQ4LDIzLjg4OTEgMzMuOTc1OCwyNi4zNDIxIDM4LjI5MjgsMjcuNTg4MSBMMzYuNTEzOCw0MC43OTgxIFogTTIyLjg5NTgsNC4wMDAxIEMzMy4zMTQ4LDQuMDAwMSA0MC42NTU4LDcuMjI4MSA0MC43OTE4LDkuMDIxMSBMNDAuNzY1OCw5LjIyOTEgQzQwLjc0NzgsOS4yOTExIDQwLjcwODgsOS4zNTQxIDQwLjY3NTgsOS40MTgxIEM0MC42NDg4LDkuNDcwMSA0MC42Mjg4LDkuNTIwMSA0MC41OTE4LDkuNTczMSBDNDAuNTQ3OCw5LjYzNTEgNDAuNDgyOCw5LjY5ODEgNDAuNDI1OCw5Ljc2MTEgQzQwLjM3NDgsOS44MTYxIDQwLjMzMTgsOS44NzExIDQwLjI3MDgsOS45MjcxIEM0MC4yMDI4LDkuOTg4MSA0MC4xMTU4LDEwLjA1MTEgNDAuMDM0OCwxMC4xMTMxIEMzOS45NTk4LDEwLjE3MTEgMzkuODkzOCwxMC4yMjgxIDM5LjgwNzgsMTAuMjg3MSBDMzkuNzE2OCwxMC4zNDcxIDM5LjYwNzgsMTAuNDA5MSAzOS41MDU4LDEwLjQ3MTEgQzM5LjQwNjgsMTAuNTMwMSAzOS4zMTU4LDEwLjU5MDEgMzkuMjA0OCwxMC42NDkxIEMzOS4wOTQ4LDEwLjcwOTEgMzguOTY1OCwxMC43NjcxIDM4Ljg0NDgsMTAuODI3MSBDMzguNzIwOCwxMC44ODgxIDM4LjYwNDgsMTAuOTQ4MSAzOC40Njg4LDExLjAwOTEgQzM4LjMzOTgsMTEuMDY2MSAzOC4xOTI4LDExLjEyMzEgMzguMDU0OCwxMS4xODAxIEMzNy45MDQ4LDExLjI0MDEgMzcuNzYzOCwxMS4zMDIxIDM3LjYwMzgsMTEuMzYxMSBDMzcuNDU1OCwxMS40MTcxIDM3LjI4OTgsMTEuNDcxMSAzNy4xMzI4LDExLjUyNTEgQzM2Ljk2MTgsMTEuNTg0MSAzNi43OTc4LDExLjY0NDEgMzYuNjE1OCwxMS43MDIxIEMzNi40NDY4LDExLjc1NjEgMzYuMjYwOCwxMS44MDYxIDM2LjA4MTgsMTEuODU5MSBDMzUuODkxOCwxMS45MTUxIDM1LjcwODgsMTEuOTcyMSAzNS41MDg4LDEyLjAyNjEgQzM1LjMxNjgsMTIuMDc4MSAzNS4xMDk4LDEyLjEyNjEgMzQuOTA5OCwxMi4xNzYxIEMzNC43MDI4LDEyLjIyNzEgMzQuNTAyOCwxMi4yODAxIDM0LjI4NTgsMTIuMzMwMSBDMzQuMDY5OCwxMi4zNzkxIDMzLjgzNzgsMTIuNDI0MSAzMy42MTE4LDEyLjQ3MTEgQzMzLjM5MzgsMTIuNTE2MSAzMy4xODE4LDEyLjU2NDEgMzIuOTUzOCwxMi42MDcxIEMzMi43MTM4LDEyLjY1MzEgMzIuNDU2OCwxMi42OTQxIDMyLjIwNjgsMTIuNzM3MSBDMzEuOTc2OCwxMi43NzYxIDMxLjc1MzgsMTIuODE4MSAzMS41MTQ4LDEyLjg1NTEgQzMxLjI1NDgsMTIuODk1MSAzMC45Nzg4LDEyLjkzMTEgMzAuNzA4OCwxMi45NjgxIEMzMC40NjQ4LDEzLjAwMTEgMzAuMjI2OCwxMy4wMzgxIDI5Ljk3NDgsMTMuMDY4MSBDMjkuNjgxOCwxMy4xMDQxIDI5LjM3MjgsMTMuMTM0MSAyOS4wNjk4LDEzLjE2NTEgQzI4LjgyNTgsMTMuMTkxMSAyOC41ODk4LDEzLjIyMDEgMjguMzM5OCwxMy4yNDIxIEMyOC4wMDM4LDEzLjI3MzEgMjcuNjUxOCwxMy4yOTYxIDI3LjMwNTgsMTMuMzIwMSBDMjcuMDcyOCwxMy4zMzgxIDI2Ljg0NzgsMTMuMzU4MSAyNi42MDk4LDEzLjM3MzEgQzI2LjIzMDgsMTMuMzk1MSAyNS44MzM4LDEzLjQwOTEgMjUuNDQwOCwxMy40MjYxIEMyNS4yMjQ4LDEzLjQzNDEgMjUuMDE0OCwxMy40NDcxIDI0Ljc5MzgsMTMuNDU0MSBDMjQuMTc0OCwxMy40NzIxIDIzLjU0MTgsMTMuNDgyMSAyMi44OTU4LDEzLjQ4MjEgQzIyLjI0OTgsMTMuNDgyMSAyMS42MTY4LDEzLjQ3MjEgMjAuOTk2OCwxMy40NTQxIEMyMC43NzQ4LDEzLjQ0NzEgMjAuNTYyOCwxMy40MzMxIDIwLjM0MjgsMTMuNDI1MSBDMTkuOTUyOCwxMy40MDkxIDE5LjU1OTgsMTMuMzk1MSAxOS4xODE4LDEzLjM3MzEgQzE4LjkzMTgsMTMuMzU3MSAxOC42OTM4LDEzLjMzNjEgMTguNDQ4OCwxMy4zMTgxIEMxOC4xMTU4LDEzLjI5NDEgMTcuNzc1OCwxMy4yNzIxIDE3LjQ1MjgsMTMuMjQyMSBDMTcuMjAxOCwxMy4yMjAxIDE2Ljk2NTgsMTMuMTkwMSAxNi43MjA4LDEzLjE2NTEgQzE2LjQxNzgsMTMuMTM0MSAxNi4xMDg4LDEzLjEwNDEgMTUuODE2OCwxMy4wNjgxIEMxNS41NjY4LDEzLjAzODEgMTUuMzI5OCwxMy4wMDIxIDE1LjA4NjgsMTIuOTY4MSBDMTQuODE2OCwxMi45MzExIDE0LjUzODgsMTIuODk2MSAxNC4yNzc4LDEyLjg1NTEgQzE0LjAyOTgsMTIuODE3MSAxMy43OTc4LDEyLjc3MzEgMTMuNTU4OCwxMi43MzIxIEMxMy4zMTc4LDEyLjY5MDEgMTMuMDcwOCwxMi42NTExIDEyLjgzOTgsMTIuNjA3MSBDMTIuNjA3OCwxMi41NjMxIDEyLjM5MjgsMTIuNTE1MSAxMi4xNjg4LDEyLjQ2OTEgQzExLjk0NjgsMTIuNDIyMSAxMS43MTg4LDEyLjM3ODEgMTEuNTA1OCwxMi4zMjkxIEMxMS4yODk4LDEyLjI4MDEgMTEuMDkwOCwxMi4yMjcxIDEwLjg4MzgsMTIuMTc2MSBDMTAuNjgzOCwxMi4xMjYxIDEwLjQ3NTgsMTIuMDc4MSAxMC4yODQ4LDEyLjAyNjEgQzEwLjA4MTgsMTEuOTcyMSA5Ljg5NjgsMTEuOTE0MSA5LjcwMzgsMTEuODU3MSBDOS41Mjc4LDExLjgwNjEgOS4zNDQ4LDExLjc1NTEgOS4xNzc4LDExLjcwMjEgQzguOTkyOCwxMS42NDMxIDguODI2OCwxMS41ODMxIDguNjUzOCwxMS41MjIxIEM4LjQ5ODgsMTEuNDY5MSA4LjMzNTgsMTEuNDE2MSA4LjE5MDgsMTEuMzYxMSBDOC4wMjg4LDExLjMwMjEgNy44ODc4LDExLjIzOTEgNy43Mzc4LDExLjE3OTEgQzcuNTk5OCwxMS4xMjIxIDcuNDUyOCwxMS4wNjUxIDcuMzI0OCwxMS4wMDkxIEM3LjE5MDgsMTAuOTQ4MSA3LjA3MzgsMTAuODg4MSA2Ljk0OTgsMTAuODI3MSBDNi44Mjg4LDEwLjc2NzEgNi42OTg4LDEwLjcwOTEgNi41ODg4LDEwLjY0ODEgQzYuNDc4OCwxMC41ODkxIDYuMzg2OCwxMC41MjkxIDYuMjg2OCwxMC40NjkxIEM2LjE4NTgsMTAuNDA4MSA2LjA3NjgsMTAuMzQ3MSA1Ljk4NjgsMTAuMjg3MSBDNS44OTk4LDEwLjIyNzEgNS44MzE4LDEwLjE2OTEgNS43NTU4LDEwLjExMDEgQzUuNjc2OCwxMC4wNDkxIDUuNTkwOCw5Ljk4NzEgNS41MjQ4LDkuOTI3MSBDNS40NjE4LDkuODcwMSA1LjQxNzgsOS44MTMxIDUuMzY1OCw5Ljc1ODEgQzUuMzA5OCw5LjY5NjEgNS4yNDY4LDkuNjM0MSA1LjIwMjgsOS41NzMxIEM1LjE2NDgsOS41MTkxIDUuMTQ1OCw5LjQ2NzEgNS4xMTc4LDkuNDEzMSBDNS4wODU4LDkuMzUxMSA1LjA0NjgsOS4yODkxIDUuMDI5OCw5LjIyOTEgTDUuMDAxOCw5LjAyMDEgQzUuMTQwOCw3LjIyNzEgMTIuNDc5OCw0LjAwMDEgMjIuODk1OCw0LjAwMDEgTDIyLjg5NTgsNC4wMDAxIFogTTQ1LjI1NDgsMjYuMjU3MSBDNDUuMDQxOCwyNS4xMDcxIDQzLjcxNjgsMjMuODg5MSA0MS4wMTc4LDIyLjM0NzEgTDQyLjczMzgsOS41OTUxIEw0Mi43MzM4LDkuNTkxMSBMNDIuNzMzOCw5LjU5MDEgTDQyLjc4NDgsOS4yMDAxIEM0Mi43OTA4LDkuMTU3MSA0Mi43OTM4LDkuMTE0MSA0Mi43OTM4LDkuMDcxMSBDNDIuNzkzOCw0LjkwNDEgMzIuMzA3OCwyLjAwMDEgMjIuODk1OCwyLjAwMDEgQzEzLjQ4NDgsMi4wMDAxIDIuOTk5OCw0LjkwNDEgMi45OTk4LDkuMDcxMSBDMi45OTk4LDkuMTE1MSAzLjAwMjgsOS4xNTkxIDMuMDA4OCw5LjIwMzEgTDMuMDYwOCw5LjU5MzEgTDMuMDYwOCw5LjU5NTEgTDcuMjg5OCw0MS4wMDkxIEM3LjQyMDgsNDQuNjg1MSAxNi45MDI4LDQ2LjA1NzEgMjIuODk1OCw0Ni4wNTcxIEMyNi4yMTA4LDQ2LjA1NzEgMjkuNTMzOCw0NS43MTExIDMyLjI1MjgsNDUuMDgyMSBDMzMuMzQ3OCw0NC44MzAxIDM0LjMzMDgsNDQuNTMzMSAzNS4xNzQ4LDQ0LjIwMDEgQzM3LjM0MDgsNDMuMzQ1MSAzOC40NTk4LDQyLjI3MTEgMzguNTAzOCw0MS4wMDkxIEw0MC4yNDQ4LDI4LjA4MDEgQzQxLjE5NjgsMjguMjgyMSA0Mi4wNjE4LDI4LjQwNTEgNDIuNzgwOCwyOC40MDUxIEM0My43NDk4LDI4LjQwNTEgNDQuNDc0OCwyOC4yMDAxIDQ0Ljg2NjgsMjcuNzMyMSBDNDUuMjE2OCwyNy4zMTYxIDQ1LjM1NDgsMjYuNzkyMSA0NS4yNTQ4LDI2LjI1NzEgTDQ1LjI1NDgsMjYuMjU3MSBaIiBpZD0iQVdTLUFtYXpvbi1TaW1wbGUtU3RvcmFnZV9CdWNrZXRfUmVzb3VyY2UtSWNvbl9saWdodC1iZyIgZmlsbD0iIzdBQTExNiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>S3 バケット</b><small>Parquet にそろえたデータ</small></div>
+      </div>
+      <figcaption>クローラーは定義だけを書き、データは動かさない。データを読んで形を変え、別の場所に書くのはジョブの仕事。書き出したデータを Athena などから読むには、そのデータの表も目録に要る。</figcaption>
+    </figure>
+    <p>目録を処理から分けてあるのは、同じデータを複数のサービスで使うため。Data Catalog に一度テーブルを作れば、Athena も Redshift も EMR もその定義を使って S3 のデータを読める。サービスごとに列の定義を書き直さなくてよい。</p>
+    <p>クローラーは必須ではない。列が決まっているなら、テーブルを自分で定義してもよい。元のデータの列が変わったあとにクローラーを動かすと、既定ではテーブルも書き換わる。勝手に変わると困る表では変更しない設定にする。</p>
+  
+    <h4>主な機能</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機能</th><th>できること・使いどころ</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Glue Studio</th><td>画面の上で処理の部品をつなぎ、ジョブを作る。Spark のコードは自動で作られる</td></tr>
+      <tr><th scope="row">ジョブブックマーク</th><td>前回どこまで処理したかを覚え、次は新しい分だけを処理する。既定では無効</td></tr>
+      <tr><th scope="row">ストリーミングのジョブ</th><td>Kinesis Data Streams や Kafka のデータを、流れてくるそばから処理する</td></tr>
+      <tr><th scope="row">Data Quality</th><td>「この列は空であってはならない」のような規則を決めて、データを調べる</td></tr>
+      <tr><th scope="row">Schema Registry</th><td>ストリームに流すデータの形を登録し、書く側と読む側の食い違いを防ぐ</td></tr>
+      <tr><th scope="row">テーブルオプティマイザー</th><td>Iceberg の表で、小さなファイルをまとめ、古いスナップショットや孤立したファイルを消す</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>使うときに知っておくこと</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>内容</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">権限</th><td>ジョブとクローラーは、指定した IAM ロールの権限で動く。読む先と書く先の両方の権限を、そのロールに付ける</td></tr>
+      <tr><th scope="row">ネットワーク</th><td>VPC の中のデータベースを読むときは、指定したサブネットに Glue がネットワークインターフェイスを作り、そこを通る</td></tr>
+      <tr><th scope="row">ジョブの容量</th><td>ワーカーの種類と数で決める。データが多い、メモリが足りないといったときに増やす</td></tr>
+      <tr><th scope="row">料金の考え方</th><td>ジョブとクローラーは、使った DPU と時間。秒単位だが、1 回の最低はジョブが 1 分（Glue 2.0 以降）、クローラーが 10 分。Data Catalog は置いた定義の数と要求の数で決まり、一定の量まで無料。読み書きする S3 などの料金は別</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>できないこと</h4>
+    <ul>
+      <li>Data Catalog はデータのバックアップにならない。定義だけなので、元のデータを消せば何も読めない。</li>
+      <li>その場で SQL を投げて結果を見る道具ではない。S3 のデータを SQL で調べるのは Athena が受け持つ。</li>
+      <li>列や行の単位で見せる相手を分けるのは、Glue ではなく Lake Formation の仕事。</li>
+    </ul>
+  
+    <p class="src"><a href="https://docs.aws.amazon.com/glue/latest/dg/what-is-glue.html">What is AWS Glue?</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/components-key-concepts.html">AWS Glue concepts</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/how-it-works.html">How it works</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/add-crawler.html">Using crawlers</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/crawler-schema-changes-prevent.html">Preventing schema changes</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/add-job.html">Working with jobs</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html">Job bookmarks</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/glue-data-quality.html">AWS Glue Data Quality</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/schema-registry.html">Schema Registry</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/table-optimizers.html">Optimizing Iceberg tables</a>、<a href="https://aws.amazon.com/glue/faqs/">AWS Glue FAQs</a>、<a href="https://aws.amazon.com/glue/pricing/">AWS Glue pricing</a>（確認 2026-12-28）</p>
+  </section>
+  
+  <section class="topic guide" id="guide-lakehouse-lake-formation" data-note="lake-formation-basics">
+    <h3>AWS Lake Formation を理解する</h3>
+    <p class="gist">S3 のデータレイクへの権限を、「この人に、この表の、この列」という形で 1 か所から管理するサービス。</p>
+  
+    <h4>何のためのサービスか</h4>
+    <p>S3 に置いた顧客の表を、分析担当には住所の列を除いて見せ、地域の担当には自分の地域の行だけを見せたい。S3 のバケットポリシーと IAM で決められるのは、どのファイルを読めるかまで。列や行で分けるには、相手ごとにデータを写して加工することになり、写しが増えるほど管理しきれなくなる。</p>
+    <p>Lake Formation では、Glue Data Catalog の表に対して、データベースの権限のように付与と取り消しをする。データは 1 つのままで、Athena や Redshift などから読むときに、相手に応じて見える列と行が変わる。</p>
+  
+    <h4>部品と用語</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>用語</th><th>何を指すか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">データレイク管理者</th><td>場所の登録や権限の付与ができる人。最初に決める</td></tr>
+      <tr><th scope="row">場所の登録</th><td>S3 のパスと、そこを読むための IAM ロールを Lake Formation に教えること。登録すると、Lake Formation の権限で読む利用者のために、データを読む認証情報をエンジンに渡せるようになる</td></tr>
+      <tr><th scope="row">Lake Formation の権限</th><td>テーブルを読む <code>SELECT</code>、データベースに表を作る <code>CREATE_TABLE</code> など。IAM のユーザーやロールに付与する</td></tr>
+      <tr><th scope="row">データロケーションの権限</th><td>登録した場所を指すテーブルを作ってよいかどうかの権限</td></tr>
+      <tr><th scope="row">データフィルター</th><td>テーブルのうち、見せる行と列を決めたもの</td></tr>
+      <tr><th scope="row">LF-Tags</th><td>データベース、テーブル、列に付ける属性。属性の組み合わせに対して権限を与える。IAM のタグとは別のもの</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>しくみ</h4>
+    <figure class="diagram">
+      <ol class="seq" data-actors="Athena|目録と Lake Formation|S3 バケット" data-icons="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQXRoZW5hXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1BdGhlbmFfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9BbmFseXRpY3MiIGZpbGw9IiM4QzRGRkYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTMwLjY5MTkyMzEsMjMuMTU2MTU1OSBDMzMuNjU1MTQwNywyMy4xNTYxNTU5IDM1LjUzMzc2MjEsMjMuNzQ2NDkyNiAzNi4xMTM4OTQ5LDI0LjE1MTY2NDYgQzM1LjUzMzc2MjEsMjQuNTU2ODM2NiAzMy42NTUxNDA3LDI1LjE0NzE3MzIgMzAuNjkxOTIzMSwyNS4xNDcxNzMyIEMyNy43Mjg3MDU1LDI1LjE0NzE3MzIgMjUuODUwMDg0MSwyNC41NTY4MzY2IDI1LjI2OTk1MTIsMjQuMTUxNjY0NiBDMjUuODUwMDg0MSwyMy43NDY0OTI2IDI3LjcyODcwNTUsMjMuMTU2MTU1OSAzMC42OTE5MjMxLDIzLjE1NjE1NTkgTDMwLjY5MTkyMzEsMjMuMTU2MTU1OSBaIE0yOS45NjI0NjkxLDI4LjY2NzI5MTggQzI5Ljk2MjQ2OTEsMjguMzIwODU0NyAzMC4yNDc5OTU0LDI4LjA0MDEyMTMgMzAuNTk3MDg0LDI4LjA0MDEyMTMgQzMwLjY5OTk5NDUsMjguMDQwMTIxMyAzMC43OTI4MTU4LDI4LjA2OTk4NjYgMzAuODc4NTc0NSwyOC4xMTE3OTc5IEwzMC4zMTY2MDI0LDI5LjIyMTc5MDEgQzMwLjEwOTc3MjQsMjkuMTE4MjU3MiAyOS45NjI0NjkxLDI4LjkxMTE5MTQgMjkuOTYyNDY5MSwyOC42NjcyOTE4IEwyOS45NjI0NjkxLDI4LjY2NzI5MTggWiBNMzQuNzY4OTk1NywzNS4yMjM3MTE2IEMzNC40MDQ3NzMyLDM1LjQ5NjQ4MSAzMy4yMzY0MzYxLDM2LjA5Nzc2ODIgMzEuMTk2Mzg2NCwzNi4wOTc3NjgyIEMyOC43Mzg2NDExLDM2LjA5Nzc2ODIgMjcuMDg3MDI4MSwzNS42MTc5MzMgMjYuNjI3OTY2NSwzNS4zMjAyNzYgTDI1LjQ1MDU0OTEsMjYuNDE3NDQyMiBDMjYuOTI0NTkxLDI2LjkyNjE0NzIgMjguODg0OTM1NCwyNy4xMzgxOTA1IDMwLjY5MTkyMzEsMjcuMTM4MTkwNSBDMzIuNDk4OTEwNywyNy4xMzgxOTA1IDM0LjQ1OTI1NTIsMjYuOTI2MTQ3MiAzNS45MzMyOTcxLDI2LjQxNzQ0MjIgTDM1LjQ5NzQ0MDcsMjkuNzE4NTQ4OSBDMzQuNDE5OTA3MSwyOS4zMTQzNzI0IDMzLjEzMDQ5ODgsMjguNzYwODY5NiAzMS44ODQ0NzQ0LDI4LjE3NDUxNSBDMzEuNjgxNjgwMSwyNy42NjQ4MTQ2IDMxLjE4MzI3MDQsMjcuMzAyNDQ5NCAzMC41OTcwODQsMjcuMzAyNDQ5NCBDMjkuODM0MzM1NCwyNy4zMDI0NDk0IDI5LjIxNDg1NDUsMjcuOTE0Njg3MiAyOS4yMTQ4NTQ1LDI4LjY2NzI5MTggQzI5LjIxNDg1NDUsMjkuNDE5ODk2MyAyOS44MzQzMzU0LDMwLjAzMTEzODYgMzAuNTk3MDg0LDMwLjAzMTEzODYgQzMwLjczNzMyNDgsMzAuMDMxMTM4NiAzMC44NzE1MTIsMzAuMDA0MjU5OSAzMC45OTg2MzY4LDI5Ljk2NTQzNSBDMzIuNzg2NDU0OCwzMC44MjA1NzY5IDM0LjE3NTc0NjgsMzEuNDAyOTQ5NSAzNS4yMjYwMzk1LDMxLjc2NDMxOTEgTDM0Ljc2ODk5NTcsMzUuMjIzNzExNiBaIE0yMy4xMzQwNTM1LDI0LjI4MDA4NTIgTDI0LjY0MDM4MSwzNS42ODI2NDExIEMyNC43NzI1NTA0LDM4LjAyMTA5MDkgMzAuNTMzNTIxNiwzOC4wODg3ODU1IDMxLjE5NjM4NjQsMzguMDg4Nzg1NSBDMzQuMzQ3MjY0NCwzOC4wODg3ODU1IDM2LjU3OTAxMDEsMzYuODcwMjgyOSAzNi43MzY0MDI3LDM1LjcyODQzNDUgTDM3LjE5MjQzNzUsMzIuMjc3MDA2MSBDMzcuMzk0MjIyOSwzMi4zMDM4ODQ4IDM3LjU3Nzg0NzUsMzIuMzIxODA0IDM3LjczMzIyMjIsMzIuMzIxODA0IEMzOC41NDMzOTAzLDMyLjMyMTgwNCAzOC43NjgzODEsMzEuOTgyMzM1NSAzOC45NDI5MjUzLDMxLjcxODUyNTcgQzM5LjExNzQ2OTYsMzEuNDU0NzE1OSAzOS4xNjg5MjQ4LDMxLjEzMjE3MTEgMzkuMDg4MjEwNywzMC44MDg2MzA4IEMzOC45NDA5MDc0LDMwLjIxNjMwMzIgMzguMjA2NDA4OCwyOS40OTk1MzcgMzcuNjI0MjU4MSwyOS4wMTA3NDIyIEwzOC4yNDk3OTI3LDI0LjI4MDA4NTIgTDM4LjI0MzczOTEsMjQuMjc5MDg5NyBDMzguMjQ2NzY1OSwyNC4yMzYyODI4IDM4LjI1ODg3MywyNC4xOTY0NjI1IDM4LjI1ODg3MywyNC4xNTE2NjQ2IEMzOC4yNTg4NzMsMjEuOTQ3NjA4NSAzNC4xODI4MDkzLDIxLjE2NTEzODcgMzAuNjkxOTIzMSwyMS4xNjUxMzg3IEMyNy4yMDEwMzY5LDIxLjE2NTEzODcgMjMuMTI0OTczMiwyMS45NDc2MDg1IDIzLjEyNDk3MzIsMjQuMTUxNjY0NiBDMjMuMTI0OTczMiwyNC4xOTY0NjI1IDIzLjEzNzA4MDMsMjQuMjM2MjgyOCAyMy4xNDAxMDcxLDI0LjI3OTA4OTcgTDIzLjEzNDA1MzUsMjQuMjgwMDg1MiBaIE0zMC40NjY5MzI0LDE3LjA3ODU3NTcgQzM3LjQyMTQ2MzksMTcuMDc4NTc1NyA0My4wNzg1MTU2LDIyLjY2MDM5MjYgNDMuMDc4NTE1NiwyOS41MjI0MzM3IEM0My4wNzg1MTU2LDM2LjM4MzQ3OTIgMzcuNDIxNDYzOSw0MS45NjYyOTE2IDMwLjQ2NjkzMjQsNDEuOTY2MjkxNiBDMjMuNTEzNDA5OSw0MS45NjYyOTE2IDE3Ljg1NTM0OTMsMzYuMzgzNDc5MiAxNy44NTUzNDkzLDI5LjUyMjQzMzcgQzE3Ljg1NTM0OTMsMjIuNjYwMzkyNiAyMy41MTM0MDk5LDE3LjA3ODU3NTcgMzAuNDY2OTMyNCwxNy4wNzg1NzU3IEwzMC40NjY5MzI0LDE3LjA3ODU3NTcgWiBNMTIuMDI2NzgsMzMuMTExMjQyMyBMMTIuMDI2NzgsMzUuMTAyMjU5NiBMMTYuOTc2NTc0MSwzNS4xMDIyNTk2IEMxOS4xOTQxOTQ5LDQwLjI5ODgxNDcgMjQuNDA1MzAxMSw0My45NTczMDg5IDMwLjQ2NjkzMjQsNDMuOTU3MzA4OSBDMzguNTMzMzAxMSw0My45NTczMDg5IDQ1LjA5NjM2ODksMzcuNDgxNTI1MiA0NS4wOTYzNjg5LDI5LjUyMjQzMzcgQzQ1LjA5NjM2ODksMjEuNTYyMzQ2NiAzOC41MzMzMDExLDE1LjA4NzU1ODUgMzAuNDY2OTMyNCwxNS4wODc1NTg1IEMyMy45NDYyMzk1LDE1LjA4NzU1ODUgMTguNDEyMjc2OCwxOS4zMjA0NjEyIDE2LjUyOTYxOTYsMjUuMTQ3MTczMiBMMTIuMDI2NzgsMjUuMTQ3MTczMiBMMTIuMDI2NzgsMjcuMTM4MTkwNSBMMTYuMDU0NDE1MiwyNy4xMzgxOTA1IEMxNS45NDQ0NDIyLDI3Ljc4OTI1MzEgMTUuODc1ODM1MiwyOC40NTIyNjE5IDE1Ljg1NzY3NDUsMjkuMTI5MjA3OCBMOSwyOS4xMjkyMDc4IEw5LDMxLjEyMDIyNSBMMTUuOTMyMzM1LDMxLjEyMDIyNSBDMTYuMDA5MDEzNSwzMS44MDExNTI5IDE2LjE0NTIxODYsMzIuNDYyMTcwNyAxNi4zMTQ3MTgzLDMzLjExMTI0MjMgTDEyLjAyNjc4LDMzLjExMTI0MjMgWiBNNTIuMzQyNDgwMiw1MS4zNzg4MjU4IEM1MS41MjIyMjI4LDUyLjE4ODE3NDMgNTAuMTAwNjQ1Miw1Mi4xOTQxNDczIDQ5LjI4MTM5NjcsNTEuMzg1Nzk0MyBMNDEuOTQzNDczMSw0NC4xNDU0NiBDNDMuMDk4Njk0Miw0My4yNjI0NDM5IDQ0LjE1MTAwNDcsNDIuMjU2OTgwMSA0NS4wNjgxMTksNDEuMTM3MDMyOSBMNTIuMzUxNTYwNSw0OC4zNTg0NTI2IEM1Mi43NTkxNjY5LDQ4Ljc2MDYzODEgNTIuOTgzMTQ4Niw0OS4yOTcyMTcyIDUyLjk4MjE0MzEsNDkuODY3NjQzNyBDNTIuOTgxMTMwOCw1MC40MzkwNjU2IDUyLjc1NDEyMjMsNTAuOTc0NjQ5MyA1Mi4zNDI0ODAyLDUxLjM3ODgyNTggTDUyLjM0MjQ4MDIsNTEuMzc4ODI1OCBaIE01My43ODAyMDA3LDQ2Ljk1MTc5ODkgTDQ2LjI2MDY3MDMsMzkuNDk1NDM5MiBDNDguMTM2MjY1LDM2LjYxMjQ0NjIgNDkuMjM5MDIxOCwzMy4xOTQ4NjUgNDkuMjM5MDIxOCwyOS41MjI0MzM3IEM0OS4yMzkwMjE4LDE5LjMwODUxNTEgNDAuODE3NTExLDExIDMwLjQ2NjkzMjQsMTEgQzIzLjE1NTI0MSwxMSAxNi40NTc5ODU4LDE1LjIzNzg4MDMgMTMuNDAyOTU1OSwyMS43OTYyOTEyIEwxNS4yMzYxNzU3LDIyLjYyNzU0MDkgQzE3Ljk2MjI5NTUsMTYuNzcyOTU0NiAyMy45NDExOTQ4LDEyLjk5MTAxNzMgMzAuNDY2OTMyNCwxMi45OTEwMTczIEMzOS43MDU2NzM4LDEyLjk5MTAxNzMgNDcuMjIxMTY4NSwyMC40MDY1NjExIDQ3LjIyMTE2ODUsMjkuNTIyNDMzNyBDNDcuMjIxMTY4NSwzOC42MzczMTA3IDM5LjcwNTY3MzgsNDYuMDUyODU0NiAzMC40NjY5MzI0LDQ2LjA1Mjg1NDYgQzI0LjQxNDM4MTQsNDYuMDUyODU0NiAxOC44MTI4MjA2LDQyLjgxNDQ2NSAxNS44NDY1NzYzLDM3LjU5OTk5MDcgTDE0LjA4NzAwODIsMzguNTc0NTkzNyBDMTcuNDA5NDAzNyw0NC40MTUyNDI5IDIzLjY4NTkzNjQsNDguMDQzODcxOCAzMC40NjY5MzI0LDQ4LjA0Mzg3MTggQzM0LjA1NjY5MzUsNDguMDQzODcxOCAzNy40MDEyODUzLDQ3LjAyNzQ1NzUgNDAuMjU1NTM4OSw0NS4yOTYyNjggTDQ3Ljg1NTc4MzMsNTIuNzk0NDM5IEM0OC42NDM3NTUxLDUzLjU3MTkzMTMgNDkuNjkxMDIwOSw1NCA1MC44MDQ4NzYsNTQgQzUxLjkyMzc3NTYsNTQgNTIuOTc3MDk1LDUzLjU2ODk0NDggNTMuNzY2MDc1Nyw1Mi43ODg0NjYgQzU0LjU1OTA5Miw1Mi4wMTE5NjkzIDU0Ljk5Nzk3NTEsNTAuOTc1NjQ0OCA1NSw0OS44NzA2MzAyIEM1NS4wMDIwMTA4LDQ4Ljc2NzYwNjYgNTQuNTY4MTcyNCw0Ny43MzAyODY2IDUzLjc4MDIwMDcsNDYuOTUxNzk4OSBMNTMuNzgwMjAwNyw0Ni45NTE3OTg5IFoiIGlkPSJBbWF6b24tQXRoZW5hX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtTGFrZS1Gb3JtYXRpb25fNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLUxha2UtRm9ybWF0aW9uXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQW5hbHl0aWNzIiBmaWxsPSIjOEM0RkZGIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik00My42NDMyMTQxLDM2LjUxNyBDNDQuMzIxOTUzMSwzNy4yMDEgNDUuMjU0NTk0NCwzNy42MzggNDYuMjUwMjExNSwzNy42MzggQzQ4LjEzODQ4NTIsMzcuNjM4IDQ5LjU2MjkzNzMsMzYuMDc0IDQ5LjU2MjkzNzMsMzQgTDQ3LjU2MzcwNjMsMzQgQzQ3LjU2MzcwNjMsMzQuODE0IDQ3LjExMjg3OTcsMzUuNjM4IDQ2LjI1MDIxMTUsMzUuNjM4IEM0NS4zODM1NDQ4LDM1LjYzOCA0NC41NjQ4NTk3LDM0Ljg0MiA0NC41NjQ4NTk3LDM0IEw0Mi41NjU2Mjg2LDM0IEM0Mi41NjU2Mjg2LDM0LjgwNiA0Mi4wNDM4MjkzLDM1LjYzOCA0MS4xNzIxNjQ2LDM1LjYzOCBDNDAuMzMxNDg3OSwzNS42MzggMzkuNTY2NzgyLDM0Ljg1NyAzOS41NjY3ODIsMzQgTDM3LjU2NzU1MDksMzQgQzM3LjU2NzU1MDksMzQuODg4IDM2Ljg5MjgxMDUsMzUuNjM4IDM2LjA5NDExNzYsMzUuNjM4IEMzNS4yNjc0MzU2LDM1LjYzOCAzNC41Njg3MDQzLDM0Ljg4OCAzNC41Njg3MDQzLDM0IEwzMi41Njk0NzMzLDM0IEMzMi41Njk0NzMzLDM0Ljg3MyAzMS44NDI3NTI4LDM1LjYzOCAzMS4wMTUwNzExLDM1LjYzOCBMMzEuMDE1MDcxMSwzNy42MzggQzMyLjAwMzY5MDksMzcuNjM4IDMyLjkxNDM0MDYsMzcuMTk5IDMzLjU2NTA5MDMsMzYuNTA2IEMzNC4yMTA4NDIsMzcuMTk5IDM1LjExNDQ5NDQsMzcuNjM4IDM2LjA5NDExNzYsMzcuNjM4IEMzNy4wNzc3MzkzLDM3LjYzOCAzNy45NjUzOTc5LDM3LjIwOCAzOC41OTgxNTQ2LDM2LjUxOCBDMzkuMjU3OTAwOCwzNy4yMDUgNDAuMTc1NTQ3OSwzNy42MzggNDEuMTcyMTY0NiwzNy42MzggQzQyLjE1NTc4NjIsMzcuNjM4IDQzLjAyOTQ1MDIsMzcuMjExIDQzLjY0MzIxNDEsMzYuNTE3IEw0My42NDMyMTQxLDM2LjUxNyBaIE00My4yMDAzODQ1LDI1LjMyMyBMNDEuMjAxMTUzNCwyNS4zMjMgQzQxLjIwMTE1MzQsMjYuMTcyIDQwLjUxMDQxOTEsMjYuODYzIDM5LjY2MTc0NTUsMjYuODYzIEMzOC44MTIwNzIzLDI2Ljg2MyAzOC4xMjIzMzc2LDI2LjE3MiAzOC4xMjIzMzc2LDI1LjMyMyBMMzYuMTIzMTA2NSwyNS4zMjMgQzM2LjEyMzEwNjUsMjYuMTcyIDM1LjQzMjM3MjIsMjYuODYzIDM0LjU4MzY5ODYsMjYuODYzIEMzMy43MzQwMjU0LDI2Ljg2MyAzMy4wNDMyOTEsMjYuMTcyIDMzLjA0MzI5MSwyNS4zMjMgTDMxLjA0NDA2LDI1LjMyMyBDMzEuMDQ0MDYsMjYuMTcyIDMwLjM1NDMyNTMsMjYuODYzIDI5LjUwNDY1MjEsMjYuODYzIEwyOS41MDQ2NTIxLDI4Ljg2MyBDMzAuNTAwMjY5MSwyOC44NjMgMzEuNDAwOTIyNywyOC40NSAzMi4wNDM2NzU1LDI3Ljc4NyBDMzIuNjg3NDI3OSwyOC40NSAzMy41ODgwODE1LDI4Ljg2MyAzNC41ODM2OTg2LDI4Ljg2MyBDMzUuNTc4MzE2LDI4Ljg2MyAzNi40Nzg5Njk2LDI4LjQ1IDM3LjEyMjcyMiwyNy43ODcgQzM3Ljc2NTQ3NDgsMjguNDUgMzguNjY2MTI4NCwyOC44NjMgMzkuNjYxNzQ1NSwyOC44NjMgQzQwLjY1NjM2MjksMjguODYzIDQxLjU1NzAxNjUsMjguNDUgNDIuMjAwNzY4OSwyNy43ODcgQzQyLjg0MzUyMTcsMjguNDUgNDMuNzQ1MTc0OSwyOC44NjMgNDQuNzM5NzkyNCwyOC44NjMgTDQ0LjczOTc5MjQsMjYuODYzIEM0My44OTAxMTkyLDI2Ljg2MyA0My4yMDAzODQ1LDI2LjE3MiA0My4yMDAzODQ1LDI1LjMyMyBMNDMuMjAwMzg0NSwyNS4zMjMgWiBNMzAuMjUyMzY0NSw0Ny41MDIgQzMxLjI0Njk4MTksNDcuNTAyIDMyLjE0NzYzNTUsNDcuMDkzIDMyLjc5MTM4NzksNDYuNDM3IEMzMy40MzQxNDA3LDQ3LjA5MyAzNC4zMzQ3OTQzLDQ3LjUwMiAzNS4zMzA0MTE0LDQ3LjUwMiBDMzYuMzQyMDIyMyw0Ny41MDIgMzcuMjU3NjcwMSw0Ny4wNzkgMzcuOTAzNDIxOCw0Ni40MDIgQzM4LjU4MjE2MDcsNDcuMDc1IDM5LjUzMjc5NTEsNDcuNTAyIDQwLjU2NjM5NzUsNDcuNTAyIEw0MC41NjYzOTc1LDQ1LjUwMiBDMzkuNjYyNzQ1MSw0NS41MDIgMzguODY5MDUwNCw0NC44IDM4Ljg2OTA1MDQsNDQgTDM2Ljg2OTgxOTMsNDQgQzM2Ljg2OTgxOTMsNDQuODQyIDM2LjE5MzA3OTYsNDUuNTAyIDM1LjMzMDQxMTQsNDUuNTAyIEMzNC40NjY3NDM2LDQ1LjUwMiAzMy43OTEwMDM1LDQ0Ljg0MiAzMy43OTEwMDM1LDQ0IEwzMS43OTE3NzI0LDQ0IEMzMS43OTE3NzI0LDQ0Ljg0MiAzMS4xMTUwMzI3LDQ1LjUwMiAzMC4yNTIzNjQ1LDQ1LjUwMiBDMjkuMzg4Njk2Nyw0NS41MDIgMjguNzExOTU2OSw0NC44NDIgMjguNzExOTU2OSw0NCBMMjYuNzEyNzI1OSw0NCBDMjYuNzEyNzI1OSw0NC41NjEgMjYuNTY0NzgyOCw0NS41MDIgMjUuNTcyMTY0Niw0NS41MDIgTDI1LjU3MjE2NDYsNDcuNTAyIEMyNi40ODc4MTI0LDQ3LjUwMiAyNy4yNjY1MTI5LDQ3LjE0OSAyNy44MjAyOTk5LDQ2LjU0MSBDMjguNDU1MDU1Nyw0Ny4xMzcgMjkuMzEwNzI2Niw0Ny41MDIgMzAuMjUyMzY0NSw0Ny41MDIgTDMwLjI1MjM2NDUsNDcuNTAyIFogTTE3LjU3NTI0MDMsMTQgTDE4LjU3NDg1NTgsMTQgTDE4LjU3NDg1NTgsMTMgTDE3LjU3NTI0MDMsMTMgTDE3LjU3NTI0MDMsMTQgWiBNMTUuNTc2MDA5MiwxNSBMMTUuNTc2MDA5MiwxMiBDMTUuNTc2MDA5MiwxMS40NDggMTYuMDIyODM3NCwxMSAxNi41NzU2MjQ4LDExIEwxOS41NzQ0NzE0LDExIEMyMC4xMjcyNTg3LDExIDIwLjU3NDA4NjksMTEuNDQ4IDIwLjU3NDA4NjksMTIgTDIwLjU3NDA4NjksMTUgQzIwLjU3NDA4NjksMTUuNTUzIDIwLjEyNzI1ODcsMTYgMTkuNTc0NDcxNCwxNiBMMTYuNTc1NjI0OCwxNiBDMTYuMDIyODM3NCwxNiAxNS41NzYwMDkyLDE1LjU1MyAxNS41NzYwMDkyLDE1IEwxNS41NzYwMDkyLDE1IFogTTI0LjU3MjU0OSwxNyBMMjUuNTcyMTY0NiwxNyBMMjUuNTcyMTY0NiwxNiBMMjQuNTcyNTQ5LDE2IEwyNC41NzI1NDksMTcgWiBNMjIuNTczMzE4LDE4IEwyMi41NzMzMTgsMTUgQzIyLjU3MzMxOCwxNC40NDggMjMuMDIwMTQ2MSwxNCAyMy41NzI5MzM1LDE0IEwyNi41NzE3ODAxLDE0IEMyNy4xMjQ1Njc1LDE0IDI3LjU3MTM5NTYsMTQuNDQ4IDI3LjU3MTM5NTYsMTUgTDI3LjU3MTM5NTYsMTggQzI3LjU3MTM5NTYsMTguNTUzIDI3LjEyNDU2NzUsMTkgMjYuNTcxNzgwMSwxOSBMMjMuNTcyOTMzNSwxOSBDMjMuMDIwMTQ2MSwxOSAyMi41NzMzMTgsMTguNTUzIDIyLjU3MzMxOCwxOCBMMjIuNTczMzE4LDE4IFogTTIyLjk5ODE1NDYsMjIuNjc5IEMyMi4yNzY0MzIxLDIyLjY3OSAxOS44MzMzNzE4LDIyLjY1MiAxNy42NzEyMDM0LDIyLjM1MyBMMjIuMzkzMzg3MiwyOS40MjggQzIyLjUxMDM0MjIsMjkuNTk2IDIyLjU3MzMxOCwyOS43OTYgMjIuNTczMzE4LDMwIEwyMi41NzMzMTgsMzEuMjU3IEMyMi45MjgxODE1LDMxLjMzMiAyMy4yNDAwNjE1LDMxLjMzNSAyMy41NzI5MzM1LDMxLjI2OCBMMjMuNTcyOTMzNSwzMCBDMjMuNTcyOTMzNSwyOS44MDcgMjMuNjI4OTEyLDI5LjYxOCAyMy43MzM4NzE2LDI5LjQ1NSBMMjguMzQ3MDk3MywyMi4zNTYgQzI2LjcxMzcyNTUsMjIuNTgzIDI0Ljc1OTQ3NzEsMjIuNjc5IDIyLjk5ODE1NDYsMjIuNjc5IEwyMi45OTgxNTQ2LDIyLjY3OSBaIE0xMy44NjU2NjcxLDIwLjUyOSBDMTMuODU0NjcxMywyMC40NyAxMy44NDM2NzU1LDIwLjM3OCAxMy44NDM2NzU1LDIwLjMxOCBDMTMuODQzNjc1NSwxOS43MTggMTMuODQzNjc1NSwxOC4xMjUgMjIuMDIzNTI5NCwxNy45NjYgTDIyLjA2MjUxNDQsMTkuOTY2IEMyMC4wOTgyNjk5LDIwLjAwNCAxOC42MDI4NDUxLDIwLjE1MSAxNy41NDcyNTExLDIwLjMxOSBDMTguNzk4NzY5NywyMC41MTUgMjAuNjM2MDYzMSwyMC42NzkgMjIuOTk4MTU0NiwyMC42NzkgQzI1LjMyNTI1OTUsMjAuNjc5IDI3LjE4MzU0NDgsMjAuNTIgMjguNDYyMDUzMSwyMC4zMTkgQzI4LjIzMTE0MTksMjAuMjgzIDI3Ljk3NDI0MDcsMjAuMjQ2IDI3LjY4ODM1MDYsMjAuMjExIEwyNy45MzAyNTc2LDE4LjIyNiBDMzAuOTI5MTA0MiwxOC41OTIgMzIuMTUyNjMzNiwxOS4xOTggMzIuMTUyNjMzNiwyMC4zMTggQzMyLjE1MjYzMzYsMjAuNTY4IDMyLjA3MDY2NTEsMjEuMDQ4IDMxLjUxNzg3NzcsMjEuNDQyIEMzMS40Mjc5MTIzLDIxLjUwNiAzMS4zMjI5NTI3LDIxLjU2NiAzMS4yMDc5OTY5LDIxLjYyNCBMMjUuNTcyMTY0NiwzMC4yOTcgTDI1LjU3MjE2NDYsMzIgQzI1LjU3MjE2NDYsMzIuNDA5IDI1LjMyNDI1OTksMzIuNzc2IDI0Ljk0NTQwNTYsMzIuOTI4IEMyNC4zMDQ2NTIxLDMzLjE4NSAyMy43MTM4NzkzLDMzLjMxNCAyMy4xMTExMTExLDMzLjMxNCBDMjIuNTE1MzQwMywzMy4zMTQgMjEuOTA4NTczNiwzMy4xODkgMjEuMjI3ODM1NCwzMi45MzkgQzIwLjgzNTk4NjIsMzIuNzk0IDIwLjU3NDA4NjksMzIuNDE5IDIwLjU3NDA4NjksMzIgTDIwLjU3NDA4NjksMzAuMzE1IEwxNC44NDMyOTEsMjEuNjM4IEMxNC42MDEzODQxLDIxLjUyMSAxNC4zOTI0NjQ0LDIxLjM5MyAxNC4yNDg1MTk4LDIxLjI0OCBDMTQuMTgzNTQ0OCwyMS4xODQgMTQuMTI4NTY1OSwyMS4xMTEgMTQuMDgzNTgzMiwyMS4wMzEgTDEzLjk3NTYyNDgsMjAuODM5IEMxMy45MjI2NDUxLDIwLjc0MyAxMy44ODQ2NTk3LDIwLjYzOCAxMy44NjU2NjcxLDIwLjUyOSBMMTMuODY1NjY3MSwyMC41MjkgWiBNMjIuNTczMzE4LDM3IEwyMi41NzMzMTgsMzQgTDIwLjU3NDA4NjksMzQgTDIwLjU3NDA4NjksMzYgTDE4LjU3NDg1NTgsMzYgQzE4LjE4MDAwNzcsMzYgMTcuODIyMTQ1MywzNi4yMzMgMTcuNjYyMjA2OCwzNi41OTQgQzE3LjUwMTI2ODcsMzYuOTU0IDE3LjU2NzI0MzQsMzcuMzc2IDE3LjgzMjE0MTUsMzcuNjY5IEwyMi4zMzA0MTE0LDQyLjY2OSBDMjIuNTE5MzM4Nyw0Mi44OCAyMi43OTAyMzQ1LDQzIDIzLjA3MzEyNTcsNDMgQzIzLjM1NjAxNjksNDMgMjMuNjI2OTEyNyw0Mi44OCAyMy44MTU4NDAxLDQyLjY2OSBMMjguMzE0MTEsMzcuNjY5IEMyOC41NzkwMDgxLDM3LjM3NiAyOC42NDQ5ODI3LDM2Ljk1NCAyOC40ODQwNDQ2LDM2LjU5NCBDMjguMzI0MTA2MSwzNi4yMzMgMjcuOTY1MjQ0MSwzNiAyNy41NzEzOTU2LDM2IEwyNS41NzIxNjQ2LDM2IEwyNS41NzIxNjQ2LDM0IEwyMy41NzI5MzM1LDM0IEwyMy41NzI5MzM1LDM3IEMyMy41NzI5MzM1LDM3LjU1MyAyNC4wMTk3NjE2LDM4IDI0LjU3MjU0OSwzOCBMMjUuMzI3MjU4NywzOCBMMjMuMDczMTI1Nyw0MC41MDYgTDIwLjgxODk5MjcsMzggTDIxLjU3MzcwMjQsMzggQzIyLjEyNjQ4OTgsMzggMjIuNTczMzE4LDM3LjU1MyAyMi41NzMzMTgsMzcgTDIyLjU3MzMxOCwzNyBaIE01MiwzNC40OTMgQzUyLDQ1LjI0OSA0My4yNTIzNjQ1LDU0IDMyLjUwMDQ5OTgsNTQgQzIxLjc0NzYzNTUsNTQgMTMsNDUuMjQ5IDEzLDM0LjQ5MyBDMTMsMzEuNTIxIDEzLjY1MDc0OTcsMjguNjY3IDE0LjkzNTI1NTcsMjYuMDEgTDE2LjczNTU2MzIsMjYuODgxIEMxNS41ODMwMDY1LDI5LjI2NSAxNC45OTkyMzExLDMxLjgyNSAxNC45OTkyMzExLDM0LjQ5MyBDMTQuOTk5MjMxMSw0NC4xNDYgMjIuODQ5MjExOCw1MiAzMi41MDA0OTk4LDUyIEM0Mi4xNTA3ODgyLDUyIDUwLjAwMDc2ODksNDQuMTQ2IDUwLjAwMDc2ODksMzQuNDkzIEM1MC4wMDA3Njg5LDI0LjgzOSA0Mi4xNTA3ODgyLDE2Ljk4NSAzMi41MDA0OTk4LDE2Ljk4NSBDMzEuNDc4ODkyNywxNi45ODUgMzAuNDU1Mjg2NCwxNy4wNzQgMjkuNDU1NjcwOSwxNy4yNDggTDI5LjEwOTgwMzksMTUuMjc5IEMzMC4yMjMzNzU2LDE1LjA4MyAzMS4zNjM5MzY5LDE0Ljk4NSAzMi41MDA0OTk4LDE0Ljk4NSBDNDMuMjUyMzY0NSwxNC45ODUgNTIsMjMuNzM2IDUyLDM0LjQ5MyBMNTIsMzQuNDkzIFoiIGlkPSJBV1MtTGFrZS1Gb3JtYXRpb25fSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TdG9yYWdlL1Jlc19BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV9CdWNrZXRfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvU3RvcmFnZS9SZXNfQW1hem9uLVNpbXBsZS1TdG9yYWdlLVNlcnZpY2VfQnVja2V0XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNDAuNTAzOCwyNi4xNjAxIEw0MC43Mjc4LDI0LjQ5NDEgQzQyLjUxMTgsMjUuNTgxMSA0My4wNjI4LDI2LjIwOTEgNDMuMjIyOCwyNi40NzQxIEM0Mi43NDk4LDI2LjYxNzEgNDEuNzk0OCwyNi40OTExIDQwLjUwMzgsMjYuMTYwMSBMNDAuNTAzOCwyNi4xNjAxIFogTTIyLjgwMTgsMjAuMTExMSBDMjIuODAxOCwyMC4wNTgxIDIyLjg0NDgsMjAuMDE1MSAyMi44OTc4LDIwLjAxNTEgQzIyLjkxMjgsMjAuMDE1MSAyMi45MjM4LDIwLjAyNTEgMjIuOTM2OCwyMC4wMzIxIEwyMi44NjM4LDIwLjE3OTEgQzIyLjgzMDgsMjAuMTY5MSAyMi44MDE4LDIwLjE0OTEgMjIuODAxOCwyMC4xMTExIEwyMi44MDE4LDIwLjExMTEgWiBNMzYuNTEzOCw0MC43OTgxIEMzNi41MDc4LDQwLjg0MzEgMzYuNTA0OCw0MC44ODcxIDM2LjUwNDgsNDAuOTMxMSBDMzYuNTA0OCw0MS4wODYxIDM2LjEyNTgsNDEuNjc1MSAzNC40NDA4LDQyLjM0MDEgQzMzLjY4OTgsNDIuNjM3MSAzMi44MDI4LDQyLjkwMzEgMzEuODAyOCw0My4xMzMxIEMyOS4yMjc4LDQzLjcyOTEgMjYuMDYzOCw0NC4wNTcxIDIyLjg5NTgsNDQuMDU3MSBDMTQuNDI5OCw0NC4wNTcxIDkuMjg4OCw0MS44ODcxIDkuMjg4OCw0MC45MzExIEM5LjI4ODgsNDAuODg3MSA5LjI4NTgsNDAuODQzMSA5LjI3OTgsNDAuNzk4MSBMNS40NDA4LDEyLjI4NTEgQzUuNjg3OCwxMi40MjkxIDUuOTUyOCwxMi41NjYxIDYuMjMwOCwxMi43MDAxIEM2LjMwOTgsMTIuNzM4MSA2LjM5NTgsMTIuNzc0MSA2LjQ3NzgsMTIuODEyMSBDNi43MTc4LDEyLjkyMzEgNi45NjY4LDEzLjAzMDEgNy4yMjY4LDEzLjEzNDEgQzcuMzM4OCwxMy4xNzgxIDcuNDUxOCwxMy4yMjIxIDcuNTY2OCwxMy4yNjUxIEM3Ljg0MjgsMTMuMzY5MSA4LjEyNzgsMTMuNDY5MSA4LjQyMjgsMTMuNTY1MSBDOC41MDk4LDEzLjU5NDEgOC41OTI4LDEzLjYyNDEgOC42ODA4LDEzLjY1MTEgQzkuMDU5OCwxMy43NzAxIDkuNDUyOCwxMy44ODQxIDkuODU3OCwxMy45OTExIEM5Ljk3MDgsMTQuMDIxMSAxMC4wODc4LDE0LjA1MDEgMTAuMjAyOCwxNC4wNzgxIEMxMC41MTQ4LDE0LjE1ODEgMTAuODMyOCwxNC4yMzQxIDExLjE1NzgsMTQuMzA2MSBDMTEuMjk4OCwxNC4zMzgxIDExLjQzODgsMTQuMzY5MSAxMS41ODA4LDE0LjM5ODEgQzExLjk0NTgsMTQuNDc1MSAxMi4zMTg4LDE0LjU0OTEgMTIuNjk3OCwxNC42MTgxIEMxMi43Nzk4LDE0LjYzMzEgMTIuODU4OCwxNC42NDkxIDEyLjk0MTgsMTQuNjY0MSBDMTMuMzk5OCwxNC43NDQxIDEzLjg2ODgsMTQuODE4MSAxNC4zNDQ4LDE0Ljg4ODEgQzE0LjQ3ODgsMTQuOTA3MSAxNC42MTQ4LDE0LjkyNDEgMTQuNzUwOCwxNC45NDIxIEMxNS4xMTA4LDE0Ljk5MjEgMTUuNDc1OCwxNS4wMzgxIDE1Ljg0MzgsMTUuMDgxMSBDMTUuOTkzOCwxNS4wOTgxIDE2LjE0NDgsMTUuMTE2MSAxNi4yOTY4LDE1LjEzMzEgQzE2Ljc0MDgsMTUuMTgwMSAxNy4xODg4LDE1LjIyMzEgMTcuNjM5OCwxNS4yNjIxIEMxNy42OTI4LDE1LjI2NjEgMTcuNzQ2OCwxNS4yNzIxIDE3LjgwMTgsMTUuMjc2MSBDMTguMzA1OCwxNS4zMTcxIDE4LjgxMjgsMTUuMzUwMSAxOS4zMjA4LDE1LjM4MDEgQzE5LjQ2NTgsMTUuMzg4MSAxOS42MTA4LDE1LjM5NDEgMTkuNzU2OCwxNS40MDExIEMyMC4xNDA4LDE1LjQyMDEgMjAuNTI0OCwxNS40MzUxIDIwLjkwODgsMTUuNDQ4MSBDMjEuMDU5OCwxNS40NTMxIDIxLjIwODgsMTUuNDU4MSAyMS4zNTg4LDE1LjQ2MjEgQzIxLjg3MTgsMTUuNDczMSAyMi4zODQ4LDE1LjQ4MjEgMjIuODk1OCwxNS40ODIxIEMyMy40MDU4LDE1LjQ4MjEgMjMuOTE4OCwxNS40NzMxIDI0LjQzMTgsMTUuNDYyMSBDMjQuNTgxOCwxNS40NTgxIDI0LjczMjgsMTUuNDUzMSAyNC44ODI4LDE1LjQ0ODEgQzI1LjI2NzgsMTUuNDM1MSAyNS42NTA4LDE1LjQyMDEgMjYuMDMzOCwxNS40MDExIEMyNi4xODA4LDE1LjM5NDEgMjYuMzI1OCwxNS4zODgxIDI2LjQ3MTgsMTUuMzgwMSBDMjYuOTgwOCwxNS4zNTAxIDI3LjQ4NjgsMTUuMzE3MSAyNy45ODk4LDE1LjI3NjEgQzI4LjA0NTgsMTUuMjcxMSAyOC4xMDA4LDE1LjI2NTEgMjguMTU1OCwxNS4yNjIxIEMyOC42MDY4LDE1LjIyMzEgMjkuMDUxOCwxNS4xODAxIDI5LjQ5MzgsMTUuMTMzMSBDMjkuNjQ3OCwxNS4xMTYxIDI5Ljc5ODgsMTUuMDk4MSAyOS45NTA4LDE1LjA4MTEgQzMwLjMxNjgsMTUuMDM4MSAzMC42ODA4LDE0Ljk5MjEgMzEuMDM5OCwxNC45NDMxIEMzMS4xNzY4LDE0LjkyNTEgMzEuMzE0OCwxNC45MDcxIDMxLjQ0OTgsMTQuODg3MSBDMzEuOTI0OCwxNC44MTgxIDMyLjM5MjgsMTQuNzQ0MSAzMi44NTE4LDE0LjY2NDEgQzMyLjkzNDgsMTQuNjQ5MSAzMy4wMTU4LDE0LjYzMzEgMzMuMDk4OCwxNC42MTcxIEMzMy40NzY4LDE0LjU0OTEgMzMuODQ3OCwxNC40NzUxIDM0LjIxMjgsMTQuMzk4MSBDMzQuMzU1OCwxNC4zNjkxIDM0LjQ5NDgsMTQuMzM4MSAzNC42MzU4LDE0LjMwNjEgQzM0Ljk2MDgsMTQuMjMzMSAzNS4yNzg4LDE0LjE1NzEgMzUuNTkxOCwxNC4wNzgxIEMzNS43MDU4LDE0LjA0OTEgMzUuODIyOCwxNC4wMjExIDM1LjkzNTgsMTMuOTkyMSBDMzYuMzQxOCwxMy44ODQxIDM2LjczNDgsMTMuNzcwMSAzNy4xMTM4LDEzLjY1MTEgQzM3LjIwMDgsMTMuNjI0MSAzNy4yODI4LDEzLjU5NTEgMzcuMzY3OCwxMy41NjYxIEMzNy42NjQ4LDEzLjQ3MDEgMzcuOTUxOCwxMy4zNjkxIDM4LjIyOTgsMTMuMjY0MSBDMzguMzQyOCwxMy4yMjIxIDM4LjQ1NDgsMTMuMTc5MSAzOC41NjU4LDEzLjEzNTEgQzM4LjgyNzgsMTMuMDMwMSAzOS4wNzg4LDEyLjkyMjEgMzkuMzIxOCwxMi44MTAxIEMzOS40MDA4LDEyLjc3MzEgMzkuNDg0OCwxMi43MzgxIDM5LjU2MjgsMTIuNzAxMSBDMzkuODQwOCwxMi41NjcxIDQwLjEwNjgsMTIuNDI5MSA0MC4zNTM4LDEyLjI4NTEgTDM4LjU2MTgsMjUuNTkxMSBDMzQuOTI0OCwyNC40MjQxIDI5LjgxNjgsMjIuMzA3MSAyNC45ODE4LDIwLjAwODEgQzI0LjkyNjgsMTguOTAxMSAyNC4wMTc4LDE4LjAxNTEgMjIuODk3OCwxOC4wMTUxIEMyMS43NDE4LDE4LjAxNTEgMjAuODAxOCwxOC45NTYxIDIwLjgwMTgsMjAuMTExMSBDMjAuODAxOCwyMS4yNjYxIDIxLjc0MTgsMjIuMjA2MSAyMi44OTc4LDIyLjIwNjEgQzIzLjM1MTgsMjIuMjA2MSAyMy43Njk4LDIyLjA1NzEgMjQuMTEyOCwyMS44MTAxIEMyOC40NDQ4LDIzLjg4OTEgMzMuOTc1OCwyNi4zNDIxIDM4LjI5MjgsMjcuNTg4MSBMMzYuNTEzOCw0MC43OTgxIFogTTIyLjg5NTgsNC4wMDAxIEMzMy4zMTQ4LDQuMDAwMSA0MC42NTU4LDcuMjI4MSA0MC43OTE4LDkuMDIxMSBMNDAuNzY1OCw5LjIyOTEgQzQwLjc0NzgsOS4yOTExIDQwLjcwODgsOS4zNTQxIDQwLjY3NTgsOS40MTgxIEM0MC42NDg4LDkuNDcwMSA0MC42Mjg4LDkuNTIwMSA0MC41OTE4LDkuNTczMSBDNDAuNTQ3OCw5LjYzNTEgNDAuNDgyOCw5LjY5ODEgNDAuNDI1OCw5Ljc2MTEgQzQwLjM3NDgsOS44MTYxIDQwLjMzMTgsOS44NzExIDQwLjI3MDgsOS45MjcxIEM0MC4yMDI4LDkuOTg4MSA0MC4xMTU4LDEwLjA1MTEgNDAuMDM0OCwxMC4xMTMxIEMzOS45NTk4LDEwLjE3MTEgMzkuODkzOCwxMC4yMjgxIDM5LjgwNzgsMTAuMjg3MSBDMzkuNzE2OCwxMC4zNDcxIDM5LjYwNzgsMTAuNDA5MSAzOS41MDU4LDEwLjQ3MTEgQzM5LjQwNjgsMTAuNTMwMSAzOS4zMTU4LDEwLjU5MDEgMzkuMjA0OCwxMC42NDkxIEMzOS4wOTQ4LDEwLjcwOTEgMzguOTY1OCwxMC43NjcxIDM4Ljg0NDgsMTAuODI3MSBDMzguNzIwOCwxMC44ODgxIDM4LjYwNDgsMTAuOTQ4MSAzOC40Njg4LDExLjAwOTEgQzM4LjMzOTgsMTEuMDY2MSAzOC4xOTI4LDExLjEyMzEgMzguMDU0OCwxMS4xODAxIEMzNy45MDQ4LDExLjI0MDEgMzcuNzYzOCwxMS4zMDIxIDM3LjYwMzgsMTEuMzYxMSBDMzcuNDU1OCwxMS40MTcxIDM3LjI4OTgsMTEuNDcxMSAzNy4xMzI4LDExLjUyNTEgQzM2Ljk2MTgsMTEuNTg0MSAzNi43OTc4LDExLjY0NDEgMzYuNjE1OCwxMS43MDIxIEMzNi40NDY4LDExLjc1NjEgMzYuMjYwOCwxMS44MDYxIDM2LjA4MTgsMTEuODU5MSBDMzUuODkxOCwxMS45MTUxIDM1LjcwODgsMTEuOTcyMSAzNS41MDg4LDEyLjAyNjEgQzM1LjMxNjgsMTIuMDc4MSAzNS4xMDk4LDEyLjEyNjEgMzQuOTA5OCwxMi4xNzYxIEMzNC43MDI4LDEyLjIyNzEgMzQuNTAyOCwxMi4yODAxIDM0LjI4NTgsMTIuMzMwMSBDMzQuMDY5OCwxMi4zNzkxIDMzLjgzNzgsMTIuNDI0MSAzMy42MTE4LDEyLjQ3MTEgQzMzLjM5MzgsMTIuNTE2MSAzMy4xODE4LDEyLjU2NDEgMzIuOTUzOCwxMi42MDcxIEMzMi43MTM4LDEyLjY1MzEgMzIuNDU2OCwxMi42OTQxIDMyLjIwNjgsMTIuNzM3MSBDMzEuOTc2OCwxMi43NzYxIDMxLjc1MzgsMTIuODE4MSAzMS41MTQ4LDEyLjg1NTEgQzMxLjI1NDgsMTIuODk1MSAzMC45Nzg4LDEyLjkzMTEgMzAuNzA4OCwxMi45NjgxIEMzMC40NjQ4LDEzLjAwMTEgMzAuMjI2OCwxMy4wMzgxIDI5Ljk3NDgsMTMuMDY4MSBDMjkuNjgxOCwxMy4xMDQxIDI5LjM3MjgsMTMuMTM0MSAyOS4wNjk4LDEzLjE2NTEgQzI4LjgyNTgsMTMuMTkxMSAyOC41ODk4LDEzLjIyMDEgMjguMzM5OCwxMy4yNDIxIEMyOC4wMDM4LDEzLjI3MzEgMjcuNjUxOCwxMy4yOTYxIDI3LjMwNTgsMTMuMzIwMSBDMjcuMDcyOCwxMy4zMzgxIDI2Ljg0NzgsMTMuMzU4MSAyNi42MDk4LDEzLjM3MzEgQzI2LjIzMDgsMTMuMzk1MSAyNS44MzM4LDEzLjQwOTEgMjUuNDQwOCwxMy40MjYxIEMyNS4yMjQ4LDEzLjQzNDEgMjUuMDE0OCwxMy40NDcxIDI0Ljc5MzgsMTMuNDU0MSBDMjQuMTc0OCwxMy40NzIxIDIzLjU0MTgsMTMuNDgyMSAyMi44OTU4LDEzLjQ4MjEgQzIyLjI0OTgsMTMuNDgyMSAyMS42MTY4LDEzLjQ3MjEgMjAuOTk2OCwxMy40NTQxIEMyMC43NzQ4LDEzLjQ0NzEgMjAuNTYyOCwxMy40MzMxIDIwLjM0MjgsMTMuNDI1MSBDMTkuOTUyOCwxMy40MDkxIDE5LjU1OTgsMTMuMzk1MSAxOS4xODE4LDEzLjM3MzEgQzE4LjkzMTgsMTMuMzU3MSAxOC42OTM4LDEzLjMzNjEgMTguNDQ4OCwxMy4zMTgxIEMxOC4xMTU4LDEzLjI5NDEgMTcuNzc1OCwxMy4yNzIxIDE3LjQ1MjgsMTMuMjQyMSBDMTcuMjAxOCwxMy4yMjAxIDE2Ljk2NTgsMTMuMTkwMSAxNi43MjA4LDEzLjE2NTEgQzE2LjQxNzgsMTMuMTM0MSAxNi4xMDg4LDEzLjEwNDEgMTUuODE2OCwxMy4wNjgxIEMxNS41NjY4LDEzLjAzODEgMTUuMzI5OCwxMy4wMDIxIDE1LjA4NjgsMTIuOTY4MSBDMTQuODE2OCwxMi45MzExIDE0LjUzODgsMTIuODk2MSAxNC4yNzc4LDEyLjg1NTEgQzE0LjAyOTgsMTIuODE3MSAxMy43OTc4LDEyLjc3MzEgMTMuNTU4OCwxMi43MzIxIEMxMy4zMTc4LDEyLjY5MDEgMTMuMDcwOCwxMi42NTExIDEyLjgzOTgsMTIuNjA3MSBDMTIuNjA3OCwxMi41NjMxIDEyLjM5MjgsMTIuNTE1MSAxMi4xNjg4LDEyLjQ2OTEgQzExLjk0NjgsMTIuNDIyMSAxMS43MTg4LDEyLjM3ODEgMTEuNTA1OCwxMi4zMjkxIEMxMS4yODk4LDEyLjI4MDEgMTEuMDkwOCwxMi4yMjcxIDEwLjg4MzgsMTIuMTc2MSBDMTAuNjgzOCwxMi4xMjYxIDEwLjQ3NTgsMTIuMDc4MSAxMC4yODQ4LDEyLjAyNjEgQzEwLjA4MTgsMTEuOTcyMSA5Ljg5NjgsMTEuOTE0MSA5LjcwMzgsMTEuODU3MSBDOS41Mjc4LDExLjgwNjEgOS4zNDQ4LDExLjc1NTEgOS4xNzc4LDExLjcwMjEgQzguOTkyOCwxMS42NDMxIDguODI2OCwxMS41ODMxIDguNjUzOCwxMS41MjIxIEM4LjQ5ODgsMTEuNDY5MSA4LjMzNTgsMTEuNDE2MSA4LjE5MDgsMTEuMzYxMSBDOC4wMjg4LDExLjMwMjEgNy44ODc4LDExLjIzOTEgNy43Mzc4LDExLjE3OTEgQzcuNTk5OCwxMS4xMjIxIDcuNDUyOCwxMS4wNjUxIDcuMzI0OCwxMS4wMDkxIEM3LjE5MDgsMTAuOTQ4MSA3LjA3MzgsMTAuODg4MSA2Ljk0OTgsMTAuODI3MSBDNi44Mjg4LDEwLjc2NzEgNi42OTg4LDEwLjcwOTEgNi41ODg4LDEwLjY0ODEgQzYuNDc4OCwxMC41ODkxIDYuMzg2OCwxMC41MjkxIDYuMjg2OCwxMC40NjkxIEM2LjE4NTgsMTAuNDA4MSA2LjA3NjgsMTAuMzQ3MSA1Ljk4NjgsMTAuMjg3MSBDNS44OTk4LDEwLjIyNzEgNS44MzE4LDEwLjE2OTEgNS43NTU4LDEwLjExMDEgQzUuNjc2OCwxMC4wNDkxIDUuNTkwOCw5Ljk4NzEgNS41MjQ4LDkuOTI3MSBDNS40NjE4LDkuODcwMSA1LjQxNzgsOS44MTMxIDUuMzY1OCw5Ljc1ODEgQzUuMzA5OCw5LjY5NjEgNS4yNDY4LDkuNjM0MSA1LjIwMjgsOS41NzMxIEM1LjE2NDgsOS41MTkxIDUuMTQ1OCw5LjQ2NzEgNS4xMTc4LDkuNDEzMSBDNS4wODU4LDkuMzUxMSA1LjA0NjgsOS4yODkxIDUuMDI5OCw5LjIyOTEgTDUuMDAxOCw5LjAyMDEgQzUuMTQwOCw3LjIyNzEgMTIuNDc5OCw0LjAwMDEgMjIuODk1OCw0LjAwMDEgTDIyLjg5NTgsNC4wMDAxIFogTTQ1LjI1NDgsMjYuMjU3MSBDNDUuMDQxOCwyNS4xMDcxIDQzLjcxNjgsMjMuODg5MSA0MS4wMTc4LDIyLjM0NzEgTDQyLjczMzgsOS41OTUxIEw0Mi43MzM4LDkuNTkxMSBMNDIuNzMzOCw5LjU5MDEgTDQyLjc4NDgsOS4yMDAxIEM0Mi43OTA4LDkuMTU3MSA0Mi43OTM4LDkuMTE0MSA0Mi43OTM4LDkuMDcxMSBDNDIuNzkzOCw0LjkwNDEgMzIuMzA3OCwyLjAwMDEgMjIuODk1OCwyLjAwMDEgQzEzLjQ4NDgsMi4wMDAxIDIuOTk5OCw0LjkwNDEgMi45OTk4LDkuMDcxMSBDMi45OTk4LDkuMTE1MSAzLjAwMjgsOS4xNTkxIDMuMDA4OCw5LjIwMzEgTDMuMDYwOCw5LjU5MzEgTDMuMDYwOCw5LjU5NTEgTDcuMjg5OCw0MS4wMDkxIEM3LjQyMDgsNDQuNjg1MSAxNi45MDI4LDQ2LjA1NzEgMjIuODk1OCw0Ni4wNTcxIEMyNi4yMTA4LDQ2LjA1NzEgMjkuNTMzOCw0NS43MTExIDMyLjI1MjgsNDUuMDgyMSBDMzMuMzQ3OCw0NC44MzAxIDM0LjMzMDgsNDQuNTMzMSAzNS4xNzQ4LDQ0LjIwMDEgQzM3LjM0MDgsNDMuMzQ1MSAzOC40NTk4LDQyLjI3MTEgMzguNTAzOCw0MS4wMDkxIEw0MC4yNDQ4LDI4LjA4MDEgQzQxLjE5NjgsMjguMjgyMSA0Mi4wNjE4LDI4LjQwNTEgNDIuNzgwOCwyOC40MDUxIEM0My43NDk4LDI4LjQwNTEgNDQuNDc0OCwyOC4yMDAxIDQ0Ljg2NjgsMjcuNzMyMSBDNDUuMjE2OCwyNy4zMTYxIDQ1LjM1NDgsMjYuNzkyMSA0NS4yNTQ4LDI2LjI1NzEgTDQ1LjI1NDgsMjYuMjU3MSBaIiBpZD0iQVdTLUFtYXpvbi1TaW1wbGUtU3RvcmFnZV9CdWNrZXRfUmVzb3VyY2UtSWNvbl9saWdodC1iZyIgZmlsbD0iIzdBQTExNiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=">
+        <li data-from="1" data-to="2">利用者のクエリを受け、表の定義と、見てよい範囲を求める</li>
+        <li data-from="2" data-to="2">その利用者に許した列と行を調べる</li>
+        <li data-from="2" data-to="1" data-kind="reply">表の定義、見てよい範囲、一時的な認証情報を返す</li>
+        <li data-from="1" data-to="3">認証情報を使って、表のデータを読む</li>
+        <li data-from="3" data-to="1" data-kind="reply">データを返す</li>
+        <li data-from="1" data-to="1">許された列と行だけを、利用者に返す</li>
+      </ol>
+      <figcaption>登録した場所にある表を、Athena で読むときの流れ。表の定義は目録（Glue Data Catalog）にあり、見てよい範囲と認証情報は Lake Formation が決める。利用者は元データを読む S3 の権限を持たなくてよい。</figcaption>
+    </figure>
+    <p>エンジンはまず表の定義を求める。Lake Formation はその利用者に許した列と行を調べ、登録したときの IAM ロールを使って、S3 を読む一時的な認証情報をエンジンに渡す。エンジンは読んだデータから許された部分だけを利用者に返す。元データを読む S3 の権限を利用者に与えなくてよいのはこのため。Athena の結果を置く場所は別で、S3 の IAM 権限で決まる。</p>
+    <p>一方で、利用者が S3 を直接読む権限も持っていれば、Lake Formation を通らずにファイルを丸ごと読める。Lake Formation で絞りたい利用者からは、元データを読む S3 の権限を外す。</p>
+  
+    <h4>主な機能</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>機能</th><th>できること・使いどころ</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">列・行・セルの単位の制御</th><td>1 つのテーブルのまま、相手によって見える範囲を変える。どの単位まで制御できるかはエンジンで違う</td></tr>
+      <tr><th scope="row">LF-Tags による付与</th><td>「機密度が公開」のような属性で権限を与える。属性はデータベースから表、表から列へ引き継がれるので、表が増えても付与をやり直さずに済む</td></tr>
+      <tr><th scope="row">アカウントをまたぐ共有</th><td>データを写さずに、ほかのアカウントにテーブルを使わせる</td></tr>
+      <tr><th scope="row">ハイブリッドアクセスモード</th><td>選んだ利用者だけに Lake Formation の権限を効かせ、ほかの人は IAM のままにする。すでに動いているデータレイクを、少しずつ移すときに使う</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>使うときに知っておくこと</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>内容</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">既定の動き</th><td>はじめは <code>IAMAllowedPrincipals</code> というグループに全部の権限が付いていて、IAM だけで決まる。ハイブリッドアクセスモードを使わないなら、新しく作る表への設定を変え、すでにある表からもこの権限を外すまで、細かく付与しても絞れない</td></tr>
+      <tr><th scope="row">IAM との関係</th><td>IAM を置き換えるものではない。利用者には、Data Catalog やエンジンを使う IAM 権限と、<code>lakeformation:GetDataAccess</code> も要る</td></tr>
+      <tr><th scope="row">登録していない場所</th><td>Lake Formation はデータへの認証情報を渡さず、S3 と IAM の権限で決まる</td></tr>
+      <tr><th scope="row">監査</th><td>だれがどのデータにアクセスしたかは、CloudTrail に残る</td></tr>
+      <tr><th scope="row">料金の考え方</th><td>権限の管理に料金はかからない。クエリを動かす Athena や Glue、S3 の料金がかかる。Storage API を使う機能は、読んだ量などに応じて別に課金される</td></tr>
+      </tbody>
+    </table></div>
+  
+    <h4>できないこと</h4>
+    <ul>
+      <li>データの変換やクエリはしない。変換は Glue、クエリは Athena や Redshift などが受け持つ。</li>
+      <li>表になっていない画像や文書などのファイルの権限は分けられない。S3 Access Grants などを使う。</li>
+      <li>元のデータを見せずに、集計の結果だけを相手に渡すことはできない。AWS Clean Rooms が受け持つ。</li>
+    </ul>
+  
+    <p class="src"><a href="https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html">What is AWS Lake Formation?</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/how-it-works.html">How it works</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/change-settings.html">Changing the default settings</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/hybrid-access-mode.html">Hybrid access mode</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/tag-based-access-control.html">Tag-based access control</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/register-data-lake.html">Adding an Amazon S3 location</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/access-control-underlying-data.html">Underlying data access control</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/security-athena-lake-formation.html">Use Athena to query data registered with AWS Lake Formation</a>、<a href="https://aws.amazon.com/lake-formation/pricing/">AWS Lake Formation pricing</a>（確認 2026-12-28）</p>
+  </section>
+
+  <section class="topic" id="t-1-5-lakehouse" data-skills="1.5.1" data-note="data-lake-lakehouse">
+    <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtTGFrZS1Gb3JtYXRpb25fNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLUxha2UtRm9ybWF0aW9uXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQW5hbHl0aWNzIiBmaWxsPSIjOEM0RkZGIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik00My42NDMyMTQxLDM2LjUxNyBDNDQuMzIxOTUzMSwzNy4yMDEgNDUuMjU0NTk0NCwzNy42MzggNDYuMjUwMjExNSwzNy42MzggQzQ4LjEzODQ4NTIsMzcuNjM4IDQ5LjU2MjkzNzMsMzYuMDc0IDQ5LjU2MjkzNzMsMzQgTDQ3LjU2MzcwNjMsMzQgQzQ3LjU2MzcwNjMsMzQuODE0IDQ3LjExMjg3OTcsMzUuNjM4IDQ2LjI1MDIxMTUsMzUuNjM4IEM0NS4zODM1NDQ4LDM1LjYzOCA0NC41NjQ4NTk3LDM0Ljg0MiA0NC41NjQ4NTk3LDM0IEw0Mi41NjU2Mjg2LDM0IEM0Mi41NjU2Mjg2LDM0LjgwNiA0Mi4wNDM4MjkzLDM1LjYzOCA0MS4xNzIxNjQ2LDM1LjYzOCBDNDAuMzMxNDg3OSwzNS42MzggMzkuNTY2NzgyLDM0Ljg1NyAzOS41NjY3ODIsMzQgTDM3LjU2NzU1MDksMzQgQzM3LjU2NzU1MDksMzQuODg4IDM2Ljg5MjgxMDUsMzUuNjM4IDM2LjA5NDExNzYsMzUuNjM4IEMzNS4yNjc0MzU2LDM1LjYzOCAzNC41Njg3MDQzLDM0Ljg4OCAzNC41Njg3MDQzLDM0IEwzMi41Njk0NzMzLDM0IEMzMi41Njk0NzMzLDM0Ljg3MyAzMS44NDI3NTI4LDM1LjYzOCAzMS4wMTUwNzExLDM1LjYzOCBMMzEuMDE1MDcxMSwzNy42MzggQzMyLjAwMzY5MDksMzcuNjM4IDMyLjkxNDM0MDYsMzcuMTk5IDMzLjU2NTA5MDMsMzYuNTA2IEMzNC4yMTA4NDIsMzcuMTk5IDM1LjExNDQ5NDQsMzcuNjM4IDM2LjA5NDExNzYsMzcuNjM4IEMzNy4wNzc3MzkzLDM3LjYzOCAzNy45NjUzOTc5LDM3LjIwOCAzOC41OTgxNTQ2LDM2LjUxOCBDMzkuMjU3OTAwOCwzNy4yMDUgNDAuMTc1NTQ3OSwzNy42MzggNDEuMTcyMTY0NiwzNy42MzggQzQyLjE1NTc4NjIsMzcuNjM4IDQzLjAyOTQ1MDIsMzcuMjExIDQzLjY0MzIxNDEsMzYuNTE3IEw0My42NDMyMTQxLDM2LjUxNyBaIE00My4yMDAzODQ1LDI1LjMyMyBMNDEuMjAxMTUzNCwyNS4zMjMgQzQxLjIwMTE1MzQsMjYuMTcyIDQwLjUxMDQxOTEsMjYuODYzIDM5LjY2MTc0NTUsMjYuODYzIEMzOC44MTIwNzIzLDI2Ljg2MyAzOC4xMjIzMzc2LDI2LjE3MiAzOC4xMjIzMzc2LDI1LjMyMyBMMzYuMTIzMTA2NSwyNS4zMjMgQzM2LjEyMzEwNjUsMjYuMTcyIDM1LjQzMjM3MjIsMjYuODYzIDM0LjU4MzY5ODYsMjYuODYzIEMzMy43MzQwMjU0LDI2Ljg2MyAzMy4wNDMyOTEsMjYuMTcyIDMzLjA0MzI5MSwyNS4zMjMgTDMxLjA0NDA2LDI1LjMyMyBDMzEuMDQ0MDYsMjYuMTcyIDMwLjM1NDMyNTMsMjYuODYzIDI5LjUwNDY1MjEsMjYuODYzIEwyOS41MDQ2NTIxLDI4Ljg2MyBDMzAuNTAwMjY5MSwyOC44NjMgMzEuNDAwOTIyNywyOC40NSAzMi4wNDM2NzU1LDI3Ljc4NyBDMzIuNjg3NDI3OSwyOC40NSAzMy41ODgwODE1LDI4Ljg2MyAzNC41ODM2OTg2LDI4Ljg2MyBDMzUuNTc4MzE2LDI4Ljg2MyAzNi40Nzg5Njk2LDI4LjQ1IDM3LjEyMjcyMiwyNy43ODcgQzM3Ljc2NTQ3NDgsMjguNDUgMzguNjY2MTI4NCwyOC44NjMgMzkuNjYxNzQ1NSwyOC44NjMgQzQwLjY1NjM2MjksMjguODYzIDQxLjU1NzAxNjUsMjguNDUgNDIuMjAwNzY4OSwyNy43ODcgQzQyLjg0MzUyMTcsMjguNDUgNDMuNzQ1MTc0OSwyOC44NjMgNDQuNzM5NzkyNCwyOC44NjMgTDQ0LjczOTc5MjQsMjYuODYzIEM0My44OTAxMTkyLDI2Ljg2MyA0My4yMDAzODQ1LDI2LjE3MiA0My4yMDAzODQ1LDI1LjMyMyBMNDMuMjAwMzg0NSwyNS4zMjMgWiBNMzAuMjUyMzY0NSw0Ny41MDIgQzMxLjI0Njk4MTksNDcuNTAyIDMyLjE0NzYzNTUsNDcuMDkzIDMyLjc5MTM4NzksNDYuNDM3IEMzMy40MzQxNDA3LDQ3LjA5MyAzNC4zMzQ3OTQzLDQ3LjUwMiAzNS4zMzA0MTE0LDQ3LjUwMiBDMzYuMzQyMDIyMyw0Ny41MDIgMzcuMjU3NjcwMSw0Ny4wNzkgMzcuOTAzNDIxOCw0Ni40MDIgQzM4LjU4MjE2MDcsNDcuMDc1IDM5LjUzMjc5NTEsNDcuNTAyIDQwLjU2NjM5NzUsNDcuNTAyIEw0MC41NjYzOTc1LDQ1LjUwMiBDMzkuNjYyNzQ1MSw0NS41MDIgMzguODY5MDUwNCw0NC44IDM4Ljg2OTA1MDQsNDQgTDM2Ljg2OTgxOTMsNDQgQzM2Ljg2OTgxOTMsNDQuODQyIDM2LjE5MzA3OTYsNDUuNTAyIDM1LjMzMDQxMTQsNDUuNTAyIEMzNC40NjY3NDM2LDQ1LjUwMiAzMy43OTEwMDM1LDQ0Ljg0MiAzMy43OTEwMDM1LDQ0IEwzMS43OTE3NzI0LDQ0IEMzMS43OTE3NzI0LDQ0Ljg0MiAzMS4xMTUwMzI3LDQ1LjUwMiAzMC4yNTIzNjQ1LDQ1LjUwMiBDMjkuMzg4Njk2Nyw0NS41MDIgMjguNzExOTU2OSw0NC44NDIgMjguNzExOTU2OSw0NCBMMjYuNzEyNzI1OSw0NCBDMjYuNzEyNzI1OSw0NC41NjEgMjYuNTY0NzgyOCw0NS41MDIgMjUuNTcyMTY0Niw0NS41MDIgTDI1LjU3MjE2NDYsNDcuNTAyIEMyNi40ODc4MTI0LDQ3LjUwMiAyNy4yNjY1MTI5LDQ3LjE0OSAyNy44MjAyOTk5LDQ2LjU0MSBDMjguNDU1MDU1Nyw0Ny4xMzcgMjkuMzEwNzI2Niw0Ny41MDIgMzAuMjUyMzY0NSw0Ny41MDIgTDMwLjI1MjM2NDUsNDcuNTAyIFogTTE3LjU3NTI0MDMsMTQgTDE4LjU3NDg1NTgsMTQgTDE4LjU3NDg1NTgsMTMgTDE3LjU3NTI0MDMsMTMgTDE3LjU3NTI0MDMsMTQgWiBNMTUuNTc2MDA5MiwxNSBMMTUuNTc2MDA5MiwxMiBDMTUuNTc2MDA5MiwxMS40NDggMTYuMDIyODM3NCwxMSAxNi41NzU2MjQ4LDExIEwxOS41NzQ0NzE0LDExIEMyMC4xMjcyNTg3LDExIDIwLjU3NDA4NjksMTEuNDQ4IDIwLjU3NDA4NjksMTIgTDIwLjU3NDA4NjksMTUgQzIwLjU3NDA4NjksMTUuNTUzIDIwLjEyNzI1ODcsMTYgMTkuNTc0NDcxNCwxNiBMMTYuNTc1NjI0OCwxNiBDMTYuMDIyODM3NCwxNiAxNS41NzYwMDkyLDE1LjU1MyAxNS41NzYwMDkyLDE1IEwxNS41NzYwMDkyLDE1IFogTTI0LjU3MjU0OSwxNyBMMjUuNTcyMTY0NiwxNyBMMjUuNTcyMTY0NiwxNiBMMjQuNTcyNTQ5LDE2IEwyNC41NzI1NDksMTcgWiBNMjIuNTczMzE4LDE4IEwyMi41NzMzMTgsMTUgQzIyLjU3MzMxOCwxNC40NDggMjMuMDIwMTQ2MSwxNCAyMy41NzI5MzM1LDE0IEwyNi41NzE3ODAxLDE0IEMyNy4xMjQ1Njc1LDE0IDI3LjU3MTM5NTYsMTQuNDQ4IDI3LjU3MTM5NTYsMTUgTDI3LjU3MTM5NTYsMTggQzI3LjU3MTM5NTYsMTguNTUzIDI3LjEyNDU2NzUsMTkgMjYuNTcxNzgwMSwxOSBMMjMuNTcyOTMzNSwxOSBDMjMuMDIwMTQ2MSwxOSAyMi41NzMzMTgsMTguNTUzIDIyLjU3MzMxOCwxOCBMMjIuNTczMzE4LDE4IFogTTIyLjk5ODE1NDYsMjIuNjc5IEMyMi4yNzY0MzIxLDIyLjY3OSAxOS44MzMzNzE4LDIyLjY1MiAxNy42NzEyMDM0LDIyLjM1MyBMMjIuMzkzMzg3MiwyOS40MjggQzIyLjUxMDM0MjIsMjkuNTk2IDIyLjU3MzMxOCwyOS43OTYgMjIuNTczMzE4LDMwIEwyMi41NzMzMTgsMzEuMjU3IEMyMi45MjgxODE1LDMxLjMzMiAyMy4yNDAwNjE1LDMxLjMzNSAyMy41NzI5MzM1LDMxLjI2OCBMMjMuNTcyOTMzNSwzMCBDMjMuNTcyOTMzNSwyOS44MDcgMjMuNjI4OTEyLDI5LjYxOCAyMy43MzM4NzE2LDI5LjQ1NSBMMjguMzQ3MDk3MywyMi4zNTYgQzI2LjcxMzcyNTUsMjIuNTgzIDI0Ljc1OTQ3NzEsMjIuNjc5IDIyLjk5ODE1NDYsMjIuNjc5IEwyMi45OTgxNTQ2LDIyLjY3OSBaIE0xMy44NjU2NjcxLDIwLjUyOSBDMTMuODU0NjcxMywyMC40NyAxMy44NDM2NzU1LDIwLjM3OCAxMy44NDM2NzU1LDIwLjMxOCBDMTMuODQzNjc1NSwxOS43MTggMTMuODQzNjc1NSwxOC4xMjUgMjIuMDIzNTI5NCwxNy45NjYgTDIyLjA2MjUxNDQsMTkuOTY2IEMyMC4wOTgyNjk5LDIwLjAwNCAxOC42MDI4NDUxLDIwLjE1MSAxNy41NDcyNTExLDIwLjMxOSBDMTguNzk4NzY5NywyMC41MTUgMjAuNjM2MDYzMSwyMC42NzkgMjIuOTk4MTU0NiwyMC42NzkgQzI1LjMyNTI1OTUsMjAuNjc5IDI3LjE4MzU0NDgsMjAuNTIgMjguNDYyMDUzMSwyMC4zMTkgQzI4LjIzMTE0MTksMjAuMjgzIDI3Ljk3NDI0MDcsMjAuMjQ2IDI3LjY4ODM1MDYsMjAuMjExIEwyNy45MzAyNTc2LDE4LjIyNiBDMzAuOTI5MTA0MiwxOC41OTIgMzIuMTUyNjMzNiwxOS4xOTggMzIuMTUyNjMzNiwyMC4zMTggQzMyLjE1MjYzMzYsMjAuNTY4IDMyLjA3MDY2NTEsMjEuMDQ4IDMxLjUxNzg3NzcsMjEuNDQyIEMzMS40Mjc5MTIzLDIxLjUwNiAzMS4zMjI5NTI3LDIxLjU2NiAzMS4yMDc5OTY5LDIxLjYyNCBMMjUuNTcyMTY0NiwzMC4yOTcgTDI1LjU3MjE2NDYsMzIgQzI1LjU3MjE2NDYsMzIuNDA5IDI1LjMyNDI1OTksMzIuNzc2IDI0Ljk0NTQwNTYsMzIuOTI4IEMyNC4zMDQ2NTIxLDMzLjE4NSAyMy43MTM4NzkzLDMzLjMxNCAyMy4xMTExMTExLDMzLjMxNCBDMjIuNTE1MzQwMywzMy4zMTQgMjEuOTA4NTczNiwzMy4xODkgMjEuMjI3ODM1NCwzMi45MzkgQzIwLjgzNTk4NjIsMzIuNzk0IDIwLjU3NDA4NjksMzIuNDE5IDIwLjU3NDA4NjksMzIgTDIwLjU3NDA4NjksMzAuMzE1IEwxNC44NDMyOTEsMjEuNjM4IEMxNC42MDEzODQxLDIxLjUyMSAxNC4zOTI0NjQ0LDIxLjM5MyAxNC4yNDg1MTk4LDIxLjI0OCBDMTQuMTgzNTQ0OCwyMS4xODQgMTQuMTI4NTY1OSwyMS4xMTEgMTQuMDgzNTgzMiwyMS4wMzEgTDEzLjk3NTYyNDgsMjAuODM5IEMxMy45MjI2NDUxLDIwLjc0MyAxMy44ODQ2NTk3LDIwLjYzOCAxMy44NjU2NjcxLDIwLjUyOSBMMTMuODY1NjY3MSwyMC41MjkgWiBNMjIuNTczMzE4LDM3IEwyMi41NzMzMTgsMzQgTDIwLjU3NDA4NjksMzQgTDIwLjU3NDA4NjksMzYgTDE4LjU3NDg1NTgsMzYgQzE4LjE4MDAwNzcsMzYgMTcuODIyMTQ1MywzNi4yMzMgMTcuNjYyMjA2OCwzNi41OTQgQzE3LjUwMTI2ODcsMzYuOTU0IDE3LjU2NzI0MzQsMzcuMzc2IDE3LjgzMjE0MTUsMzcuNjY5IEwyMi4zMzA0MTE0LDQyLjY2OSBDMjIuNTE5MzM4Nyw0Mi44OCAyMi43OTAyMzQ1LDQzIDIzLjA3MzEyNTcsNDMgQzIzLjM1NjAxNjksNDMgMjMuNjI2OTEyNyw0Mi44OCAyMy44MTU4NDAxLDQyLjY2OSBMMjguMzE0MTEsMzcuNjY5IEMyOC41NzkwMDgxLDM3LjM3NiAyOC42NDQ5ODI3LDM2Ljk1NCAyOC40ODQwNDQ2LDM2LjU5NCBDMjguMzI0MTA2MSwzNi4yMzMgMjcuOTY1MjQ0MSwzNiAyNy41NzEzOTU2LDM2IEwyNS41NzIxNjQ2LDM2IEwyNS41NzIxNjQ2LDM0IEwyMy41NzI5MzM1LDM0IEwyMy41NzI5MzM1LDM3IEMyMy41NzI5MzM1LDM3LjU1MyAyNC4wMTk3NjE2LDM4IDI0LjU3MjU0OSwzOCBMMjUuMzI3MjU4NywzOCBMMjMuMDczMTI1Nyw0MC41MDYgTDIwLjgxODk5MjcsMzggTDIxLjU3MzcwMjQsMzggQzIyLjEyNjQ4OTgsMzggMjIuNTczMzE4LDM3LjU1MyAyMi41NzMzMTgsMzcgTDIyLjU3MzMxOCwzNyBaIE01MiwzNC40OTMgQzUyLDQ1LjI0OSA0My4yNTIzNjQ1LDU0IDMyLjUwMDQ5OTgsNTQgQzIxLjc0NzYzNTUsNTQgMTMsNDUuMjQ5IDEzLDM0LjQ5MyBDMTMsMzEuNTIxIDEzLjY1MDc0OTcsMjguNjY3IDE0LjkzNTI1NTcsMjYuMDEgTDE2LjczNTU2MzIsMjYuODgxIEMxNS41ODMwMDY1LDI5LjI2NSAxNC45OTkyMzExLDMxLjgyNSAxNC45OTkyMzExLDM0LjQ5MyBDMTQuOTk5MjMxMSw0NC4xNDYgMjIuODQ5MjExOCw1MiAzMi41MDA0OTk4LDUyIEM0Mi4xNTA3ODgyLDUyIDUwLjAwMDc2ODksNDQuMTQ2IDUwLjAwMDc2ODksMzQuNDkzIEM1MC4wMDA3Njg5LDI0LjgzOSA0Mi4xNTA3ODgyLDE2Ljk4NSAzMi41MDA0OTk4LDE2Ljk4NSBDMzEuNDc4ODkyNywxNi45ODUgMzAuNDU1Mjg2NCwxNy4wNzQgMjkuNDU1NjcwOSwxNy4yNDggTDI5LjEwOTgwMzksMTUuMjc5IEMzMC4yMjMzNzU2LDE1LjA4MyAzMS4zNjM5MzY5LDE0Ljk4NSAzMi41MDA0OTk4LDE0Ljk4NSBDNDMuMjUyMzY0NSwxNC45ODUgNTIsMjMuNzM2IDUyLDM0LjQ5MyBMNTIsMzQuNDkzIFoiIGlkPSJBV1MtTGFrZS1Gb3JtYXRpb25fSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">データは S3 に 1 つ、表の形式は Iceberg、権限は Lake Formation にまとめる</h3>
+    <p><span class="tag">1.5.1</span></p>
+    <p class="gist">コピーを増やさず、同じデータに複数のエンジンをつなぐ。行の更新や過去の時点の参照が要るなら、Apache Iceberg の表にする。</p>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="group"><span class="group-label">エンジン</span>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQXRoZW5hXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1BdGhlbmFfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9BbmFseXRpY3MiIGZpbGw9IiM4QzRGRkYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTMwLjY5MTkyMzEsMjMuMTU2MTU1OSBDMzMuNjU1MTQwNywyMy4xNTYxNTU5IDM1LjUzMzc2MjEsMjMuNzQ2NDkyNiAzNi4xMTM4OTQ5LDI0LjE1MTY2NDYgQzM1LjUzMzc2MjEsMjQuNTU2ODM2NiAzMy42NTUxNDA3LDI1LjE0NzE3MzIgMzAuNjkxOTIzMSwyNS4xNDcxNzMyIEMyNy43Mjg3MDU1LDI1LjE0NzE3MzIgMjUuODUwMDg0MSwyNC41NTY4MzY2IDI1LjI2OTk1MTIsMjQuMTUxNjY0NiBDMjUuODUwMDg0MSwyMy43NDY0OTI2IDI3LjcyODcwNTUsMjMuMTU2MTU1OSAzMC42OTE5MjMxLDIzLjE1NjE1NTkgTDMwLjY5MTkyMzEsMjMuMTU2MTU1OSBaIE0yOS45NjI0NjkxLDI4LjY2NzI5MTggQzI5Ljk2MjQ2OTEsMjguMzIwODU0NyAzMC4yNDc5OTU0LDI4LjA0MDEyMTMgMzAuNTk3MDg0LDI4LjA0MDEyMTMgQzMwLjY5OTk5NDUsMjguMDQwMTIxMyAzMC43OTI4MTU4LDI4LjA2OTk4NjYgMzAuODc4NTc0NSwyOC4xMTE3OTc5IEwzMC4zMTY2MDI0LDI5LjIyMTc5MDEgQzMwLjEwOTc3MjQsMjkuMTE4MjU3MiAyOS45NjI0NjkxLDI4LjkxMTE5MTQgMjkuOTYyNDY5MSwyOC42NjcyOTE4IEwyOS45NjI0NjkxLDI4LjY2NzI5MTggWiBNMzQuNzY4OTk1NywzNS4yMjM3MTE2IEMzNC40MDQ3NzMyLDM1LjQ5NjQ4MSAzMy4yMzY0MzYxLDM2LjA5Nzc2ODIgMzEuMTk2Mzg2NCwzNi4wOTc3NjgyIEMyOC43Mzg2NDExLDM2LjA5Nzc2ODIgMjcuMDg3MDI4MSwzNS42MTc5MzMgMjYuNjI3OTY2NSwzNS4zMjAyNzYgTDI1LjQ1MDU0OTEsMjYuNDE3NDQyMiBDMjYuOTI0NTkxLDI2LjkyNjE0NzIgMjguODg0OTM1NCwyNy4xMzgxOTA1IDMwLjY5MTkyMzEsMjcuMTM4MTkwNSBDMzIuNDk4OTEwNywyNy4xMzgxOTA1IDM0LjQ1OTI1NTIsMjYuOTI2MTQ3MiAzNS45MzMyOTcxLDI2LjQxNzQ0MjIgTDM1LjQ5NzQ0MDcsMjkuNzE4NTQ4OSBDMzQuNDE5OTA3MSwyOS4zMTQzNzI0IDMzLjEzMDQ5ODgsMjguNzYwODY5NiAzMS44ODQ0NzQ0LDI4LjE3NDUxNSBDMzEuNjgxNjgwMSwyNy42NjQ4MTQ2IDMxLjE4MzI3MDQsMjcuMzAyNDQ5NCAzMC41OTcwODQsMjcuMzAyNDQ5NCBDMjkuODM0MzM1NCwyNy4zMDI0NDk0IDI5LjIxNDg1NDUsMjcuOTE0Njg3MiAyOS4yMTQ4NTQ1LDI4LjY2NzI5MTggQzI5LjIxNDg1NDUsMjkuNDE5ODk2MyAyOS44MzQzMzU0LDMwLjAzMTEzODYgMzAuNTk3MDg0LDMwLjAzMTEzODYgQzMwLjczNzMyNDgsMzAuMDMxMTM4NiAzMC44NzE1MTIsMzAuMDA0MjU5OSAzMC45OTg2MzY4LDI5Ljk2NTQzNSBDMzIuNzg2NDU0OCwzMC44MjA1NzY5IDM0LjE3NTc0NjgsMzEuNDAyOTQ5NSAzNS4yMjYwMzk1LDMxLjc2NDMxOTEgTDM0Ljc2ODk5NTcsMzUuMjIzNzExNiBaIE0yMy4xMzQwNTM1LDI0LjI4MDA4NTIgTDI0LjY0MDM4MSwzNS42ODI2NDExIEMyNC43NzI1NTA0LDM4LjAyMTA5MDkgMzAuNTMzNTIxNiwzOC4wODg3ODU1IDMxLjE5NjM4NjQsMzguMDg4Nzg1NSBDMzQuMzQ3MjY0NCwzOC4wODg3ODU1IDM2LjU3OTAxMDEsMzYuODcwMjgyOSAzNi43MzY0MDI3LDM1LjcyODQzNDUgTDM3LjE5MjQzNzUsMzIuMjc3MDA2MSBDMzcuMzk0MjIyOSwzMi4zMDM4ODQ4IDM3LjU3Nzg0NzUsMzIuMzIxODA0IDM3LjczMzIyMjIsMzIuMzIxODA0IEMzOC41NDMzOTAzLDMyLjMyMTgwNCAzOC43NjgzODEsMzEuOTgyMzM1NSAzOC45NDI5MjUzLDMxLjcxODUyNTcgQzM5LjExNzQ2OTYsMzEuNDU0NzE1OSAzOS4xNjg5MjQ4LDMxLjEzMjE3MTEgMzkuMDg4MjEwNywzMC44MDg2MzA4IEMzOC45NDA5MDc0LDMwLjIxNjMwMzIgMzguMjA2NDA4OCwyOS40OTk1MzcgMzcuNjI0MjU4MSwyOS4wMTA3NDIyIEwzOC4yNDk3OTI3LDI0LjI4MDA4NTIgTDM4LjI0MzczOTEsMjQuMjc5MDg5NyBDMzguMjQ2NzY1OSwyNC4yMzYyODI4IDM4LjI1ODg3MywyNC4xOTY0NjI1IDM4LjI1ODg3MywyNC4xNTE2NjQ2IEMzOC4yNTg4NzMsMjEuOTQ3NjA4NSAzNC4xODI4MDkzLDIxLjE2NTEzODcgMzAuNjkxOTIzMSwyMS4xNjUxMzg3IEMyNy4yMDEwMzY5LDIxLjE2NTEzODcgMjMuMTI0OTczMiwyMS45NDc2MDg1IDIzLjEyNDk3MzIsMjQuMTUxNjY0NiBDMjMuMTI0OTczMiwyNC4xOTY0NjI1IDIzLjEzNzA4MDMsMjQuMjM2MjgyOCAyMy4xNDAxMDcxLDI0LjI3OTA4OTcgTDIzLjEzNDA1MzUsMjQuMjgwMDg1MiBaIE0zMC40NjY5MzI0LDE3LjA3ODU3NTcgQzM3LjQyMTQ2MzksMTcuMDc4NTc1NyA0My4wNzg1MTU2LDIyLjY2MDM5MjYgNDMuMDc4NTE1NiwyOS41MjI0MzM3IEM0My4wNzg1MTU2LDM2LjM4MzQ3OTIgMzcuNDIxNDYzOSw0MS45NjYyOTE2IDMwLjQ2NjkzMjQsNDEuOTY2MjkxNiBDMjMuNTEzNDA5OSw0MS45NjYyOTE2IDE3Ljg1NTM0OTMsMzYuMzgzNDc5MiAxNy44NTUzNDkzLDI5LjUyMjQzMzcgQzE3Ljg1NTM0OTMsMjIuNjYwMzkyNiAyMy41MTM0MDk5LDE3LjA3ODU3NTcgMzAuNDY2OTMyNCwxNy4wNzg1NzU3IEwzMC40NjY5MzI0LDE3LjA3ODU3NTcgWiBNMTIuMDI2NzgsMzMuMTExMjQyMyBMMTIuMDI2NzgsMzUuMTAyMjU5NiBMMTYuOTc2NTc0MSwzNS4xMDIyNTk2IEMxOS4xOTQxOTQ5LDQwLjI5ODgxNDcgMjQuNDA1MzAxMSw0My45NTczMDg5IDMwLjQ2NjkzMjQsNDMuOTU3MzA4OSBDMzguNTMzMzAxMSw0My45NTczMDg5IDQ1LjA5NjM2ODksMzcuNDgxNTI1MiA0NS4wOTYzNjg5LDI5LjUyMjQzMzcgQzQ1LjA5NjM2ODksMjEuNTYyMzQ2NiAzOC41MzMzMDExLDE1LjA4NzU1ODUgMzAuNDY2OTMyNCwxNS4wODc1NTg1IEMyMy45NDYyMzk1LDE1LjA4NzU1ODUgMTguNDEyMjc2OCwxOS4zMjA0NjEyIDE2LjUyOTYxOTYsMjUuMTQ3MTczMiBMMTIuMDI2NzgsMjUuMTQ3MTczMiBMMTIuMDI2NzgsMjcuMTM4MTkwNSBMMTYuMDU0NDE1MiwyNy4xMzgxOTA1IEMxNS45NDQ0NDIyLDI3Ljc4OTI1MzEgMTUuODc1ODM1MiwyOC40NTIyNjE5IDE1Ljg1NzY3NDUsMjkuMTI5MjA3OCBMOSwyOS4xMjkyMDc4IEw5LDMxLjEyMDIyNSBMMTUuOTMyMzM1LDMxLjEyMDIyNSBDMTYuMDA5MDEzNSwzMS44MDExNTI5IDE2LjE0NTIxODYsMzIuNDYyMTcwNyAxNi4zMTQ3MTgzLDMzLjExMTI0MjMgTDEyLjAyNjc4LDMzLjExMTI0MjMgWiBNNTIuMzQyNDgwMiw1MS4zNzg4MjU4IEM1MS41MjIyMjI4LDUyLjE4ODE3NDMgNTAuMTAwNjQ1Miw1Mi4xOTQxNDczIDQ5LjI4MTM5NjcsNTEuMzg1Nzk0MyBMNDEuOTQzNDczMSw0NC4xNDU0NiBDNDMuMDk4Njk0Miw0My4yNjI0NDM5IDQ0LjE1MTAwNDcsNDIuMjU2OTgwMSA0NS4wNjgxMTksNDEuMTM3MDMyOSBMNTIuMzUxNTYwNSw0OC4zNTg0NTI2IEM1Mi43NTkxNjY5LDQ4Ljc2MDYzODEgNTIuOTgzMTQ4Niw0OS4yOTcyMTcyIDUyLjk4MjE0MzEsNDkuODY3NjQzNyBDNTIuOTgxMTMwOCw1MC40MzkwNjU2IDUyLjc1NDEyMjMsNTAuOTc0NjQ5MyA1Mi4zNDI0ODAyLDUxLjM3ODgyNTggTDUyLjM0MjQ4MDIsNTEuMzc4ODI1OCBaIE01My43ODAyMDA3LDQ2Ljk1MTc5ODkgTDQ2LjI2MDY3MDMsMzkuNDk1NDM5MiBDNDguMTM2MjY1LDM2LjYxMjQ0NjIgNDkuMjM5MDIxOCwzMy4xOTQ4NjUgNDkuMjM5MDIxOCwyOS41MjI0MzM3IEM0OS4yMzkwMjE4LDE5LjMwODUxNTEgNDAuODE3NTExLDExIDMwLjQ2NjkzMjQsMTEgQzIzLjE1NTI0MSwxMSAxNi40NTc5ODU4LDE1LjIzNzg4MDMgMTMuNDAyOTU1OSwyMS43OTYyOTEyIEwxNS4yMzYxNzU3LDIyLjYyNzU0MDkgQzE3Ljk2MjI5NTUsMTYuNzcyOTU0NiAyMy45NDExOTQ4LDEyLjk5MTAxNzMgMzAuNDY2OTMyNCwxMi45OTEwMTczIEMzOS43MDU2NzM4LDEyLjk5MTAxNzMgNDcuMjIxMTY4NSwyMC40MDY1NjExIDQ3LjIyMTE2ODUsMjkuNTIyNDMzNyBDNDcuMjIxMTY4NSwzOC42MzczMTA3IDM5LjcwNTY3MzgsNDYuMDUyODU0NiAzMC40NjY5MzI0LDQ2LjA1Mjg1NDYgQzI0LjQxNDM4MTQsNDYuMDUyODU0NiAxOC44MTI4MjA2LDQyLjgxNDQ2NSAxNS44NDY1NzYzLDM3LjU5OTk5MDcgTDE0LjA4NzAwODIsMzguNTc0NTkzNyBDMTcuNDA5NDAzNyw0NC40MTUyNDI5IDIzLjY4NTkzNjQsNDguMDQzODcxOCAzMC40NjY5MzI0LDQ4LjA0Mzg3MTggQzM0LjA1NjY5MzUsNDguMDQzODcxOCAzNy40MDEyODUzLDQ3LjAyNzQ1NzUgNDAuMjU1NTM4OSw0NS4yOTYyNjggTDQ3Ljg1NTc4MzMsNTIuNzk0NDM5IEM0OC42NDM3NTUxLDUzLjU3MTkzMTMgNDkuNjkxMDIwOSw1NCA1MC44MDQ4NzYsNTQgQzUxLjkyMzc3NTYsNTQgNTIuOTc3MDk1LDUzLjU2ODk0NDggNTMuNzY2MDc1Nyw1Mi43ODg0NjYgQzU0LjU1OTA5Miw1Mi4wMTE5NjkzIDU0Ljk5Nzk3NTEsNTAuOTc1NjQ0OCA1NSw0OS44NzA2MzAyIEM1NS4wMDIwMTA4LDQ4Ljc2NzYwNjYgNTQuNTY4MTcyNCw0Ny43MzAyODY2IDUzLjc4MDIwMDcsNDYuOTUxNzk4OSBMNTMuNzgwMjAwNyw0Ni45NTE3OTg5IFoiIGlkPSJBbWF6b24tQXRoZW5hX0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt=""><b>Athena</b><small>単発の探索</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tUmVkc2hpZnRfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLVJlZHNoaWZ0XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQW5hbHl0aWNzIiBmaWxsPSIjOEM0RkZGIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik00MC40MTksMjguMDI0OTUwMSBDMzkuNzE5LDI4LjAyNDk1MDEgMzkuMTQ4LDI3LjQ1NjA4NzggMzkuMTQ4LDI2Ljc1NjQ4NyBDMzkuMTQ4LDI2LjA1Nzg4NDIgMzkuNzE5LDI1LjQ4OTAyMiA0MC40MTksMjUuNDg5MDIyIEM0MS4xMTksMjUuNDg5MDIyIDQxLjY5LDI2LjA1Nzg4NDIgNDEuNjksMjYuNzU2NDg3IEM0MS42OSwyNy40NTYwODc4IDQxLjExOSwyOC4wMjQ5NTAxIDQwLjQxOSwyOC4wMjQ5NTAxIE0zNi42MzUsMzcuMDg3ODI0NCBDMzUuOTM1LDM3LjA4NzgyNDQgMzUuMzY1LDM2LjUxODk2MjEgMzUuMzY1LDM1LjgyMDM1OTMgQzM1LjM2NSwzNS4xMjA3NTg1IDM1LjkzNSwzNC41NTI4OTQyIDM2LjYzNSwzNC41NTI4OTQyIEMzNy4zMzUsMzQuNTUyODk0MiAzNy45MDUsMzUuMTIwNzU4NSAzNy45MDUsMzUuODIwMzU5MyBDMzcuOTA1LDM2LjUxODk2MjEgMzcuMzM1LDM3LjA4NzgyNDQgMzYuNjM1LDM3LjA4NzgyNDQgTTI3LjU1NCwzNS41NzY4NDYzIEMyNi44NTQsMzUuNTc2ODQ2MyAyNi4yODQsMzUuMDA4OTgyIDI2LjI4NCwzNC4zMDkzODEyIEMyNi4yODQsMzMuNjEwNzc4NCAyNi44NTQsMzMuMDQxOTE2MiAyNy41NTQsMzMuMDQxOTE2MiBDMjguMjU0LDMzLjA0MTkxNjIgMjguODI0LDMzLjYxMDc3ODQgMjguODI0LDM0LjMwOTM4MTIgQzI4LjgyNCwzNS4wMDg5ODIgMjguMjU0LDM1LjU3Njg0NjMgMjcuNTU0LDM1LjU3Njg0NjMgTTIzLjc3MSw0My44ODUyMjk1IEMyMy4wNyw0My44ODUyMjk1IDIyLjUsNDMuMzE2MzY3MyAyMi41LDQyLjYxNzc2NDUgQzIyLjUsNDEuOTE4MTYzNyAyMy4wNyw0MS4zNDkzMDE0IDIzLjc3MSw0MS4zNDkzMDE0IEMyNC40NzEsNDEuMzQ5MzAxNCAyNS4wNDEsNDEuOTE4MTYzNyAyNS4wNDEsNDIuNjE3NzY0NSBDMjUuMDQxLDQzLjMxNjM2NzMgMjQuNDcxLDQzLjg4NTIyOTUgMjMuNzcxLDQzLjg4NTIyOTUgTTQwLjQxOSwyMy40OTMwMTQgQzM4LjYxNSwyMy40OTMwMTQgMzcuMTQ4LDI0Ljk1NzA4NTggMzcuMTQ4LDI2Ljc1NjQ4NyBDMzcuMTQ4LDI3Ljc5NjQwNzIgMzcuNjQ3LDI4LjcxMjU3NDkgMzguNDA3LDI5LjMxMTM3NzIgTDM3LjEwNiwzMi42MDM3OTI0IEMzNi45NTEsMzIuNTgwODM4MyAzNi43OTYsMzIuNTU2ODg2MiAzNi42MzUsMzIuNTU2ODg2MiBDMzUuMjcyLDMyLjU1Njg4NjIgMzQuMTAzLDMzLjM5NTIwOTYgMzMuNjEzLDM0LjU4MjgzNDMgTDMwLjc4NywzMy45NDExMTc4IEMzMC42MDEsMzIuMzE2MzY3MyAyOS4yMzEsMzEuMDQ1OTA4MiAyNy41NTQsMzEuMDQ1OTA4MiBDMjUuNzUxLDMxLjA0NTkwODIgMjQuMjg0LDMyLjUwOTk4IDI0LjI4NCwzNC4zMDkzODEyIEMyNC4yODQsMzUuMDk4ODAyNCAyNC41NzcsMzUuODEzMzczMyAyNS4wNDYsMzYuMzc4MjQzNSBMMjMuNzczLDM5LjM1MzI5MzQgTDIzLjc3MSwzOS4zNTMyOTM0IEMyMS45NjcsMzkuMzUzMjkzNCAyMC41LDQwLjgxNzM2NTMgMjAuNSw0Mi42MTc3NjQ1IEMyMC41LDQ0LjQxNzE2NTcgMjEuOTY3LDQ1Ljg4MTIzNzUgMjMuNzcxLDQ1Ljg4MTIzNzUgQzI1LjU3NCw0NS44ODEyMzc1IDI3LjA0MSw0NC40MTcxNjU3IDI3LjA0MSw0Mi42MTc3NjQ1IEMyNy4wNDEsNDEuNTMwOTM4MSAyNi41MDEsNDAuNTcyODU0MyAyNS42ODEsMzkuOTgwMDM5OSBMMjYuNzU2LDM3LjQ2NDA3MTkgQzI3LjAxMywzNy41Mjc5NDQxIDI3LjI3NywzNy41NzI4NTQzIDI3LjU1NCwzNy41NzI4NTQzIEMyOC43NzYsMzcuNTcyODU0MyAyOS44MzIsMzYuODkyMjE1NiAzMC4zOTMsMzUuODk5MjAxNiBMMzMuNDY5LDM2LjU5NjgwNjQgQzMzLjgyLDM4LjAyMDk1ODEgMzUuMTAyLDM5LjA4MzgzMjMgMzYuNjM1LDM5LjA4MzgzMjMgQzM4LjQzOSwzOS4wODM4MzIzIDM5LjkwNSwzNy42MTk3NjA1IDM5LjkwNSwzNS44MjAzNTkzIEMzOS45MDUsMzQuOTAzMTkzNiAzOS41MjIsMzQuMDc1ODQ4MyAzOC45MDksMzMuNDgzMDMzOSBMNDAuMjgyLDMwLjAwNjk4NiBDNDAuMzI4LDMwLjAwODk4MiA0MC4zNzIsMzAuMDIwOTU4MSA0MC40MTksMzAuMDIwOTU4MSBDNDIuMjIzLDMwLjAyMDk1ODEgNDMuNjksMjguNTU2ODg2MiA0My42OSwyNi43NTY0ODcgQzQzLjY5LDI0Ljk1NzA4NTggNDIuMjIzLDIzLjQ5MzAxNCA0MC40MTksMjMuNDkzMDE0IE0zMiw1Mi4wMDM5OTIgQzIzLjk0NSw1Mi4wMDM5OTIgMTksNDkuNjI3NzQ0NSAxOSw0Ny45MjMxNTM3IEwxOSwxOS4zNTUyODk0IEMyMS43NjgsMjEuMzAxMzk3MiAyNi45OTEsMjIuMzI3MzQ1MyAzMiwyMi4zMjczNDUzIEMzNy4wMDksMjIuMzI3MzQ1MyA0Mi4yMzIsMjEuMzAxMzk3MiA0NSwxOS4zNTUyODk0IEw0NSw0Ny45MjMxNTM3IEM0NSw0OS42Mjc3NDQ1IDQwLjA1NSw1Mi4wMDM5OTIgMzIsNTIuMDAzOTkyIE0zMiwxMS45OTYwMDggQzQwLjA1NSwxMS45OTYwMDggNDUsMTQuNDI0MTUxNyA0NSwxNi4xNjM2NzI3IEM0NSwxNy45MDQxOTE2IDQwLjA1NSwyMC4zMzEzMzczIDMyLDIwLjMzMTMzNzMgQzIzLjk0NSwyMC4zMzEzMzczIDE5LDE3LjkwNDE5MTYgMTksMTYuMTYzNjcyNyBDMTksMTQuNDI0MTUxNyAyMy45NDUsMTEuOTk2MDA4IDMyLDExLjk5NjAwOCBNNDcsMTYuMTYzNjcyNyBDNDcsMTIuMTYwNjc4NiAzOS4yNzIsMTAgMzIsMTAgQzI0LjcyOSwxMCAxNywxMi4xNjA2Nzg2IDE3LDE2LjE2MzY3MjcgQzE3LDE2LjE3MDY1ODcgMTcuMDAyLDE2LjE3NjY0NjcgMTcuMDAyLDE2LjE4MzYzMjcgTDE3LDE2LjE4MzYzMjcgTDE3LDQ3LjkyMzE1MzcgQzE3LDUxLjg3MDI1OTUgMjQuNzI5LDU0IDMyLDU0IEMzOS4yNzIsNTQgNDcsNTEuODcwMjU5NSA0Nyw0Ny45MjMxNTM3IEw0NywxNi4xODM2MzI3IEw0Ni45OTgsMTYuMTgzNjMyNyBDNDYuOTk4LDE2LjE3NjY0NjcgNDcsMTYuMTcwNjU4NyA0NywxNi4xNjM2NzI3IiBpZD0iQW1hem9uLVJlZHNoaWZ0X0ljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt=""><b>Redshift Spectrum</b><small>倉庫の表と結合</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRU1SXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0FtYXpvbi1FTVJfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9BbmFseXRpY3MiIGZpbGw9IiM4QzRGRkYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTUwLjE1MTc5NjYsMzguMTM5NDU3MiBDNDkuMDU0NzE4MiwzNy4wMzQ0MzE4IDQ3LjE0MjU4MTYsMzcuMDMzNDIzNiA0Ni4wNDQ1MDMyLDM4LjEzOTQ1NzIgQzQ0LjkxMjQyMjMsMzkuMjgwNzc5MSA0NC45MTI0MjIzLDQxLjEzODk1NiA0Ni4wNDQ1MDMyLDQyLjI4MDI3NzggQzQ3LjE0MjU4MTYsNDMuMzg3MzE5NyA0OS4wNTQ3MTgyLDQzLjM4NjMxMTUgNTAuMTUxNzk2Niw0Mi4yODAyNzc4IEM1MS4yODM4Nzc0LDQxLjEzODk1NiA1MS4yODM4Nzc0LDM5LjI4MDc3OTEgNTAuMTUxNzk2NiwzOC4xMzk0NTcyIEw1MC4xNTE3OTY2LDM4LjEzOTQ1NzIgWiBNNDEuMzQ1MTY3NSwzNy41Mzg1NDkyIEw0My42MDEzMjg3LDM4LjI1NzQyMDcgQzQzLjgxMDM0MzYsMzcuNzY4NDI2OCA0NC4xMDczNjQ4LDM3LjMxMjcwNDYgNDQuNDc5MzkxNCwzNi44OTkzMjgzIEw0My4wODYyOTE5LDM0LjIyNDQ4MTIgTDQxLjM0NTE2NzUsMzcuNTM4NTQ5MiBaIE0zOC40NTU5NjExLDM4LjczMzMwNzYgTDMwLjEwODM2NDksMzYuMDc0NTkyMiBDMjkuNDg3MzIwNSwzNy40NTg4OTg3IDI4LjU2OTI1NDksMzguNjc4ODYyOSAyNy40MjkxNzM1LDM5LjY0NTc2MDEgTDMxLjEzMTQzOCw0NC44MjYwNzA5IEMzMS44ODQ0OTE3LDQ0LjM3MDM0ODcgMzIuNzQwNTUyOSw0NC4xMTEyMzI0IDMzLjY0MDYxNzIsNDQuMTExMjMyNCBDMzQuMjY5NjYyMSw0NC4xMTEyMzI0IDM0Ljg3ODcwNTYsNDQuMjM2MjUzNSAzNS40NDY3NDYyLDQ0LjQ2MzEwNjMgTDM4LjQ1NTk2MTEsMzguNzMzMzA3NiBaIE0zNS42OTQ3NjM5LDQ2Ljk4NTcxIEMzNS4xNDU3MjQ3LDQ2LjQzMzE5NzMgMzQuNDE2NjcyNiw0Ni4xMjc3MDIxIDMzLjY0MDYxNzIsNDYuMTI3NzAyMSBDMzIuODY0NTYxOCw0Ni4xMjc3MDIxIDMyLjEzNTUwOTcsNDYuNDMyMTg5IDMxLjU4NzQ3MDUsNDYuOTg1NzEgQzMwLjQ1NTM4OTcsNDguMTI3MDMxOSAzMC40NTUzODk3LDQ5Ljk4NTIwODcgMzEuNTg3NDcwNSw1MS4xMjY1MzA2IEMzMi42ODQ1NDg5LDUyLjIzMjU2NDMgMzQuNTk2Njg1NSw1Mi4yMzM1NzI1IDM1LjY5NDc2MzksNTEuMTI2NTMwNiBDMzYuODI2ODQ0OCw0OS45ODUyMDg3IDM2LjgyNjg0NDgsNDguMTI3MDMxOSAzNS42OTQ3NjM5LDQ2Ljk4NTcxIEwzNS42OTQ3NjM5LDQ2Ljk4NTcxIFogTTIxLjAwMDcxNDMsNDAuMDAwNjU4OCBDMjUuNDEyMDI5NCw0MC4wMDA2NTg4IDI5LjAwMTI4NTgsMzYuMzgyMTAzOCAyOS4wMDEyODU4LDMxLjkzNDc3OTggQzI5LjAwMTI4NTgsMjcuNDg3NDU1OCAyNS40MTIwMjk0LDIzLjg2ODkwMDggMjEuMDAwNzE0MywyMy44Njg5MDA4IEMxNi41ODgzOTkyLDIzLjg2ODkwMDggMTMuMDAwMTQyOSwyNy40ODc0NTU4IDEzLjAwMDE0MjksMzEuOTM0Nzc5OCBDMTMuMDAwMTQyOSwzNi4zODIxMDM4IDE2LjU4ODM5OTIsNDAuMDAwNjU4OCAyMS4wMDA3MTQzLDQwLjAwMDY1ODggTDIxLjAwMDcxNDMsNDAuMDAwNjU4OCBaIE0yNy40MzkxNzQyLDI0LjIzMTg2NTQgQzI4LjU2ODI1NDksMjUuMTkyNzEzMiAyOS40NzgzMTk5LDI2LjQwMDU3ODYgMzAuMDk4MzY0MiwyNy43NzE3NzggTDM4LjM3OTk1NTcsMjUuMTkzNzIxNSBMMzUuNDMxNzQ1MSwxOS41Mzg1MzIxIEMzNC44Njg3MDQ5LDE5Ljc2MTM1MiAzNC4yNjQ2NjE4LDE5Ljg4NjM3MzEgMzMuNjQwNjE3MiwxOS44ODYzNzMxIEMzMi43MzM1NTI0LDE5Ljg4NjM3MzEgMzEuODcxNDkwOCwxOS42MjUyNDAzIDMxLjExNTQzNjgsMTkuMTYzNDY4NyBMMjcuNDM5MTc0MiwyNC4yMzE4NjU0IFogTTMxLjU4NzQ3MDUsMTcuMDExODk1NSBDMzIuNjg0NTQ4OSwxOC4xMTg5Mzc0IDM0LjU5NjY4NTUsMTguMTE4OTM3NCAzNS42OTQ3NjM5LDE3LjAxMTg5NTUgQzM2LjgyNjg0NDgsMTUuODcwNTczNiAzNi44MjY4NDQ4LDE0LjAxMzQwNSAzNS42OTQ3NjM5LDEyLjg3MTA3NDkgQzM1LjEyODcyMzUsMTIuMzAxNDIyMiAzNC4zODM2NzAzLDEyLjAxNTA4MzQgMzMuNjQwNjE3MiwxMi4wMTUwODM0IEMzMi44OTY1NjQsMTIuMDE1MDgzNCAzMi4xNTM1MTEsMTIuMzAxNDIyMiAzMS41ODc0NzA1LDEyLjg3MTA3NDkgQzMwLjQ1NTM4OTcsMTQuMDEzNDA1IDMwLjQ1NTM4OTcsMTUuODcwNTczNiAzMS41ODc0NzA1LDE3LjAxMTg5NTUgTDMxLjU4NzQ3MDUsMTcuMDExODk1NSBaIE0zMS4wMDE0Mjg3LDMxLjkzNDc3OTggQzMxLjAwMTQyODcsMzIuNzAxMDM4MyAzMC45MDg0MjIsMzMuNDQ1MTE1NyAzMC43NDc0MTA1LDM0LjE2Mjk3ODkgTDM5LjQwNzAyOTEsMzYuOTIxNTA5NSBMNDEuOTU5MjExNCwzMi4wNjE4MTc0IEwzOS4zMjYwMjMzLDI3LjAwOTU1MjUgTDMwLjc0MDQxLDI5LjY4MjM4MzEgQzMwLjkwNTQyMTgsMzAuNDA4MzEyMiAzMS4wMDE0Mjg3LDMxLjE1OTQ0NzIgMzEuMDAxNDI4NywzMS45MzQ3Nzk4IEwzMS4wMDE0Mjg3LDMxLjkzNDc3OTggWiBNNDEuMjcwMTYyMiwyNi40MDQ2MTE1IEw0My4wOTIyOTIzLDI5LjkwMTE3MDEgTDQ0LjgzNjQxNjksMjYuNTgwMDQ0NCBDNDQuNzY5NDEyMSwyNi41MTk1NTAzIDQ0LjY5NDQwNjcsMjYuNDc1MTg4IDQ0LjYzMDQwMjIsMjYuNDA5NjUyNyBMNDQuNjMwNDAyMiwyNi40MDk2NTI3IEM0NC4zNzEzODM3LDI2LjE0ODUxOTkgNDQuMTU1MzY4MiwyNS44NjQxOTc3IDQzLjk2NjM1NDcsMjUuNTY0NzUxOSBMNDEuMjcwMTYyMiwyNi40MDQ2MTE1IFogTTQ2LjA0NDUwMzIsMjQuOTg0MDA4NiBDNDcuMTc2NTg0LDI2LjEyNTMzMDUgNDkuMDE4NzE1NiwyNi4xMjQzMjIyIDUwLjE1MTc5NjYsMjQuOTg0MDA4NiBDNTEuMjgzODc3NCwyMy44NDE2Nzg1IDUxLjI4Mzg3NzQsMjEuOTg0NTA5OSA1MC4xNTE3OTY2LDIwLjg0MjE3OTggQzQ5LjAxODcxNTYsMTkuNzAxODY2MSA0Ny4xNzY1ODQsMTkuNjk5ODQ5NiA0Ni4wNDQ1MDMyLDIwLjg0MzE4OCBDNDQuOTEyNDIyMywyMS45ODQ1MDk5IDQ0LjkxMjQyMjMsMjMuODQxNjc4NSA0Ni4wNDQ1MDMyLDI0Ljk4NDAwODYgTDQ2LjA0NDUwMzIsMjQuOTg0MDA4NiBaIE01MS41NjU4OTc2LDM2LjcxMzgxMzEgQzUzLjQ3ODAzNDEsMzguNjQxNTU4MiA1My40NzgwMzQxLDQxLjc3ODE3NjkgNTEuNTY1ODk3Niw0My43MDU5MjIgQzUwLjYzOTgzMTQsNDQuNjM5NTQ3NCA0OS40MDg3NDM1LDQ1LjE1NDc1NTUgNDguMDk3NjQ5OCw0NS4xNTQ3NTU1IEM0Ni43ODg1NTYzLDQ1LjE1NDc1NTUgNDUuNTU2NDY4Myw0NC42Mzk1NDc0IDQ0LjYzMDQwMjIsNDMuNzA1OTIyIEM0My42ODIzMzQ1LDQyLjc1MTEyMzUgNDMuMjA3MzAwNSw0MS40OTg4OTU4IDQzLjE5OTI5OTksNDAuMjQzNjQzNCBMNDAuMzk0MDk5NiwzOS4zNTAzNDczIEwzNy4xMjQ4NjYxLDQ1LjU3OTIyMjMgQzM5LjAxOTAwMTQsNDcuNTA3OTc1NyAzOS4wMTUwMDExLDUwLjYzMDQ3OTEgMzcuMTA4ODY0OSw1Mi41NTIxNzQ3IEMzNi4xODE3OTg3LDUzLjQ4NTgwMDIgMzQuOTUwNzEwOCw1NCAzMy42NDA2MTcyLDU0IEMzMi4zMzA1MjM2LDU0IDMxLjA5ODQzNTYsNTMuNDg1ODAwMiAzMC4xNzIzNjk1LDUyLjU1MjE3NDcgQzI4LjQ1OTI0NzEsNTAuODI1MDY4NCAyOC4yOTQyMzUzLDQ4LjEzMzA4MTMgMjkuNjUxMzMyMiw0Ni4yMDQzMjggTDI1Ljc4MDA1NTcsNDAuNzg4MDkwMiBDMjQuMzU4OTU0Miw0MS41NzA0ODA1IDIyLjczMDgzNzksNDIuMDE3MTI4NSAyMS4wMDA3MTQzLDQyLjAxNzEyODUgQzE1LjQ4NjMyMDUsNDIuMDE3MTI4NSAxMSwzNy40OTQxODY5IDExLDMxLjkzNDc3OTggQzExLDI2LjM3NTM3MjcgMTUuNDg2MzIwNSwyMS44NTI0MzExIDIxLjAwMDcxNDMsMjEuODUyNDMxMSBDMjIuNzM0ODM4MiwyMS44NTI0MzExIDI0LjM2Njk1NDgsMjIuMzAxMDk1NiAyNS43OTEwNTY1LDIzLjA4NzUxODggTDI5LjYzOTMzMTQsMTcuNzgwMTcwNCBDMjguMjk0MjM1MywxNS44NTE0MTcxIDI4LjQ2MzI0NzQsMTMuMTY4NTA0MSAzMC4xNzIzNjk1LDExLjQ0NTQzMDcgQzMyLjA4NTUwNjEsOS41MTc2ODU2NyAzNS4xOTY3MjgzLDkuNTE4NjkzOSAzNy4xMDg4NjQ5LDExLjQ0NTQzMDcgQzM5LjAxOTAwMTQsMTMuMzcyMTY3NiAzOS4wMjAwMDE0LDE2LjUwMjczNjkgMzcuMTE0ODY1MywxOC40MzE0OTAyIEw0MC4zMjQwOTQ2LDI0LjU4ODc4MDUgTDQzLjI2NzMwNDgsMjMuNjcyMjk1IEM0My4wMzcyODg0LDIyLjE2NTk5MjEgNDMuNDgyMzIwMiwyMC41NzM5ODkzIDQ0LjYzMDQwMjIsMTkuNDE2NTM1NiBDNDYuNTQzNTM4OCwxNy40ODg3OTA2IDQ5LjY1NDc2MTEsMTcuNDg5Nzk4OCA1MS41NjU4OTc2LDE5LjQxNjUzNTYgQzUzLjQ3ODAzNDEsMjEuMzQ0MjgwNyA1My40NzgwMzQxLDI0LjQ4MTkwNzYgNTEuNTY1ODk3NiwyNi40MDk2NTI3IEM1MC42MDk4MjkzLDI3LjM3MjUxNyA0OS4zNTM3Mzk2LDI3Ljg1NDQ1MzMgNDguMDk3NjQ5OCwyNy44NTQ0NTMzIEM0Ny41ODA2MTI5LDI3Ljg1NDQ1MzMgNDcuMDY2NTc2MiwyNy43NTI2MjE2IDQ2LjU3MDU0MDgsMjcuNTg4Mjc5MyBMNDQuMjE5MzcyOCwzMi4wNjQ4NDIxIEw0Ni4xMTM1MDgxLDM1LjY5NzUxMjQgQzQ2LjczMTU1MjMsMzUuNDIwMjQ3OCA0Ny40MDE2MDAxLDM1LjI2NDk3OTYgNDguMDk3NjQ5OCwzNS4yNjQ5Nzk2IEM0OS40MDg3NDM1LDM1LjI2NDk3OTYgNTAuNjM5ODMxNCwzNS43ODAxODc2IDUxLjU2NTg5NzYsMzYuNzEzODEzMSBMNTEuNTY1ODk3NiwzNi43MTM4MTMxIFogTTIyLjAwMDc4NTgsMzAuOTI2NTQ0OSBMMjUuMDAxMDAwMSwzMC45MjY1NDQ5IEwyNS4wMDEwMDAxLDMyLjk0MzAxNDcgTDIyLjAwMDc4NTgsMzIuOTQzMDE0NyBMMjIuMDAwNzg1OCwzNS45Njc3MTkzIEwyMC4wMDA2NDI5LDM1Ljk2NzcxOTMgTDIwLjAwMDY0MjksMzIuOTQzMDE0NyBMMTcuMDAwNDI4NiwzMi45NDMwMTQ3IEwxNy4wMDA0Mjg2LDMwLjkyNjU0NDkgTDIwLjAwMDY0MjksMzAuOTI2NTQ0OSBMMjAuMDAwNjQyOSwyNy45MDE4NDAzIEwyMi4wMDA3ODU4LDI3LjkwMTg0MDMgTDIyLjAwMDc4NTgsMzAuOTI2NTQ0OSBaIiBpZD0iQW1hem9uLUVNUl9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>Amazon EMR</b><small>大きな変換</small></div>
+        </div>
+        <div class="link"><span>使う</span></div>
+        <div class="group"><span class="group-label">1 か所に置く</span>
+          <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9BbmFseXRpY3MvUmVzX0FXUy1HbHVlX0RhdGEtQ2F0YWxvZ180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9BbmFseXRpY3MvUmVzX0FXUy1HbHVlX0RhdGEtQ2F0YWxvZ180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTIxLjMwNiwxOC4zNzUgQzIzLjY3OCwxOC45MzIgMjYuNjgsMTkgMjgsMTkgQzI5LjMyMSwxOSAzMi4zMjMsMTguOTMyIDM0LjY5NSwxOC4zNzUgTDI5LDI5Ljc2NCBMMjksMzMgTDI3LDMzIEwyNywyOS43NjQgTDIxLjMwNiwxOC4zNzUgWiBNMjgsMTUgQzMxLjk1LDE1IDM0LjU3MywxNS41NjEgMzUuNjE3LDE2IEMzNC41NzMsMTYuNDQxIDMxLjk1LDE3IDI4LDE3IEMyNC4wNTEsMTcgMjEuNDI5LDE2LjQ0MSAyMC4zODQsMTYgQzIxLjQyOSwxNS41NjEgMjQuMDUxLDE1IDI4LDE1IEwyOCwxNSBaIE0zMSwzNSBMMzEsMzAuMjM2IEwzNy42NDIsMTYuOTUyIEMzNy44NjgsMTYuNjc0IDM4LDE2LjM1OSAzOCwxNiBDMzgsMTMuMjE3IDMwLjM0NiwxMyAyOCwxMyBDMjUuNjU1LDEzIDE4LDEzLjIxNyAxOCwxNiBDMTgsMTYuMzU5IDE4LjEzMSwxNi42NzQgMTguMzU4LDE2Ljk1MiBMMjUsMzAuMjM2IEwyNSwzNSBMMzEsMzUgWiBNNCwyIEw5LDIgTDksNCBMNiw0IEw2LDQ0IEw5LDQ0IEw5LDQ2IEw0LDQ2IEw0LDIgWiBNMTYsNDIgTDQwLDQyIEw0MCw0MCBMMTYsNDAgTDE2LDQyIFogTTE2LDM4IEw0MCwzOCBMNDAsMzYgTDE2LDM2IEwxNiwzOCBaIE0xNiwxMiBMNDAsMTIgTDQwLDEwIEwxNiwxMCBMMTYsMTIgWiBNMTYsOCBMNDAsOCBMNDAsNiBMMTYsNiBMMTYsOCBaIE0xMyw0NCBMNDIsNDQgTDQyLDQgTDEzLDQgTDEzLDQ0IFogTTExLDQ2IEw0NCw0NiBMNDQsMiBMMTEsMiBMMTEsNDYgWiIgaWQ9Ikljb24tUmVzb3VyY2UvNDgvQVdTLUdsdWVfRGF0YS1DYXRhbG9nIiBmaWxsPSIjOEM0RkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>Data Catalog</b><small>先に定義と許可を確かめる</small></div>
+          <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9TdG9yYWdlL1Jlc19BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV9CdWNrZXRfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tUmVzb3VyY2UvU3RvcmFnZS9SZXNfQW1hem9uLVNpbXBsZS1TdG9yYWdlLVNlcnZpY2VfQnVja2V0XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8cGF0aCBkPSJNNDAuNTAzOCwyNi4xNjAxIEw0MC43Mjc4LDI0LjQ5NDEgQzQyLjUxMTgsMjUuNTgxMSA0My4wNjI4LDI2LjIwOTEgNDMuMjIyOCwyNi40NzQxIEM0Mi43NDk4LDI2LjYxNzEgNDEuNzk0OCwyNi40OTExIDQwLjUwMzgsMjYuMTYwMSBMNDAuNTAzOCwyNi4xNjAxIFogTTIyLjgwMTgsMjAuMTExMSBDMjIuODAxOCwyMC4wNTgxIDIyLjg0NDgsMjAuMDE1MSAyMi44OTc4LDIwLjAxNTEgQzIyLjkxMjgsMjAuMDE1MSAyMi45MjM4LDIwLjAyNTEgMjIuOTM2OCwyMC4wMzIxIEwyMi44NjM4LDIwLjE3OTEgQzIyLjgzMDgsMjAuMTY5MSAyMi44MDE4LDIwLjE0OTEgMjIuODAxOCwyMC4xMTExIEwyMi44MDE4LDIwLjExMTEgWiBNMzYuNTEzOCw0MC43OTgxIEMzNi41MDc4LDQwLjg0MzEgMzYuNTA0OCw0MC44ODcxIDM2LjUwNDgsNDAuOTMxMSBDMzYuNTA0OCw0MS4wODYxIDM2LjEyNTgsNDEuNjc1MSAzNC40NDA4LDQyLjM0MDEgQzMzLjY4OTgsNDIuNjM3MSAzMi44MDI4LDQyLjkwMzEgMzEuODAyOCw0My4xMzMxIEMyOS4yMjc4LDQzLjcyOTEgMjYuMDYzOCw0NC4wNTcxIDIyLjg5NTgsNDQuMDU3MSBDMTQuNDI5OCw0NC4wNTcxIDkuMjg4OCw0MS44ODcxIDkuMjg4OCw0MC45MzExIEM5LjI4ODgsNDAuODg3MSA5LjI4NTgsNDAuODQzMSA5LjI3OTgsNDAuNzk4MSBMNS40NDA4LDEyLjI4NTEgQzUuNjg3OCwxMi40MjkxIDUuOTUyOCwxMi41NjYxIDYuMjMwOCwxMi43MDAxIEM2LjMwOTgsMTIuNzM4MSA2LjM5NTgsMTIuNzc0MSA2LjQ3NzgsMTIuODEyMSBDNi43MTc4LDEyLjkyMzEgNi45NjY4LDEzLjAzMDEgNy4yMjY4LDEzLjEzNDEgQzcuMzM4OCwxMy4xNzgxIDcuNDUxOCwxMy4yMjIxIDcuNTY2OCwxMy4yNjUxIEM3Ljg0MjgsMTMuMzY5MSA4LjEyNzgsMTMuNDY5MSA4LjQyMjgsMTMuNTY1MSBDOC41MDk4LDEzLjU5NDEgOC41OTI4LDEzLjYyNDEgOC42ODA4LDEzLjY1MTEgQzkuMDU5OCwxMy43NzAxIDkuNDUyOCwxMy44ODQxIDkuODU3OCwxMy45OTExIEM5Ljk3MDgsMTQuMDIxMSAxMC4wODc4LDE0LjA1MDEgMTAuMjAyOCwxNC4wNzgxIEMxMC41MTQ4LDE0LjE1ODEgMTAuODMyOCwxNC4yMzQxIDExLjE1NzgsMTQuMzA2MSBDMTEuMjk4OCwxNC4zMzgxIDExLjQzODgsMTQuMzY5MSAxMS41ODA4LDE0LjM5ODEgQzExLjk0NTgsMTQuNDc1MSAxMi4zMTg4LDE0LjU0OTEgMTIuNjk3OCwxNC42MTgxIEMxMi43Nzk4LDE0LjYzMzEgMTIuODU4OCwxNC42NDkxIDEyLjk0MTgsMTQuNjY0MSBDMTMuMzk5OCwxNC43NDQxIDEzLjg2ODgsMTQuODE4MSAxNC4zNDQ4LDE0Ljg4ODEgQzE0LjQ3ODgsMTQuOTA3MSAxNC42MTQ4LDE0LjkyNDEgMTQuNzUwOCwxNC45NDIxIEMxNS4xMTA4LDE0Ljk5MjEgMTUuNDc1OCwxNS4wMzgxIDE1Ljg0MzgsMTUuMDgxMSBDMTUuOTkzOCwxNS4wOTgxIDE2LjE0NDgsMTUuMTE2MSAxNi4yOTY4LDE1LjEzMzEgQzE2Ljc0MDgsMTUuMTgwMSAxNy4xODg4LDE1LjIyMzEgMTcuNjM5OCwxNS4yNjIxIEMxNy42OTI4LDE1LjI2NjEgMTcuNzQ2OCwxNS4yNzIxIDE3LjgwMTgsMTUuMjc2MSBDMTguMzA1OCwxNS4zMTcxIDE4LjgxMjgsMTUuMzUwMSAxOS4zMjA4LDE1LjM4MDEgQzE5LjQ2NTgsMTUuMzg4MSAxOS42MTA4LDE1LjM5NDEgMTkuNzU2OCwxNS40MDExIEMyMC4xNDA4LDE1LjQyMDEgMjAuNTI0OCwxNS40MzUxIDIwLjkwODgsMTUuNDQ4MSBDMjEuMDU5OCwxNS40NTMxIDIxLjIwODgsMTUuNDU4MSAyMS4zNTg4LDE1LjQ2MjEgQzIxLjg3MTgsMTUuNDczMSAyMi4zODQ4LDE1LjQ4MjEgMjIuODk1OCwxNS40ODIxIEMyMy40MDU4LDE1LjQ4MjEgMjMuOTE4OCwxNS40NzMxIDI0LjQzMTgsMTUuNDYyMSBDMjQuNTgxOCwxNS40NTgxIDI0LjczMjgsMTUuNDUzMSAyNC44ODI4LDE1LjQ0ODEgQzI1LjI2NzgsMTUuNDM1MSAyNS42NTA4LDE1LjQyMDEgMjYuMDMzOCwxNS40MDExIEMyNi4xODA4LDE1LjM5NDEgMjYuMzI1OCwxNS4zODgxIDI2LjQ3MTgsMTUuMzgwMSBDMjYuOTgwOCwxNS4zNTAxIDI3LjQ4NjgsMTUuMzE3MSAyNy45ODk4LDE1LjI3NjEgQzI4LjA0NTgsMTUuMjcxMSAyOC4xMDA4LDE1LjI2NTEgMjguMTU1OCwxNS4yNjIxIEMyOC42MDY4LDE1LjIyMzEgMjkuMDUxOCwxNS4xODAxIDI5LjQ5MzgsMTUuMTMzMSBDMjkuNjQ3OCwxNS4xMTYxIDI5Ljc5ODgsMTUuMDk4MSAyOS45NTA4LDE1LjA4MTEgQzMwLjMxNjgsMTUuMDM4MSAzMC42ODA4LDE0Ljk5MjEgMzEuMDM5OCwxNC45NDMxIEMzMS4xNzY4LDE0LjkyNTEgMzEuMzE0OCwxNC45MDcxIDMxLjQ0OTgsMTQuODg3MSBDMzEuOTI0OCwxNC44MTgxIDMyLjM5MjgsMTQuNzQ0MSAzMi44NTE4LDE0LjY2NDEgQzMyLjkzNDgsMTQuNjQ5MSAzMy4wMTU4LDE0LjYzMzEgMzMuMDk4OCwxNC42MTcxIEMzMy40NzY4LDE0LjU0OTEgMzMuODQ3OCwxNC40NzUxIDM0LjIxMjgsMTQuMzk4MSBDMzQuMzU1OCwxNC4zNjkxIDM0LjQ5NDgsMTQuMzM4MSAzNC42MzU4LDE0LjMwNjEgQzM0Ljk2MDgsMTQuMjMzMSAzNS4yNzg4LDE0LjE1NzEgMzUuNTkxOCwxNC4wNzgxIEMzNS43MDU4LDE0LjA0OTEgMzUuODIyOCwxNC4wMjExIDM1LjkzNTgsMTMuOTkyMSBDMzYuMzQxOCwxMy44ODQxIDM2LjczNDgsMTMuNzcwMSAzNy4xMTM4LDEzLjY1MTEgQzM3LjIwMDgsMTMuNjI0MSAzNy4yODI4LDEzLjU5NTEgMzcuMzY3OCwxMy41NjYxIEMzNy42NjQ4LDEzLjQ3MDEgMzcuOTUxOCwxMy4zNjkxIDM4LjIyOTgsMTMuMjY0MSBDMzguMzQyOCwxMy4yMjIxIDM4LjQ1NDgsMTMuMTc5MSAzOC41NjU4LDEzLjEzNTEgQzM4LjgyNzgsMTMuMDMwMSAzOS4wNzg4LDEyLjkyMjEgMzkuMzIxOCwxMi44MTAxIEMzOS40MDA4LDEyLjc3MzEgMzkuNDg0OCwxMi43MzgxIDM5LjU2MjgsMTIuNzAxMSBDMzkuODQwOCwxMi41NjcxIDQwLjEwNjgsMTIuNDI5MSA0MC4zNTM4LDEyLjI4NTEgTDM4LjU2MTgsMjUuNTkxMSBDMzQuOTI0OCwyNC40MjQxIDI5LjgxNjgsMjIuMzA3MSAyNC45ODE4LDIwLjAwODEgQzI0LjkyNjgsMTguOTAxMSAyNC4wMTc4LDE4LjAxNTEgMjIuODk3OCwxOC4wMTUxIEMyMS43NDE4LDE4LjAxNTEgMjAuODAxOCwxOC45NTYxIDIwLjgwMTgsMjAuMTExMSBDMjAuODAxOCwyMS4yNjYxIDIxLjc0MTgsMjIuMjA2MSAyMi44OTc4LDIyLjIwNjEgQzIzLjM1MTgsMjIuMjA2MSAyMy43Njk4LDIyLjA1NzEgMjQuMTEyOCwyMS44MTAxIEMyOC40NDQ4LDIzLjg4OTEgMzMuOTc1OCwyNi4zNDIxIDM4LjI5MjgsMjcuNTg4MSBMMzYuNTEzOCw0MC43OTgxIFogTTIyLjg5NTgsNC4wMDAxIEMzMy4zMTQ4LDQuMDAwMSA0MC42NTU4LDcuMjI4MSA0MC43OTE4LDkuMDIxMSBMNDAuNzY1OCw5LjIyOTEgQzQwLjc0NzgsOS4yOTExIDQwLjcwODgsOS4zNTQxIDQwLjY3NTgsOS40MTgxIEM0MC42NDg4LDkuNDcwMSA0MC42Mjg4LDkuNTIwMSA0MC41OTE4LDkuNTczMSBDNDAuNTQ3OCw5LjYzNTEgNDAuNDgyOCw5LjY5ODEgNDAuNDI1OCw5Ljc2MTEgQzQwLjM3NDgsOS44MTYxIDQwLjMzMTgsOS44NzExIDQwLjI3MDgsOS45MjcxIEM0MC4yMDI4LDkuOTg4MSA0MC4xMTU4LDEwLjA1MTEgNDAuMDM0OCwxMC4xMTMxIEMzOS45NTk4LDEwLjE3MTEgMzkuODkzOCwxMC4yMjgxIDM5LjgwNzgsMTAuMjg3MSBDMzkuNzE2OCwxMC4zNDcxIDM5LjYwNzgsMTAuNDA5MSAzOS41MDU4LDEwLjQ3MTEgQzM5LjQwNjgsMTAuNTMwMSAzOS4zMTU4LDEwLjU5MDEgMzkuMjA0OCwxMC42NDkxIEMzOS4wOTQ4LDEwLjcwOTEgMzguOTY1OCwxMC43NjcxIDM4Ljg0NDgsMTAuODI3MSBDMzguNzIwOCwxMC44ODgxIDM4LjYwNDgsMTAuOTQ4MSAzOC40Njg4LDExLjAwOTEgQzM4LjMzOTgsMTEuMDY2MSAzOC4xOTI4LDExLjEyMzEgMzguMDU0OCwxMS4xODAxIEMzNy45MDQ4LDExLjI0MDEgMzcuNzYzOCwxMS4zMDIxIDM3LjYwMzgsMTEuMzYxMSBDMzcuNDU1OCwxMS40MTcxIDM3LjI4OTgsMTEuNDcxMSAzNy4xMzI4LDExLjUyNTEgQzM2Ljk2MTgsMTEuNTg0MSAzNi43OTc4LDExLjY0NDEgMzYuNjE1OCwxMS43MDIxIEMzNi40NDY4LDExLjc1NjEgMzYuMjYwOCwxMS44MDYxIDM2LjA4MTgsMTEuODU5MSBDMzUuODkxOCwxMS45MTUxIDM1LjcwODgsMTEuOTcyMSAzNS41MDg4LDEyLjAyNjEgQzM1LjMxNjgsMTIuMDc4MSAzNS4xMDk4LDEyLjEyNjEgMzQuOTA5OCwxMi4xNzYxIEMzNC43MDI4LDEyLjIyNzEgMzQuNTAyOCwxMi4yODAxIDM0LjI4NTgsMTIuMzMwMSBDMzQuMDY5OCwxMi4zNzkxIDMzLjgzNzgsMTIuNDI0MSAzMy42MTE4LDEyLjQ3MTEgQzMzLjM5MzgsMTIuNTE2MSAzMy4xODE4LDEyLjU2NDEgMzIuOTUzOCwxMi42MDcxIEMzMi43MTM4LDEyLjY1MzEgMzIuNDU2OCwxMi42OTQxIDMyLjIwNjgsMTIuNzM3MSBDMzEuOTc2OCwxMi43NzYxIDMxLjc1MzgsMTIuODE4MSAzMS41MTQ4LDEyLjg1NTEgQzMxLjI1NDgsMTIuODk1MSAzMC45Nzg4LDEyLjkzMTEgMzAuNzA4OCwxMi45NjgxIEMzMC40NjQ4LDEzLjAwMTEgMzAuMjI2OCwxMy4wMzgxIDI5Ljk3NDgsMTMuMDY4MSBDMjkuNjgxOCwxMy4xMDQxIDI5LjM3MjgsMTMuMTM0MSAyOS4wNjk4LDEzLjE2NTEgQzI4LjgyNTgsMTMuMTkxMSAyOC41ODk4LDEzLjIyMDEgMjguMzM5OCwxMy4yNDIxIEMyOC4wMDM4LDEzLjI3MzEgMjcuNjUxOCwxMy4yOTYxIDI3LjMwNTgsMTMuMzIwMSBDMjcuMDcyOCwxMy4zMzgxIDI2Ljg0NzgsMTMuMzU4MSAyNi42MDk4LDEzLjM3MzEgQzI2LjIzMDgsMTMuMzk1MSAyNS44MzM4LDEzLjQwOTEgMjUuNDQwOCwxMy40MjYxIEMyNS4yMjQ4LDEzLjQzNDEgMjUuMDE0OCwxMy40NDcxIDI0Ljc5MzgsMTMuNDU0MSBDMjQuMTc0OCwxMy40NzIxIDIzLjU0MTgsMTMuNDgyMSAyMi44OTU4LDEzLjQ4MjEgQzIyLjI0OTgsMTMuNDgyMSAyMS42MTY4LDEzLjQ3MjEgMjAuOTk2OCwxMy40NTQxIEMyMC43NzQ4LDEzLjQ0NzEgMjAuNTYyOCwxMy40MzMxIDIwLjM0MjgsMTMuNDI1MSBDMTkuOTUyOCwxMy40MDkxIDE5LjU1OTgsMTMuMzk1MSAxOS4xODE4LDEzLjM3MzEgQzE4LjkzMTgsMTMuMzU3MSAxOC42OTM4LDEzLjMzNjEgMTguNDQ4OCwxMy4zMTgxIEMxOC4xMTU4LDEzLjI5NDEgMTcuNzc1OCwxMy4yNzIxIDE3LjQ1MjgsMTMuMjQyMSBDMTcuMjAxOCwxMy4yMjAxIDE2Ljk2NTgsMTMuMTkwMSAxNi43MjA4LDEzLjE2NTEgQzE2LjQxNzgsMTMuMTM0MSAxNi4xMDg4LDEzLjEwNDEgMTUuODE2OCwxMy4wNjgxIEMxNS41NjY4LDEzLjAzODEgMTUuMzI5OCwxMy4wMDIxIDE1LjA4NjgsMTIuOTY4MSBDMTQuODE2OCwxMi45MzExIDE0LjUzODgsMTIuODk2MSAxNC4yNzc4LDEyLjg1NTEgQzE0LjAyOTgsMTIuODE3MSAxMy43OTc4LDEyLjc3MzEgMTMuNTU4OCwxMi43MzIxIEMxMy4zMTc4LDEyLjY5MDEgMTMuMDcwOCwxMi42NTExIDEyLjgzOTgsMTIuNjA3MSBDMTIuNjA3OCwxMi41NjMxIDEyLjM5MjgsMTIuNTE1MSAxMi4xNjg4LDEyLjQ2OTEgQzExLjk0NjgsMTIuNDIyMSAxMS43MTg4LDEyLjM3ODEgMTEuNTA1OCwxMi4zMjkxIEMxMS4yODk4LDEyLjI4MDEgMTEuMDkwOCwxMi4yMjcxIDEwLjg4MzgsMTIuMTc2MSBDMTAuNjgzOCwxMi4xMjYxIDEwLjQ3NTgsMTIuMDc4MSAxMC4yODQ4LDEyLjAyNjEgQzEwLjA4MTgsMTEuOTcyMSA5Ljg5NjgsMTEuOTE0MSA5LjcwMzgsMTEuODU3MSBDOS41Mjc4LDExLjgwNjEgOS4zNDQ4LDExLjc1NTEgOS4xNzc4LDExLjcwMjEgQzguOTkyOCwxMS42NDMxIDguODI2OCwxMS41ODMxIDguNjUzOCwxMS41MjIxIEM4LjQ5ODgsMTEuNDY5MSA4LjMzNTgsMTEuNDE2MSA4LjE5MDgsMTEuMzYxMSBDOC4wMjg4LDExLjMwMjEgNy44ODc4LDExLjIzOTEgNy43Mzc4LDExLjE3OTEgQzcuNTk5OCwxMS4xMjIxIDcuNDUyOCwxMS4wNjUxIDcuMzI0OCwxMS4wMDkxIEM3LjE5MDgsMTAuOTQ4MSA3LjA3MzgsMTAuODg4MSA2Ljk0OTgsMTAuODI3MSBDNi44Mjg4LDEwLjc2NzEgNi42OTg4LDEwLjcwOTEgNi41ODg4LDEwLjY0ODEgQzYuNDc4OCwxMC41ODkxIDYuMzg2OCwxMC41MjkxIDYuMjg2OCwxMC40NjkxIEM2LjE4NTgsMTAuNDA4MSA2LjA3NjgsMTAuMzQ3MSA1Ljk4NjgsMTAuMjg3MSBDNS44OTk4LDEwLjIyNzEgNS44MzE4LDEwLjE2OTEgNS43NTU4LDEwLjExMDEgQzUuNjc2OCwxMC4wNDkxIDUuNTkwOCw5Ljk4NzEgNS41MjQ4LDkuOTI3MSBDNS40NjE4LDkuODcwMSA1LjQxNzgsOS44MTMxIDUuMzY1OCw5Ljc1ODEgQzUuMzA5OCw5LjY5NjEgNS4yNDY4LDkuNjM0MSA1LjIwMjgsOS41NzMxIEM1LjE2NDgsOS41MTkxIDUuMTQ1OCw5LjQ2NzEgNS4xMTc4LDkuNDEzMSBDNS4wODU4LDkuMzUxMSA1LjA0NjgsOS4yODkxIDUuMDI5OCw5LjIyOTEgTDUuMDAxOCw5LjAyMDEgQzUuMTQwOCw3LjIyNzEgMTIuNDc5OCw0LjAwMDEgMjIuODk1OCw0LjAwMDEgTDIyLjg5NTgsNC4wMDAxIFogTTQ1LjI1NDgsMjYuMjU3MSBDNDUuMDQxOCwyNS4xMDcxIDQzLjcxNjgsMjMuODg5MSA0MS4wMTc4LDIyLjM0NzEgTDQyLjczMzgsOS41OTUxIEw0Mi43MzM4LDkuNTkxMSBMNDIuNzMzOCw5LjU5MDEgTDQyLjc4NDgsOS4yMDAxIEM0Mi43OTA4LDkuMTU3MSA0Mi43OTM4LDkuMTE0MSA0Mi43OTM4LDkuMDcxMSBDNDIuNzkzOCw0LjkwNDEgMzIuMzA3OCwyLjAwMDEgMjIuODk1OCwyLjAwMDEgQzEzLjQ4NDgsMi4wMDAxIDIuOTk5OCw0LjkwNDEgMi45OTk4LDkuMDcxMSBDMi45OTk4LDkuMTE1MSAzLjAwMjgsOS4xNTkxIDMuMDA4OCw5LjIwMzEgTDMuMDYwOCw5LjU5MzEgTDMuMDYwOCw5LjU5NTEgTDcuMjg5OCw0MS4wMDkxIEM3LjQyMDgsNDQuNjg1MSAxNi45MDI4LDQ2LjA1NzEgMjIuODk1OCw0Ni4wNTcxIEMyNi4yMTA4LDQ2LjA1NzEgMjkuNTMzOCw0NS43MTExIDMyLjI1MjgsNDUuMDgyMSBDMzMuMzQ3OCw0NC44MzAxIDM0LjMzMDgsNDQuNTMzMSAzNS4xNzQ4LDQ0LjIwMDEgQzM3LjM0MDgsNDMuMzQ1MSAzOC40NTk4LDQyLjI3MTEgMzguNTAzOCw0MS4wMDkxIEw0MC4yNDQ4LDI4LjA4MDEgQzQxLjE5NjgsMjguMjgyMSA0Mi4wNjE4LDI4LjQwNTEgNDIuNzgwOCwyOC40MDUxIEM0My43NDk4LDI4LjQwNTEgNDQuNDc0OCwyOC4yMDAxIDQ0Ljg2NjgsMjcuNzMyMSBDNDUuMjE2OCwyNy4zMTYxIDQ1LjM1NDgsMjYuNzkyMSA0NS4yNTQ4LDI2LjI1NzEgTDQ1LjI1NDgsMjYuMjU3MSBaIiBpZD0iQVdTLUFtYXpvbi1TaW1wbGUtU3RvcmFnZV9CdWNrZXRfUmVzb3VyY2UtSWNvbl9saWdodC1iZyIgZmlsbD0iIzdBQTExNiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>Amazon S3</b><small>データ本体（Iceberg の表）</small></div>
+        </div>
+      </div>
+      <figcaption>エンジンは、Data Catalog で表の定義と置き場所を調べ、Lake Formation で許可された範囲のデータを S3 から読む。データを写さないので、用途ごとにエンジンを選べる。Lake Formation の権限は、対応するエンジンに共通で効く（行やセルの制御に対応するかは、エンジンで違う）。</figcaption>
+    </figure>
+    <div class="table-wrap"><table>
+      <thead><tr><th>比べるもの</th><th class="c">Amazon S3 Tables</th><th class="c">自己管理の Iceberg</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">コンパクション、古いスナップショットの削除</th><td class="c"><span class="yes">自動</span></td><td class="c"><span class="cond">自分か Glue で行う</span></td></tr>
+      <tr><th scope="row">ファイルの配置と保守の時期</th><td class="c"><span class="no">AWS に任せる</span></td><td class="c"><span class="yes">自分で決められる</span></td></tr>
+      <tr><th scope="row">既存の S3 のデータレイク</th><td class="c"><span class="no">移動と再登録が要る</span></td><td class="c"><span class="yes">そのまま使える</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>自己管理の Iceberg でも、コンパクションなどは AWS Glue のテーブルオプティマイザーに任せられる。S3 Tables に移すときは、データの移動と、カタログの登録し直しが要る。</p>
+    <p>Iceberg は、S3 の上のデータに、ACID トランザクション、スキーマの変更、タイムトラベル、行単位の更新と削除を足す。Parquet のファイルを置いただけでは得られない。「個人データの削除依頼に応える」「変更を取り込み続ける」といった要件は、Iceberg を選ぶ理由になる。</p>
+    <p>Redshift Spectrum は、S3 のデータを読み込まずに外部テーブルとしてクエリし、Redshift の中の表と結合する。よく使う直近のデータは Redshift に、たまに見る大量の履歴は S3 に置く、という分け方ができる。Redshift を持っていない、単発の探索なら Athena が手軽。</p>
+    <div class="point"><p>「履歴は S3 に置いたまま、データウェアハウスの表と結合」は Redshift Spectrum。「サーバーレスで、すぐに S3 を調べたい」は Athena。</p></div>
+    <div class="trap"><p>S3 Tables は、既定では 5 日（120 時間）を過ぎた古いスナップショットを期限切れにする。過去の時点をもっと長く参照したいなら、保持期間を延ばす。期限切れと同時にファイルが消えるわけではない。そのスナップショットだけが参照していたファイルは、設定した日数（NoncurrentDays）を過ぎてから完全に削除される。</p></div>
+    <div class="trap"><p>Redshift Spectrum ではクラスターと S3 バケットを同じリージョンに置く。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/sagemaker-lakehouse-architecture/latest/userguide/s3-data-lakes.html">Amazon S3 data lakes for the lakehouse architecture of Amazon SageMaker</a>、<a href="https://docs.aws.amazon.com/sagemaker-lakehouse-architecture/latest/userguide/lakehouse-iceberg.html">Support for the Apache Iceberg open standard in the lakehouse architecture of Amazon SageMaker</a>、<a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/apache-iceberg-on-aws/apache-iceberg-on-aws-self-managed-vs-s3-tables.html">Apache Iceberg on AWS: self-managed vs. S3 Tables</a>、<a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/apache-iceberg-on-aws/optimizing-read-and-write-performance.html">Optimizing read and write performance</a>、<a href="https://aws.amazon.com/athena/faqs/">Amazon Athena FAQs – Serverless Interactive Query Service – Amazon Web Services</a>、<a href="https://aws.amazon.com/redshift/faqs/">Amazon Redshift FAQs</a>、<a href="https://repost.aws/knowledge-center/redshift-spectrum-external-table">Create and query external tables in Amazon Redshift Spectrum</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html">Data filtering and cell-level security in Lake Formation</a>、<a href="https://docs.aws.amazon.com/redshift/latest/dg/querying-s3Tables.html">Query Amazon S3 Tables from Amazon Redshift</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/service-integrations.html">AWS service integrations with Lake Formation</a>、<a href="https://docs.aws.amazon.com/lake-formation/latest/dg/working-with-services.html">Working with other AWS services</a>、<a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/apache-iceberg-on-aws/maintenance-in-amazon-s3-tables.html">Maintenance in Amazon S3 Tables</a>、<a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-maintenance.html">Maintenance for tables</a>（確認 2026-12-27）</p>
+    <p class="origin"><a href="../../domains/d1-architecture-design/task-1-5.html#t-1-5-lakehouse">分野 1 のページで見る</a></p>
+  </section>
+
+  <section class="quiz" id="quiz-lakehouse">
+    <h3>確認問題</h3>
+
+    <article class="q" id="q-1-5-01" data-answer="a" data-skills="1.5.1">
+      <p class="q-stem">ある保険会社が、S3 に 8 年分の契約データを Parquet で持つ。次の要件がある。個人データの削除依頼があれば、その行を現行の表からすぐに消すこと。監査のために、直近 60 日の任意の時点の表を再現できること。削除した行を過去のバージョンから参照できるのは、その 60 日の間だけにすること。表の保守（小さなファイルの統合や、古いバージョンの削除）に人手をかけないこと。データウェアハウスの Amazon Redshift にある直近の契約と、S3 の履歴を、履歴を読み込まずに結合すること。新しいテーブルバケットへのデータの移動は許容できる。どの設計が適切か。</p>
+      <ol class="q-choices">
+        <li data-key="a">Amazon S3 Tables の Iceberg の表に移してスナップショットを 60 日保持し、Redshift からクエリする</li>
+        <li data-key="b">Parquet のまま Glue クローラーで登録し、削除のたびに Athena で対象のパーティションを作り直す</li>
+        <li data-key="c">8 年分を Redshift に読み込み、スナップショットを毎日取って過去の時点を再現する</li>
+        <li data-key="d">S3 のバージョニングを有効にし、削除依頼ごとに対象のオブジェクトを Lambda で書き換える</li>
+      </ol>
+      <div class="q-explain">
+        <p>決め手は「行単位の削除」「直近 60 日の時点の再現」「保守に人手をかけない」。Iceberg の表と、その保守を自動で行う S3 Tables が合う。</p>
+        <ul class="q-why">
+          <li data-key="a">正解。Iceberg で行単位の削除とタイムトラベルができ、コンパクションやスナップショットの期限切れは自動で行われる。既定の保持は 5 日なので、60 日に延ばす。期限切れのスナップショットは参照できなくなり、そのスナップショットだけが参照していたファイルは、設定した日数のあとに完全に削除される。</li>
+          <li data-key="b">Parquet のままでは、行単位の削除や表としての過去の時点の参照ができない。作り直しと小さなファイルの統合も人手に残る。</li>
+          <li data-key="c">S3 の履歴を読み込まずに結合する、という要件に反する。8 年分を倉庫に置き続けることになる。</li>
+          <li data-key="d">オブジェクトのバージョンは残るが、表としての時点の再現にはならない。行の削除のたびにファイルを自作の処理で書き換える。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/sagemaker-lakehouse-architecture/latest/userguide/s3-data-lakes.html">Amazon S3 data lakes for the lakehouse architecture of Amazon SageMaker</a>、<a href="https://docs.aws.amazon.com/sagemaker-lakehouse-architecture/latest/userguide/lakehouse-iceberg.html">Support for the Apache Iceberg open standard in the lakehouse architecture of Amazon SageMaker</a>、<a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/apache-iceberg-on-aws/apache-iceberg-on-aws-self-managed-vs-s3-tables.html">Apache Iceberg on AWS: self-managed vs. S3 Tables</a>、<a href="https://aws.amazon.com/redshift/faqs/">Amazon Redshift FAQs</a>、<a href="https://docs.aws.amazon.com/redshift/latest/dg/querying-s3Tables.html">Query Amazon S3 Tables from Amazon Redshift</a>、<a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/apache-iceberg-on-aws/maintenance-in-amazon-s3-tables.html">Maintenance in Amazon S3 Tables</a>、<a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-tables-maintenance.html">Maintenance for tables</a>（確認 2026-12-27）</p>
+      </div>
+    </article>
+  </section>
+
+  <div class="see">
+    <p>ほかの節にある、関連するトピックと問題</p>
+    <ul>
+      <li><a href="streaming.html#t-1-1-pipeline">サーバーレスのパイプラインは取り込み・変換・分析に分けて選ぶ</a></li>
+      <li><a href="clean-rooms.html#t-1-5-sharing">アカウントをまたぐ共有は「相手に元の行を見せてよいか」で分ける</a></li>
+      <li><a href="warehouse.html#t-1-5-pipelines">パイプラインは「どこから来るか」と「何分で要るか」で組む</a></li>
+      <li><a href="../s11-cost/cost-reporting.html#t-3-3-reporting">傾向は Cost Explorer、明細は CUR</a></li>
+      <li><a href="streaming.html#q-1-1-08">問題 q-1-1-08</a></li>
+      <li><a href="clean-rooms.html#q-1-5-07">問題 q-1-5-07</a></li>
+    </ul>
+  </div>
+</section>
+
+
+</main>
+<p class="crumb"><a href="../s7-analytics.html">このページの目次</a> · <a href="warehouse.html">前: Amazon Redshift・Amazon MSK</a> · <a href="clean-rooms.html">次: AWS Clean Rooms</a></p>
+</div>
+<script>
+/* 学習ページ共通のスクリプト。
+ * - 解答・理解度・「わからない」メモをブラウザ（localStorage）に保存する
+ * - つまずきを JSON に書き出す（feedback/inbox/ に置いて reflect-feedback スキルに渡す）
+ * ページ側は HTML の構造（templates/domain.html）を守るだけでよい。
+ */
+(function () {
+  'use strict';
+  var body = document.body;
+  var exam = body.dataset.exam;
+  if (!exam) return;
+  document.documentElement.classList.add('js');
+
+  var SCHEMA = 'awscert-feedback/1';
+  function key(page) { return 'awscert:' + exam + ':' + page; }
+  function load(page) {
+    try { return JSON.parse(localStorage.getItem(key(page))) || {}; } catch (e) { return {}; }
+  }
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function pill(label, value, cls) {
+    var p = el('span', { 'class': 'pill' + (cls ? ' ' + cls : '') });
+    p.append(label + ' ');
+    p.append(el('b', {}, value));
+    return p;
+  }
+  function pills(target, summary) {
+    target.textContent = '';
+    if (!summary) { target.append(el('span', { 'class': 'todo' }, 'まだ記録がありません')); return; }
+    target.append(pill('理解したトピック', summary.topics_ok + ' / ' + summary.topics_total));
+    target.append(pill('正解した問題', summary.questions_correct + ' / ' + summary.questions_total));
+    if (summary.unclear > 0) target.append(pill('わからない', String(summary.unclear), 'ask'));
+  }
+
+  /* ---------- 配色の切り替え（自動 / ライト / ダーク）。選んだ値は全ページ共通で覚える ---------- */
+  (function () {
+    var THEME_KEY = 'awscert:theme';
+    var root = document.documentElement;
+    function read() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+    function apply(value) {
+      if (value === 'light' || value === 'dark') root.setAttribute('data-theme', value);
+      else root.removeAttribute('data-theme');
+    }
+    var current = read();
+    apply(current);
+    var head = document.querySelector('.page-head');
+    if (!head) return;
+    var box = el('div', { 'class': 'theme-toggle', role: 'group', 'aria-label': '配色' });
+    var buttons = [['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(function (pair) {
+      var b = el('button', { type: 'button' }, pair[1]);
+      b.addEventListener('click', function () {
+        current = pair[0];
+        try { localStorage.setItem(THEME_KEY, current); } catch (e) { /* 保存できなくても、このページでは切り替わる */ }
+        apply(current);
+        paint();
+      });
+      box.append(b);
+      return [pair[0], b];
+    });
+    function paint() {
+      buttons.forEach(function (pair) { pair[1].setAttribute('aria-pressed', pair[0] === current ? 'true' : 'false'); });
+    }
+    paint();
+    head.append(box);
+  })();
+
+  /* ---------- 試験のトップページ ---------- */
+  if (body.dataset.kind === 'exam-index') {
+    document.querySelectorAll('[data-progress-for]').forEach(function (node) {
+      pills(node, load(node.dataset.progressFor).summary);
+    });
+    return;
+  }
+
+  /* ---------- 分野のページ ---------- */
+  var page = body.dataset.page;
+  if (!page) return;
+  var state = load(page);
+  state.topics = state.topics || {};
+  state.questions = state.questions || {};
+  state.page_memo = state.page_memo || '';
+
+  var topics = Array.prototype.slice.call(document.querySelectorAll('section.topic'));
+  var questions = Array.prototype.slice.call(document.querySelectorAll('article.q'));
+
+  function answerOf(q) {
+    return (q.dataset.answer || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).sort();
+  }
+  function summarize() {
+    var unclear = 0, ok = 0, correct = 0, answered = 0, first = 0;
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status === 'ok') ok++;
+      if (s.status === 'unclear') unclear++;
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      if (s.attempts) answered++;
+      if (s.correct) correct++;
+      if (s.first_correct) first++;
+      if (s.unclear) unclear++;
+    });
+    return {
+      topics_ok: ok, topics_total: topics.length,
+      questions_correct: correct, questions_first_correct: first,
+      questions_answered: answered, questions_total: questions.length,
+      unclear: unclear
+    };
+  }
+  function save() {
+    state.summary = summarize();
+    state.updated_at = new Date().toISOString();
+    try { localStorage.setItem(key(page), JSON.stringify(state)); } catch (e) { /* 保存できなくても学習は続けられる */ }
+    renderProgress();
+    renderPanel();
+    renderTocMarks();
+  }
+
+  /* 目次 */
+  var toc = document.getElementById('toc');
+  function buildToc() {
+    if (!toc) return;
+    var top = el('ol');
+    document.querySelectorAll('section.task').forEach(function (task) {
+      var h2 = task.querySelector('h2');
+      var li = el('li');
+      li.append(el('a', { href: '#' + task.id }, h2 ? h2.textContent : task.id));
+      var sub = el('ol');
+      task.querySelectorAll('section.topic').forEach(function (t) {
+        var h3 = t.querySelector('h3');
+        var item = el('li');
+        item.append(el('a', { href: '#' + t.id }, h3 ? h3.textContent : t.id));
+        item.append(el('span', { 'class': 'mark', 'data-mark-for': t.id }));
+        sub.append(item);
+      });
+      var quiz = task.querySelector('section.quiz');
+      if (quiz && quiz.id) {
+        var qi = el('li');
+        qi.append(el('a', { href: '#' + quiz.id }, '確認問題（' + quiz.querySelectorAll('article.q').length + ' 問）'));
+        sub.append(qi);
+      }
+      li.append(sub);
+      top.append(li);
+    });
+    toc.append(top);
+  }
+  function renderTocMarks() {
+    document.querySelectorAll('[data-mark-for]').forEach(function (m) {
+      var s = (state.topics[m.dataset.markFor] || {}).status;
+      m.textContent = s === 'ok' ? '✓' : s === 'unclear' ? '？' : '';
+    });
+  }
+
+  /* 進み具合 */
+  var progress = document.getElementById('progress');
+  function renderProgress() { if (progress) pills(progress, summarize()); }
+
+  /* メモ欄 */
+  function memoBox(placeholder, value, onChange) {
+    var ta = el('textarea', { placeholder: placeholder });
+    ta.value = value || '';
+    ta.addEventListener('input', function () { onChange(ta.value); });
+    return ta;
+  }
+
+  /* トピック: 理解した / わからない */
+  function setupTopic(t) {
+    var s = state.topics[t.id] = state.topics[t.id] || {};
+    var bar = el('div', { 'class': 'bar' });
+    var okBtn = el('button', { type: 'button' }, '理解した');
+    var askBtn = el('button', { type: 'button' }, 'わからない');
+    var memo = memoBox('どこがわからないか（1 行でよい）。例: 集約とロールアップの違いが区別できない', s.memo, function (v) {
+      s.memo = v; save();
+    });
+    function paint() {
+      okBtn.className = s.status === 'ok' ? 'on-ok' : '';
+      askBtn.className = s.status === 'unclear' ? 'on-ask' : '';
+      t.classList.toggle('is-ok', s.status === 'ok');
+      t.classList.toggle('is-unclear', s.status === 'unclear');
+      memo.hidden = s.status !== 'unclear';
+    }
+    okBtn.addEventListener('click', function () { s.status = s.status === 'ok' ? '' : 'ok'; paint(); save(); });
+    askBtn.addEventListener('click', function () { s.status = s.status === 'unclear' ? '' : 'unclear'; paint(); save(); });
+    bar.append(okBtn, askBtn);
+    t.append(bar, memo);
+    paint();
+  }
+
+  /* 問題 */
+  function setupQuestion(q, index) {
+    var s = state.questions[q.id] = state.questions[q.id] || {};
+    var answer = answerOf(q);
+    var multi = answer.length > 1;
+    var items = Array.prototype.slice.call(q.querySelectorAll('.q-choices > li'));
+    var stem = q.querySelector('.q-stem');
+    var explain = q.querySelector('.q-explain');
+    var picked = [];
+
+    var head = el('div');
+    head.append(el('span', { 'class': 'q-no' }, '問 ' + (index + 1)));
+    head.append(el('span', { 'class': 'q-kind' }, multi ? answer.length + ' つ選ぶ' : '1 つ選ぶ'));
+    q.insertBefore(head, q.firstChild);
+
+    var bar = el('div', { 'class': 'bar' });
+    var submit = el('button', { type: 'button', 'class': 'primary' }, '回答する');
+    var retry = el('button', { type: 'button' }, 'やり直す');
+    var result = el('p', { 'class': 'q-result' });
+    bar.append(submit, retry);
+    q.insertBefore(bar, explain);
+    q.insertBefore(result, explain);
+
+    var askBar = el('div', { 'class': 'bar' });
+    var askBtn = el('button', { type: 'button' }, '解説を読んでもわからない');
+    var memo = memoBox('どこがわからないか。例: なぜ B ではだめなのかがわからない', s.memo, function (v) { s.memo = v; save(); });
+    askBar.append(askBtn);
+    if (explain) explain.append(askBar, memo);
+
+    function paintPicked() {
+      items.forEach(function (li) {
+        li.classList.toggle('picked', picked.indexOf(li.dataset.key) >= 0);
+        li.setAttribute('aria-pressed', picked.indexOf(li.dataset.key) >= 0 ? 'true' : 'false');
+      });
+      submit.disabled = picked.length !== answer.length;
+    }
+    function paintAsk() {
+      askBtn.className = s.unclear ? 'on-ask' : '';
+      memo.hidden = !s.unclear;
+    }
+    function showAnswered() {
+      q.classList.add('answered');
+      items.forEach(function (li) { li.classList.toggle('right', answer.indexOf(li.dataset.key) >= 0); });
+      result.textContent = s.correct ? '正解' : '不正解（正解は緑の選択肢）';
+      result.className = 'q-result ' + (s.correct ? 'ok' : 'ng');
+      submit.hidden = true;
+      retry.hidden = false;
+    }
+    function showOpen() {
+      q.classList.remove('answered');
+      items.forEach(function (li) { li.classList.remove('right'); });
+      result.textContent = '';
+      submit.hidden = false;
+      retry.hidden = true;
+      paintPicked();
+    }
+    function choose(k) {
+      if (q.classList.contains('answered')) return;
+      if (multi) {
+        var at = picked.indexOf(k);
+        if (at >= 0) picked.splice(at, 1); else picked.push(k);
+      } else {
+        picked = [k];
+      }
+      paintPicked();
+    }
+    items.forEach(function (li) {
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+      li.addEventListener('click', function () { choose(li.dataset.key); });
+      li.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(li.dataset.key); }
+      });
+    });
+    submit.addEventListener('click', function () {
+      var chosen = picked.slice().sort();
+      var correct = chosen.join(',') === answer.join(',');
+      s.attempts = (s.attempts || 0) + 1;
+      if (s.attempts === 1) { s.first_chosen = chosen; s.first_correct = correct; }
+      s.chosen = chosen;
+      s.correct = correct;
+      s.at = new Date().toISOString();
+      showAnswered();
+      save();
+    });
+    retry.addEventListener('click', function () { picked = []; showOpen(); });
+    askBtn.addEventListener('click', function () { s.unclear = !s.unclear; paintAsk(); save(); });
+
+    if (s.attempts) { picked = (s.chosen || []).slice(); paintPicked(); showAnswered(); } else { showOpen(); }
+    paintAsk();
+    q.dataset.stem = stem ? stem.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  }
+
+  /* つまずきの一覧と書き出し */
+  function titleOf(node, sel) {
+    var h = node.querySelector(sel);
+    return h ? h.textContent.replace(/\s+/g, ' ').trim() : node.id;
+  }
+  function collect() {
+    var items = [];
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status !== 'unclear') return;
+      items.push({
+        kind: 'topic', id: t.id, title: titleOf(t, 'h3'),
+        skills: t.dataset.skills || '', note: t.dataset.note || '', memo: s.memo || ''
+      });
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      var missed = s.attempts && s.first_correct === false;
+      if (!s.unclear && !missed) return;
+      items.push({
+        kind: 'question', id: q.id, stem: q.dataset.stem || '',
+        skills: q.dataset.skills || '', answer: answerOf(q),
+        first_chosen: s.first_chosen || [], chosen: s.chosen || [],
+        first_correct: s.first_correct === true, correct: s.correct === true,
+        attempts: s.attempts || 0, unclear: !!s.unclear, memo: s.memo || ''
+      });
+    });
+    return items;
+  }
+  function payload() {
+    return {
+      schema: SCHEMA, exam: exam, page: page, title: document.title,
+      exported_at: new Date().toISOString(),
+      summary: summarize(), page_memo: state.page_memo || '', items: collect()
+    };
+  }
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  var panel = document.getElementById('feedback-panel');
+  var list, toast;
+  function buildPanel() {
+    if (!panel) return;
+    panel.append(el('h2', {}, 'つまずきを書き出す'));
+    panel.append(el('p', { 'class': 'hint' },
+      '「わからない」を付けたトピックと、1 回目で間違えた問題がここに並びます。書き出した JSON を feedback/inbox/ に置き、Claude Code で「つまずきを反映して」と頼むと、資料に取り込まれます。'));
+    list = el('ul');
+    panel.append(list);
+    panel.append(memoBox('このページ全体への質問・要望（任意）。例: 図がほしい、Security Lake の問題をもっと解きたい', state.page_memo, function (v) {
+      state.page_memo = v; save();
+    }));
+    var bar = el('div', { 'class': 'bar' });
+    var dl = el('button', { type: 'button', 'class': 'primary' }, 'JSON を書き出す');
+    var cp = el('button', { type: 'button' }, 'クリップボードにコピー');
+    var reset = el('button', { type: 'button' }, 'このページの記録を消す');
+    toast = el('span', { 'class': 'toast' });
+    dl.addEventListener('click', function () {
+      var blob = new Blob([JSON.stringify(payload(), null, 2) + '\n'], { type: 'application/json' });
+      var a = el('a', { href: URL.createObjectURL(blob), download: 'feedback_' + exam + '_' + page + '_' + stamp() + '.json' });
+      document.body.append(a); a.click(); a.remove();
+      toast.textContent = '書き出しました。ダウンロードフォルダから feedback/inbox/ に移してください。';
+    });
+    cp.addEventListener('click', function () {
+      var text = JSON.stringify(payload(), null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { toast.textContent = 'コピーしました。Claude Code にそのまま貼り付けられます。'; },
+          function () { toast.textContent = 'コピーできませんでした。「JSON を書き出す」を使ってください。'; });
+      } else {
+        toast.textContent = 'この環境ではコピーできません。「JSON を書き出す」を使ってください。';
+      }
+    });
+    reset.addEventListener('click', function () {
+      if (!window.confirm('このページの解答・理解度・メモをすべて消します。よろしいですか？')) return;
+      try { localStorage.removeItem(key(page)); } catch (e) { /* 何もしない */ }
+      window.location.reload();
+    });
+    bar.append(dl, cp, reset, toast);
+    panel.append(bar);
+  }
+  function renderPanel() {
+    if (!list) return;
+    list.textContent = '';
+    var items = collect();
+    if (!items.length) { list.append(el('li', {}, 'いまのところ、つまずきはありません。')); return; }
+    items.forEach(function (it) {
+      var label = it.kind === 'topic' ? 'トピック: ' + it.title
+        : '問題 ' + it.id + (it.first_correct ? '' : '（1 回目は不正解）') + (it.unclear ? '（解説がわからない）' : '');
+      var li = el('li');
+      li.append(el('a', { href: '#' + it.id }, label));
+      if (it.memo) li.append(' — ' + it.memo);
+      list.append(li);
+    });
+  }
+
+  /* シーケンス図: <ol class="seq" data-actors="A|B|C" data-icons="a.svg||c.svg"> を格子に描き直す */
+  function drawSequence(ol) {
+    var actors = (ol.dataset.actors || '').split('|');
+    var icons = (ol.dataset.icons || '').split('|');
+    var steps = Array.prototype.slice.call(ol.children).filter(function (li) { return li.tagName === 'LI'; });
+    if (actors.length < 2 || !steps.length) return;
+    var grid = el('div', { 'class': 'seq-grid' });
+    grid.style.setProperty('--n', actors.length);
+    actors.forEach(function (name, i) {
+      var cell = el('div', { 'class': 'seq-actor' });
+      cell.style.gridColumn = String(i + 1);
+      cell.style.gridRow = '1';
+      if (icons[i]) cell.append(el('img', { src: icons[i], alt: '' }));
+      cell.append(el('span', {}, name));
+      grid.append(cell);
+      var life = el('div', { 'class': 'seq-life' });
+      life.style.gridColumn = String(i + 1);
+      life.style.gridRow = '2 / ' + (steps.length + 2);
+      grid.append(life);
+    });
+    steps.forEach(function (li, r) {
+      var from = parseInt(li.dataset.from, 10), to = parseInt(li.dataset.to || li.dataset.from, 10);
+      var label = el('span', { 'class': from === to ? '' : 'seq-label' });
+      label.append(el('span', { 'class': 'seq-no' }, String(r + 1)));
+      Array.prototype.slice.call(li.childNodes).forEach(function (n) { label.append(n.cloneNode(true)); });
+      var box;
+      if (from === to) {
+        box = el('div', { 'class': 'seq-self' });
+        box.style.gridColumn = String(from);
+        box.append(label);
+      } else {
+        var lo = Math.min(from, to), hi = Math.max(from, to);
+        box = el('div', { 'class': 'seq-msg' + (to < from ? ' rtl' : '') + (li.dataset.kind ? ' ' + li.dataset.kind : '') });
+        box.style.gridColumn = lo + ' / ' + (hi + 1);
+        box.style.setProperty('--span', hi - lo + 1);
+        box.append(label, el('span', { 'class': 'seq-line' }));
+      }
+      box.style.gridRow = String(r + 2);
+      grid.append(box);
+    });
+    ol.hidden = true;
+    ol.parentNode.insertBefore(grid, ol.nextSibling);
+  }
+  document.querySelectorAll('ol.seq').forEach(drawSequence);
+
+  buildToc();
+  topics.forEach(setupTopic);
+  questions.forEach(setupQuestion);
+  buildPanel();
+  renderProgress();
+  renderPanel();
+  renderTocMarks();
+})();
+</script>
+</body>
+</html>
