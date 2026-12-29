@@ -584,8 +584,8 @@ textarea {
 <p><span class="tag">5.3.1</span><span class="tag">5.3.2</span></p>
 <p class="gist">CloudWatch のメトリクスで時刻を、X-Ray で場所を、ログで理由を、Config と CloudTrail で変更を見る。</p>
 <ol class="checks">
-  <li>AWS 側の障害ではないかを確かめる。<span class="then">AWS Health に該当するイベントがあれば、自分の側の原因探しに時間をかけない。</span></li>
-  <li>メトリクスで、いつから、どの範囲で起きたかを見る。<span class="then">始まりの時刻がデプロイと重なるなら、先にロールバックして復旧する。</span></li>
+  <li>AWS 側の障害ではないかを確かめる。<span class="then">AWS Health にイベントがあれば、対象のサービス・リージョン・リソースが起きている障害と合うかを照らし合わせる。</span></li>
+  <li>メトリクスで、いつから、どの範囲で起きたかを見る。<span class="then">デプロイの直後からカナリアが失敗し続けているなら、先にロールバックする。</span></li>
   <li>トレースで、どのサービスが遅いか、どこがエラーを返しているかを見る。<span class="then">呼び出し先が原因なら、その先を調べる。</span></li>
   <li>ログで、エラーの中身を見る。<span class="then">Logs Insights の比較で、前の期間には無かったパターンを探す。</span></li>
   <li>何が変わったかを見る。<span class="then">設定の移り変わりは Config、だれが変えたかは CloudTrail。</span></li>
@@ -654,13 +654,13 @@ textarea {
   <tbody>
   <tr><th scope="row">失敗したアクションだけを再試行</th><td>ステージの中の、失敗したものだけ</td><td>並列のテストの 1 つが、一時的な障害で落ちた</td></tr>
   <tr><th scope="row">ステージ全体を再試行</th><td>ステージの最初のアクションから</td><td>前のアクションの結果もやり直したい</td></tr>
-  <tr><th scope="row">ステージのロールバック</th><td>直近に成功した実行の成果物に戻す</td><td>デプロイした成果物が悪かった</td></tr>
+  <tr><th scope="row">ステージのロールバック</th><td>同じ構造のバージョンで成功した、以前の実行の成果物に戻す。V2 のパイプラインで使え、Source のステージと PARALLEL モードでは使えない</td><td>デプロイした成果物が悪かった</td></tr>
   </tbody>
 </table></div>
-<p>CodeDeploy の <code>HEALTH_CONSTRAINTS</code> は、失敗したインスタンスが多すぎて止めた、という結果であって原因ではない。<code>HEALTH_CONSTRAINTS_INVALID</code> は、始める時点で、必要な数の正常なインスタンスがそろっていない。</p>
+<p>CodeDeploy の <code>HEALTH_CONSTRAINTS</code> は、失敗したインスタンスが多すぎる、または正常なインスタンスが足りないために全体が失敗した、という結果であって原因ではない。<code>HEALTH_CONSTRAINTS_INVALID</code> は、始める時点で、必要な数の正常なインスタンスがそろっていない。</p>
 <p>失敗に気づくには、CodePipeline のパイプライン・ステージ・アクションの状態の変化を EventBridge で受け、SNS で知らせる。</p>
 <div class="trap"><p><code>HEALTH_CONSTRAINTS</code> を見て最小正常ホスト数を下げても、壊れたアプリが広がるだけ。先に、失敗したインスタンスのログを見る。</p></div>
-<p class="src"><a href="https://docs.aws.amazon.com/codepipeline/latest/userguide/stage-retry.html">失敗したステージの再試行</a>、<a href="https://docs.aws.amazon.com/codepipeline/latest/userguide/detect-state-changes-cloudwatch-events.html">CodePipeline の状態の変化のイベント</a>、<a href="https://docs.aws.amazon.com/codedeploy/latest/userguide/error-codes.html">Error codes for AWS CodeDeploy</a>、<a href="https://docs.aws.amazon.com/codedeploy/latest/userguide/troubleshooting-deployments.html">CodeDeploy のデプロイのトラブルシューティング</a>（確認 2026-12-28）</p>
+<p class="src"><a href="https://docs.aws.amazon.com/codepipeline/latest/userguide/stage-retry.html">失敗したステージの再試行</a>、<a href="https://docs.aws.amazon.com/codepipeline/latest/userguide/stage-rollback.html">ステージのロールバック</a>、<a href="https://docs.aws.amazon.com/codepipeline/latest/userguide/concepts-how-it-works.html">How pipeline executions work</a>、<a href="https://docs.aws.amazon.com/codepipeline/latest/userguide/detect-state-changes-cloudwatch-events.html">CodePipeline の状態の変化のイベント</a>、<a href="https://docs.aws.amazon.com/codedeploy/latest/userguide/error-codes.html">Error codes for AWS CodeDeploy</a>、<a href="https://docs.aws.amazon.com/codedeploy/latest/userguide/troubleshooting-deployments.html">CodeDeploy のデプロイのトラブルシューティング</a>（確認 2026-12-28）</p>
 </section>
 
 <section class="topic" id="t-5-3-codebuild" data-skills="5.3.1" data-note="deployment-failure-analysis">
@@ -774,7 +774,7 @@ textarea {
 </table></div>
 <p>止まったタスクの情報は 1 時間で見えなくなる。夜間の失敗を朝に調べるなら、EventBridge でタスクの状態変化（<code>STOPPED</code>）を受け、CloudWatch Logs などに残しておく。</p>
 <h4>デプロイサーキットブレーカー</h4>
-<p>ローリング更新で有効にすると、起動やヘルスチェックの失敗がしきい値に達したデプロイを失敗にする。ロールバックも有効にしておけば、直近に完了したデプロイへ戻す。しきい値は既定で希望のタスク数の 50%（3 以上 200 以下）。失敗は EventBridge に <code>SERVICE_DEPLOYMENT_FAILED</code> として出る。</p>
+<p>ローリング更新で有効にすると、起動やヘルスチェックの失敗がしきい値に達したデプロイを失敗にする。ロールバックも有効にしておけば、直近に完了したデプロイへ戻す。しきい値は、既定では希望のタスク数の 50% を切り上げた数で、3 より小さければ 3、200 より大きければ 200 になる。割合や回数は設定で変えられる。失敗は EventBridge に <code>SERVICE_DEPLOYMENT_FAILED</code> として出る。</p>
 <div class="trap"><p>最初のデプロイのように、完了したデプロイが一度も無いと、戻る先が無い。サーキットブレーカーが働いても、サービスは動かないまま止まる。</p></div>
 <p class="src"><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/stopped-task-errors.html">止まったタスクのエラー</a>、<a href="https://repost.aws/knowledge-center/ecs-task-stopped">ECS のタスクが止まった理由</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_cannot_pull_image.html">CannotPullContainer のエラー</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/resource-initialization-error.html">ResourceInitializationError</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-event-messages-list.html">ECS のサービスイベント</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html">How the Amazon ECS deployment circuit breaker detects failures</a>、<a href="https://aws.amazon.com/blogs/containers/monitor-amazon-ecs-events-with-amazon-eventbridge-filtering/">ECS のイベントを EventBridge で絞る</a>（確認 2026-12-28）</p>
 </section>
@@ -782,11 +782,11 @@ textarea {
 <section class="topic" id="t-5-3-eks" data-skills="5.3.2" data-note="ecs-eks-workload-failure-analysis">
 <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpYy1LdWJlcm5ldGVzLVNlcnZpY2VfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUVsYXN0aWMtS3ViZXJuZXRlcy1TZXJ2aWNlXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQ29tcHV0ZSIgZmlsbD0iI0VENzEwMCI+CiAgICAgICAgICAgIDxyZWN0IGlkPSJSZWN0YW5nbGUiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PC9yZWN0PgogICAgICAgIDwvZz4KICAgICAgICA8cGF0aCBkPSJNMzcuNzA4LDI1LjAwMDQwNTggTDMyLjY1LDMxLjM0MDMxNzEgTDM3Ljk2NywzOC4wMjEyMjM2IEwzNS43NTIsMzguMDIxMjIzNiBMMzEsMzIuMDAwMzA3OSBMMzEsMzguMDAwMjIzOSBMMjksMzguMDAwMjIzOSBMMjksMjUuMDAwNDA1OCBMMzEsMjUuMDAwNDA1OCBMMzEsMzAuMjQxMzMyNSBMMzUuNDYzLDI1LjAwMDQwNTggTDM3LjcwOCwyNS4wMDA0MDU4IFogTTUwLDM2LjM4MjI0NjYgTDQ0LDMzLjM4MjI4ODUgTDQ0LDI1LjAwMDQwNTggQzQ0LDI0LjYzNzQxMDkgNDMuODAzLDI0LjMwMjQxNTYgNDMuNDg1LDI0LjEyNjQxODEgTDM1LDE5LjQxMjQ4NCBMMzUsMTIuNzQ5NTc3MyBMNTAsMjEuNTcyNDUzOCBMNTAsMzYuMzgyMjQ2NiBaIE01MS41MDcsMjAuMTM4NDczOSBMMzQuNTA3LDEwLjEzODYxMzggQzM0LjE5OSw5Ljk1NzYxNjM3IDMzLjgxNSw5Ljk1NDYxNjQxIDMzLjUwNCwxMC4xMzI2MTM5IEMzMy4xOTIsMTAuMzEwNjExNCAzMywxMC42NDE2MDY4IDMzLDExLjAwMDYwMTggTDMzLDIwLjAwMDQ3NTggQzMzLDIwLjM2MzQ3MDcgMzMuMTk3LDIwLjY5ODQ2NjEgMzMuNTE1LDIwLjg3NDQ2MzYgTDQyLDI1LjU4ODM5NzYgTDQyLDM0LjAwMDI3OTkgQzQyLDM0LjM3OTI3NDYgNDIuMjE0LDM0LjcyNTI2OTcgNDIuNTUzLDM0Ljg5NTI2NzQgTDUwLjU1MywzOC44OTUyMTE0IEM1MC42OTQsMzguOTY1MjEwNCA1MC44NDcsMzkuMDAwMjA5OSA1MSwzOS4wMDAyMDk5IEM1MS4xODMsMzkuMDAwMjA5OSA1MS4zNjUsMzguOTUwMjEwNiA1MS41MjUsMzguODUxMjEyIEM1MS44MiwzOC42NjgyMTQ2IDUyLDM4LjM0NzIxOTEgNTIsMzguMDAwMjIzOSBMNTIsMjEuMDAwNDYxOCBDNTIsMjAuNjQ2NDY2OCA1MS44MTIsMjAuMzE4NDcxNCA1MS41MDcsMjAuMTM4NDczOSBMNTEuNTA3LDIwLjEzODQ3MzkgWiBNMzIsNTEuODI4MDMwNCBMMTUsNDEuNDM5MTc1OCBMMTUsMjEuNTU0NDU0MSBMMjksMTIuODA0NTc2NSBMMjksMTkuNDQ2NDgzNiBMMjEuNDcsMjQuMTUyNDE3NyBDMjEuMTc4LDI0LjMzNTQxNTIgMjEsMjQuNjU1NDEwNyAyMSwyNS4wMDA0MDU4IEwyMSwzOC4wMDAyMjM5IEMyMSwzOC4zNTEyMTkgMjEuMTg1LDM4LjY3NzIxNDQgMjEuNDg1LDM4Ljg1NzIxMTkgTDMxLjQ4NSw0NC44NTcxMjggQzMxLjc4OSw0NS4wNDAxMjU0IDMyLjE2Nyw0NS4wNDgxMjUzIDMyLjQ3OSw0NC44NzgxMjc3IEw0Mi45ODgsMzkuMTQ2MjA3OSBMNDguMDM1LDQyLjAyOTE2NzUgTDMyLDUxLjgyODAzMDQgWiBNNTAuNDk2LDQxLjEzMjE4MDEgTDQzLjQ5NiwzNy4xMzIyMzYxIEM0My4xOTQsMzYuOTU5MjM4NSA0Mi44MjUsMzYuOTU2MjM4NSA0Mi41MjEsMzcuMTIyMjM2MiBMMzIuMDIzLDQyLjg0ODE1NjEgTDIzLDM3LjQzNDIzMTggTDIzLDI1LjU1NDM5ODEgTDMwLjUzLDIwLjg0ODQ2NCBDMzAuODIyLDIwLjY2NTQ2NjUgMzEsMjAuMzQ1NDcxIDMxLDIwLjAwMDQ3NTggTDMxLDExLjAwMDYwMTggQzMxLDEwLjYzNjYwNjkgMzAuODAzLDEwLjMwMjYxMTUgMzAuNDg0LDEwLjEyNTYxNCBDMzAuMTY4LDkuOTQ4NjE2NSAyOS43NzgsOS45NTk2MTYzNCAyOS40NywxMC4xNTI2MTM2IEwxMy40NywyMC4xNTI0NzM3IEMxMy4xNzgsMjAuMzM1NDcxMSAxMywyMC42NTU0NjY3IDEzLDIxLjAwMDQ2MTggTDEzLDQyLjAwMDE2NzkgQzEzLDQyLjM0ODE2MzEgMTMuMTgyLDQyLjY3MTE1ODUgMTMuNDc5LDQyLjg1NDE1NiBMMzEuNDc5LDUzLjg1NDAwMiBDMzEuNjM5LDUzLjk1MTAwMDcgMzEuODE5LDU0IDMyLDU0IEMzMi4xODEsNTQgMzIuMzYxLDUzLjk1MTAwMDcgMzIuNTIxLDUzLjg1NDAwMiBMNTAuNTIxLDQyLjg1NDE1NiBDNTAuODIzLDQyLjY2OTE1ODYgNTEuMDA1LDQyLjMzOTE2MzIgNTEuMDAwMTAwNCw0MS45ODUxNjgxIEM1MC45OTUsNDEuNjMyMTczMSA1MC44MDMsNDEuMzA3MTc3NiA1MC40OTYsNDEuMTMyMTgwMSBMNTAuNDk2LDQxLjEzMjE4MDEgWiIgaWQ9IkFtYXpvbi1FbGFzdGljLUt1YmVybmV0ZXMtU2VydmljZV9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt="">EKS の Pod の状態から原因を絞る</h3>
 <p><span class="tag">5.3.2</span></p>
-<p class="gist">Pending は「置けない」、ImagePullBackOff は「取れない」、CrashLoopBackOff は「動かしたら落ちる」。</p>
+<p class="gist">FailedScheduling の Pending は「置けない」、ImagePullBackOff は「取れない」、CrashLoopBackOff は「動かしたら落ちる」。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Pod の状態</th><th>主な原因</th><th>次に見るもの</th></tr></thead>
   <tbody>
-  <tr><th scope="row">Pending</th><td>CPU やメモリの不足、テイント、EBS ボリュームと違う AZ</td><td>describe pod の FailedScheduling。ノードを増やす</td></tr>
+  <tr><th scope="row">Pending（FailedScheduling）</th><td>CPU やメモリの不足、テイント、EBS ボリュームと違う AZ</td><td>describe pod の Events の理由。容量不足ならノードを増やす。テイントや AZ が合わないなら、その条件を直す</td></tr>
   <tr><th scope="row">ImagePullBackOff</th><td>イメージ名やタグの誤り、ノードのロールの権限、ネットワーク</td><td>describe pod の Events、ECR の権限</td></tr>
   <tr><th scope="row">CrashLoopBackOff</th><td>アプリのエラー、メモリ不足、liveness プローブの設定</td><td><code>kubectl logs --previous</code></td></tr>
   <tr><th scope="row">ContainerCreating のまま（IP を割り当てられない）</th><td>サブネットの空き IP、インスタンスあたりの Pod の上限</td><td>aws-node（VPC CNI）の Pod</td></tr>
@@ -795,7 +795,7 @@ textarea {
 <pre><code>kubectl get pod -n shop
 kubectl describe pod web-7d9f -n shop     # Events を見る
 kubectl logs web-7d9f -n shop --previous  # 落ちる前のコンテナのログ</code></pre>
-<div class="point"><p>Pending の Pod にはログが無い（まだ起動していない）。CrashLoopBackOff なら落ちる前のコンテナのログを見る。</p></div>
+<div class="point"><p>ノードに置けていない Pending の Pod にはログが無い（コンテナがまだ起動していない）。CrashLoopBackOff なら落ちる前のコンテナのログを見る。</p></div>
 <p class="src"><a href="https://repost.aws/knowledge-center/eks-pod-status-troubleshooting">EKS の Pod の状態のトラブルシューティング</a>、<a href="https://repost.aws/knowledge-center/eks-troubleshoot-kubernetes-pods">EKS の Pod が起動しないとき</a>（確認 2026-12-28）</p>
 </section>
 
@@ -803,9 +803,9 @@ kubectl logs web-7d9f -n shop --previous  # 落ちる前のコンテナのログ
 <h3>確認問題</h3>
 
 <article class="q" id="q-5-3-01" data-answer="b" data-skills="5.3.1">
-<p class="q-stem">本番のスタックの更新が、IAM の権限不足で失敗してロールバックに入り、UPDATE_ROLLBACK_FAILED で止まった。イベントを見ると、スタックが管理する SQS キューを先週だれかが手で消していて、そのキューを元に戻せないのが原因だった。キューは今も必要。スタックを正しい状態に戻してから更新をやり直したい。どうするか。</p>
+<p class="q-stem">本番のスタックの更新が、IAM の権限不足で失敗してロールバックに入り、UPDATE_ROLLBACK_FAILED で止まった。イベントを見ると、スタックが管理する SQS キューを先週だれかが手で消していて、そのキューを元に戻せないのが原因だった。キューは今も必要。不足していた IAM の権限はもう付けてある。スタックを正しい状態に戻してから更新をやり直したい。どうするか。</p>
 <ol class="q-choices">
-  <li data-key="a">権限を足したテンプレートで、スタックをもう一度更新する。</li>
+  <li data-key="a">失敗したときと同じテンプレートで、スタックをもう一度更新する。</li>
   <li data-key="b">元のテンプレートと同じ名前と設定でキューを作り直し、更新のロールバックを続ける。</li>
   <li data-key="c">ResourcesToSkip にそのキューを指定してロールバックを続け、そのあと更新する。</li>
   <li data-key="d">スタックを削除し、テンプレートから新しいスタックとして作り直す。</li>
@@ -816,14 +816,14 @@ kubectl logs web-7d9f -n shop --previous  # 落ちる前のコンテナのログ
     <li data-key="a">この状態のスタックは更新を受け付けない。</li>
     <li data-key="b">正解。</li>
     <li data-key="c">状態は戻るが、スタックにはキューがあることになり、実際には無い。次の更新で、また失敗しうる。直せるなら、先に直す。</li>
-    <li data-key="d">本番のほかのリソースまで消える。</li>
+    <li data-key="d">今のスタックを直すことにならない。残す設定をしていない本番のリソースまで消える。</li>
   </ul>
   <p class="src"><a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html">Continue rolling back an update</a>、<a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/troubleshooting.html">Troubleshooting CloudFormation</a>（確認 2026-12-28）</p>
 </div>
 </article>
 
 <article class="q" id="q-5-3-02" data-answer="d" data-skills="5.3.1">
-<p class="q-stem">CodePipeline のテストのステージに、4 つの統合テストのアクションを並列に置いている。各テストには 40 分かかる。そのうち 1 つが、外部のテスト環境の一時的な停止で失敗した。テスト環境は戻っている。ソースも成果物も変えずに、最も早く先のステージへ進める方法はどれか。</p>
+<p class="q-stem">CodePipeline のテストのステージに、4 つの統合テストのアクションを並列に置いている。各テストには 40 分かかる。そのうち 1 つが、外部のテスト環境の一時的な停止で失敗した。テスト環境は戻っている。ソースも成果物も変えず、動かし直すテストを最も少なくして先のステージへ進める方法はどれか。</p>
 <ol class="q-choices">
   <li data-key="a">最新のソースで、パイプラインの新しい実行を始める。</li>
   <li data-key="b">テストのステージを、ステージ全体を対象に再試行する。</li>
@@ -863,7 +863,7 @@ kubectl logs web-7d9f -n shop --previous  # 落ちる前のコンテナのログ
 </article>
 
 <article class="q" id="q-5-3-04" data-answer="c" data-skills="5.3.1">
-<p class="q-stem">EC サイトの購入の手順を試す CloudWatch Synthetics のカナリアが、パイプラインのデプロイが完了した直後から失敗し続けている。CodeDeploy のデプロイは成功で、ALB のヘルスチェックも正常。売り上げへの影響を最小にしながら、原因も突き止めたい。最初に何をするか。</p>
+<p class="q-stem">EC サイトの購入の手順を試す CloudWatch Synthetics のカナリアが、パイプラインのデプロイが完了した直後から失敗し続け、利用者からも購入できないという問い合わせが来ている。CodeDeploy のデプロイは成功で、ALB のヘルスチェックも正常。売り上げへの影響を最小にしながら、原因も突き止めたい。最初に何をするか。</p>
 <ol class="q-choices">
   <li data-key="a">カナリアの成果物と X-Ray のトレースで原因を特定し、修正版をデプロイする。</li>
   <li data-key="b">カナリアを止め、ALB の 5xx エラーのメトリクスで影響の大きさを測る。</li>
@@ -873,7 +873,7 @@ kubectl logs web-7d9f -n shop --previous  # 落ちる前のコンテナのログ
 <div class="q-explain">
   <p>直前のデプロイと重なっているなら、先に戻して影響を止める。スクリーンショットや HAR ファイルは残るので、調べるのはあとでもできる。</p>
   <ul class="q-why">
-    <li data-key="a">原因がわかるまで、購入できない状態が続く。</li>
+    <li data-key="a">原因がわかるまで、利用者への影響を止められない。</li>
     <li data-key="b">カナリアを止めても復旧しない。ALB が正常でも、画面の中の手順は壊れていることがある。</li>
     <li data-key="c">正解。</li>
     <li data-key="d">すでに失敗し続けていることがわかっている。</li>
@@ -998,7 +998,7 @@ kubectl logs web-7d9f -n shop --previous  # 落ちる前のコンテナのログ
   <p>索引が付いてフィルター式で探せるのは注釈だけ。メタデータは記録されるが、探すのには使えない。</p>
   <ul class="q-why">
     <li data-key="a">記録が増えるだけで、種類では探せないまま。</li>
-    <li data-key="b">問い合わせは遅さについてで、500 番台のエラーではない。顧客の種類でも分けられない。</li>
+    <li data-key="b">Fault は 500 番台のエラー。その割合でノードを絞っても、顧客の種類では分けられない。</li>
     <li data-key="c">正解。</li>
     <li data-key="d">メタデータを検索できるようにする設定は無い。</li>
   </ul>

@@ -573,7 +573,7 @@ textarea {
 <section class="task" id="svc-lambda">
   <h2>解説と確認問題</h2>
   <p class="gist">サーバーを用意せずにコードを動かす。</p>
-  <div class="point"><p>「枠を確保する」は予約済み同時実行。「あらかじめ温める」はプロビジョニング済み同時実行。「バッチのうち失敗した分だけやり直す」は部分的なバッチ応答。</p></div>
+  <div class="point"><p>「枠を確保する」は予約済み同時実行。「あらかじめ温める」はプロビジョニング済み同時実行。「バッチのうち失敗した分だけやり直す」は部分的なバッチ応答。設定を有効にし、関数から失敗した ID を返す。</p></div>
   <div class="trap"><p>既定では、SQS のバッチの 1 件が失敗すると、バッチの全部がやり直しになる。</p></div>
 
   <section class="topic guide" id="guide-lambda" data-note="lambda-basics">
@@ -582,7 +582,7 @@ textarea {
   
     <h4>何のためのサービスか</h4>
     <p>「S3 に画像が届いたら縮小版を作る」という処理のためにサーバーを立てると、画像が来ない時間も動かし続け、OS のパッチも当て続けることになる。Lambda では処理のコード（関数）だけを登録しておくと、イベントが起きたときに AWS が環境を用意して動かす。要求が増えれば、上限の範囲で環境を増やして並行に処理し、来なければ動かない。</p>
-    <p>OS とランタイムの土台は AWS が保守する。利用者に残るのは、関数のコードと依存ライブラリ、関数に渡す権限、誰に呼び出しを許すかである。セキュリティのサービスとも相性がよく、検出結果を受けて対応する短い処理に使える。</p>
+    <p>zip で登録した関数なら、OS とランタイムの土台は既定で AWS が更新する。利用者に残るのは、関数のコードと依存ライブラリ、関数に渡す権限、誰に呼び出しを許すかである。セキュリティのサービスとも相性がよく、検出結果を受けて対応する短い処理に使える。</p>
   
     <h4>部品と用語</h4>
     <div class="table-wrap"><table>
@@ -616,7 +616,7 @@ textarea {
       </div>
       <figcaption>関数が呼ばれるきっかけは 3 通りある。同期では結果が呼び出し元に返り、残りの 2 つでは返らない。</figcaption>
     </figure>
-    <p>同期の呼び出しでは、失敗したら呼び出し側が再試行する。非同期では Lambda がいったんキューに入れ、失敗すると自分で再試行し、結果の記録を宛先に送ることもできる。キューやストリームから読む場合は、同じレコードが 2 度渡ることがあるので、重複しても結果が変わらないように書く。</p>
+    <p>同期の呼び出しで失敗したとき、再試行するかどうかは呼び出し側が決める。非同期では Lambda がいったんキューに入れ、失敗すると自分で再試行し、結果の記録を宛先に送ることもできる。キューやストリームから読む場合は、同じレコードが 2 度渡ることがあるので、重複しても結果が変わらないように書く。</p>
     <p>空いている実行環境が無いときは、新しい環境を作り、ハンドラーの外側のコードを動かす初期化が入る。この遅れがコールドスタートである。処理が終わった環境はしばらく残り、次の呼び出しで再利用されることがある。そのときは速くなる一方で、グローバル変数や /tmp の中身も引き継がれるので、利用者ごとの秘密の情報をそこに残してはいけない。</p>
   
     <h4>主な機能</h4>
@@ -629,7 +629,7 @@ textarea {
       <tr><th scope="row">VPC への接続</th><td>サブネットとセキュリティグループを指定し、VPC の中のデータベースなどに届くようにする</td></tr>
       <tr><th scope="row">関数 URL</th><td>関数に HTTPS の入口を直接付ける</td></tr>
       <tr><th scope="row">レイヤー</th><td>ライブラリなどを、関数のコードと別に配る</td></tr>
-      <tr><th scope="row">コード署名</th><td>信頼した発行元が署名した zip のコードかを、デプロイのときに確かめる。既定は警告だけで、止めるなら Enforce にする。すでに動いているコードは止まらない</td></tr>
+      <tr><th scope="row">コード署名</th><td>zip でデプロイする Event Functions が対象。信頼した発行元が署名したコードかを、デプロイのときに確かめる。既定は警告だけで、止めるなら Enforce にする。すでに動いているコードは止まらない</td></tr>
       </tbody>
     </table></div>
   
@@ -638,13 +638,13 @@ textarea {
     <div class="table-wrap"><table>
       <thead><tr><th>観点</th><th>内容</th></tr></thead>
       <tbody>
-      <tr><th scope="row">実行時間</th><td>1 回の実行は、通常は最長 30 分。Lambda Managed Instances（関数を自分のアカウントの EC2 で動かす構成）では、非同期の呼び出しと多くのイベントソースマッピングで最長 90 分（いずれも確認日時点）</td></tr>
+      <tr><th scope="row">実行時間</th><td>1 回の実行は、通常は最長 30 分。Lambda Managed Instances（関数を自分のアカウントの EC2 で動かす構成）では、非同期の呼び出しと、Amazon MQ・Amazon DocumentDB を除くイベントソースマッピングで最長 90 分（いずれも確認日時点）</td></tr>
       <tr><th scope="row">大きさ</th><td>選ぶのはメモリ。CPU はそれに比例して増える</td></tr>
       <tr><th scope="row">同時実行の上限</th><td>既定ではリージョンごとに、全関数の合計で 1,000。新しいアカウントではもっと少ない。この枠は共有なので、1 つの関数が使い切るとほかの関数も動けなくなることがある。大事な関数には予約済みの同時実行で枠を取っておく</td></tr>
       <tr><th scope="row">VPC につなぐとき</th><td>実行ロールに、ネットワークインターフェイスを扱う権限が要る</td></tr>
       <tr><th scope="row">ログ</th><td>既定で CloudWatch Logs に出る。実行ロールに書き込みの権限が無いと残らない</td></tr>
-      <tr><th scope="row">ランタイムの更新</th><td>言語のメジャーバージョンを上げるのは利用者の仕事</td></tr>
-      <tr><th scope="row">料金の考え方</th><td>要求の数と、メモリの大きさに応じた実行時間でかかる</td></tr>
+      <tr><th scope="row">ランタイムの更新</th><td>言語のメジャーバージョンを上げるのは利用者の仕事。コンテナイメージで登録した関数では、修正の入ったベースイメージで作り直してデプロイするのも利用者が行う</td></tr>
+      <tr><th scope="row">料金の考え方</th><td>要求の数と、メモリの大きさに応じた実行時間でかかる。Lambda Managed Instances では、実行時間の代わりに EC2 の料金と管理料がかかる</td></tr>
       </tbody>
     </table></div>
   
@@ -655,7 +655,7 @@ textarea {
       <li>コードの中の脆弱性は防いでくれない。Amazon Inspector などで依存ライブラリとコードを調べる。</li>
     </ul>
   
-    <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/welcome.html">What is AWS Lambda?</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html">Understanding the Lambda execution environment lifecycle</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-invocation.html">Understanding Lambda function invocation methods</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-async.html">Invoking a Lambda function asynchronously</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-eventsourcemapping.html">How Lambda processes records from stream and queue-based event sources</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html">Understanding Lambda function scaling</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/scaling-behavior.html">Event Function scaling behavior</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html">Giving Lambda functions access to resources in an Amazon VPC</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-versions.html">Manage Lambda function versions</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html">Using code signing to verify code integrity with Lambda</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html">Sending Lambda function logs to CloudWatch Logs</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html">Defining Lambda function permissions with an execution role</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html">Lambda runtimes</a>、<a href="https://aws.amazon.com/lambda/pricing/">AWS Lambda pricing</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/welcome.html">What is AWS Lambda?</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html">Understanding the Lambda execution environment lifecycle</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-invocation.html">Understanding Lambda function invocation methods</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-async.html">Invoking a Lambda function asynchronously</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-eventsourcemapping.html">How Lambda processes records from stream and queue-based event sources</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html">Understanding Lambda function scaling</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/scaling-behavior.html">Event Function scaling behavior</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html">Giving Lambda functions access to resources in an Amazon VPC</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-versions.html">Manage Lambda function versions</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html">Using code signing to verify code integrity with Lambda</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/monitoring-cloudwatchlogs.html">Sending Lambda function logs to CloudWatch Logs</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-intro-execution-role.html">Defining Lambda function permissions with an execution role</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html">Lambda runtimes</a>、<a href="https://aws.amazon.com/lambda/pricing/">AWS Lambda pricing</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/lambda/latest/dg/runtime-management-configure-settings.html">Managing Lambda runtime updates</a>（確認 2026-12-29）</p>
   </section>
 
   <section class="topic" id="t-2-3-lambda-sdk" data-skills="2.3.2" data-note="lambda-automation-sdk-retries">
@@ -667,16 +667,16 @@ textarea {
     <tbody>
     <tr><th scope="row">多数の API を呼んで、スロットリングされる</th><td>SDK の再試行（standard モード）に任せる。ジッター付きの指数バックオフで待ち直す</td></tr>
     <tr><th scope="row">1 つのリソースに大量に呼び続ける</th><td>adaptive モード。送る速さを、クライアント側でも落とす</td></tr>
-    <tr><th scope="row">同じイベントが 2 回届く</th><td>冪等にする。処理済みの ID を記録しておき、2 回目は何もしない</td></tr>
-    <tr><th scope="row">非同期の呼び出しで、再試行しても失敗する</th><td>デッドレターキューなどに残す。既定では、最初の 1 回のあとに 2 回やり直し、だめなら捨てる</td></tr>
+    <tr><th scope="row">同じイベントが 2 回届く</th><td>冪等にする。処理済みの ID を記録しておき、2 回目は何もしない。記録が終わる前に 2 回目が始まると二重に処理されるので、受け取った時点でロックをかける。外部の処理が済んだあと、記録の前に関数が落ちたときは、ロックだけでは済んだかどうかがわからない。外部の API が重複防止のキーを受け付けるなら、毎回同じキーを渡して防ぐ</td></tr>
+    <tr><th scope="row">非同期の呼び出しで、再試行しても失敗する</th><td>デッドレターキューなどに残す。処理しきれなかったイベントは、既定では捨てられる。やり直しは、関数がエラーを返したときは既定で 2 回。スロットリング（429）とシステムのエラー（500 番台）では、既定で最大 6 時間くり返す</td></tr>
     <tr><th scope="row">1 回の実行時間に収まらない</th><td>処理を分け、Step Functions で順番と待ちを管理する</td></tr>
     </tbody>
     </table></div>
-    <p>standard モードの試行回数は、最初の 1 回を含めて 3 回が既定。モードと回数は、<code>AWS_RETRY_MODE</code> と <code>AWS_MAX_ATTEMPTS</code> の環境変数で決められる。standard モードには再試行の量のクォータがあり、障害のときに再試行で相手の負荷をさらに増やさないようになっている。</p>
+    <p>standard モードの試行回数は、最初の 1 回を含めて 3 回が既定（DynamoDB は 4 回。2026-11-10 からの既定で、古いバージョンの SDK では違うことがある）。モードと回数は、<code>AWS_RETRY_MODE</code> と <code>AWS_MAX_ATTEMPTS</code> の環境変数で決められる。standard モードには再試行の量のクォータがあり、障害のときに再試行で相手の負荷をさらに増やさないようになっている。</p>
     <p>関数の 1 回の実行は、ふつうは最長 30 分（2026-12-28 確認）。別のアカウントのリソースを操作する関数は、実行ロールから、そのアカウントのロールを引き受ける。</p>
     <div class="point"><p>「スロットリングのエラーが散発する」なら、まず再試行とバックオフ。同時に動く関数の数を減らすことも考える。</p></div>
     <div class="trap"><p>adaptive モードは、複数のリソースやテナントを相手にするクライアントには勧められない。1 つのスロットリングで、関係のない要求まで遅くなる。</p></div>
-    <p class="src"><a href="https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html">Retry behavior</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html">How Lambda handles errors and retries with asynchronous invocation</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html">Retry behavior</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html">How Lambda handles errors and retries with asynchronous invocation</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>、<a href="https://aws.amazon.com/blogs/compute/handling-lambda-functions-idempotency-with-aws-lambda-powertools/">Handling Lambda functions idempotency with AWS Lambda Powertools</a>、<a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Making retries safe with idempotent APIs</a>（確認 2026-12-28）、<a href="https://aws.amazon.com/blogs/developer/updated-default-retry-behavior-for-aws-sdks-and-tools/">Updated default retry behavior for AWS SDKs and tools</a>（確認 2026-12-29）</p>
     <p class="origin"><a href="../../domains/d2-configuration-management-iac/task-2-3.html#t-2-3-lambda-sdk">分野 2 のページで見る</a></p>
   </section>
 
@@ -727,7 +727,7 @@ textarea {
   ]
 }</code></pre>
 <p>イベントソースマッピングの設定と、関数の返す値の両方が要る。FIFO キューでは順序を守るために、最初の失敗で処理を止め、失敗したものと残りをまとめて返す。</p>
-<p>キューの可視性タイムアウトは関数のタイムアウトの 6 倍以上、<code>maxReceiveCount</code> は 5 以上が勧められている。</p>
+<p>キューの可視性タイムアウトは関数のタイムアウトの 6 倍以上、<code>maxReceiveCount</code> は 5 以上が勧められている。バッチウィンドウを使うときは、6 倍にその秒数を足す。</p>
 <p>イベントソースマッピングは少なくとも 1 回の処理なので、これらを正しく設定しても重複は起こりうる。決済のような処理は、メッセージに付けたトークンを DynamoDB などに記録し、処理済みなら前の結果を返す（冪等にする）。</p>
 <div class="point"><p>「処理済みのメッセージまで、もう一度処理される」とあれば部分的なバッチ応答。「まれに 2 回届いても困らないように」とあれば冪等性。</p></div>
 <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html">Handling errors for an SQS event source in Lambda</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html">Creating and configuring an Amazon SQS event source mapping</a>、<a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04-bp04.html">REL04-BP04 Make mutating operations idempotent</a>（確認 2026-12-28）</p>
@@ -742,7 +742,7 @@ textarea {
       <thead><tr><th scope="col">比べる点</th><th scope="col">.zip</th><th scope="col">コンテナイメージ</th></tr></thead>
       <tbody>
         <tr><th scope="row">置き場</th><td>直接のアップロードか S3</td><td>ECR（関数と同じリージョン）</td></tr>
-        <tr><th scope="row">直接上げられる大きさ</th><td>50 MB まで。超えたら S3 に置く</td><td></td></tr>
+        <tr><th scope="row">大きさの上限</th><td>直接上げるなら 50 MB まで。超えたら S3 に置く。展開後はレイヤーも含めて 250 MB まで</td><td>展開後 10 GB まで</td></tr>
         <tr><th scope="row">アーキテクチャ</th><td>関数の設定に合わせる</td><td>1 つのアーキテクチャに向けて作る。マルチアーキテクチャは不可</td></tr>
         <tr><th scope="row">あとから形式を変える</th><td><span class="no">できない</span></td><td><span class="no">できない</span></td></tr>
       </tbody>
@@ -750,7 +750,7 @@ textarea {
     <p>CodeBuild で依存パッケージを含めて .zip を作り、<code>artifacts</code> で次のアクションに渡す。コンテナイメージなら ECR に push する。Lambda の関数が別のアカウントの ECR のイメージを使うこともできるが、リージョンは同じでなければならない。</p>
     <p>S3 に置いた .zip を使うときも、バケットは関数と同じリージョンに置く。</p>
     <div class="trap"><p>既存の関数を .zip からコンテナイメージに変えることはできない。新しい関数を作る。</p></div>
-    <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/images-create.html">Create a Lambda function using a container image</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-deployment.html">Troubleshoot deployment issues in Lambda</a>、<a href="https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html">Build specification reference for CodeBuild</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/images-create.html">Create a Lambda function using a container image</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-deployment.html">Troubleshoot deployment issues in Lambda</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>、<a href="https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html">Build specification reference for CodeBuild</a>（確認 2026-12-28）</p>
     <p class="origin"><a href="../../domains/d1-sdlc-automation/task-1-3.html#t-1-3-lambda-packages">分野 1 のページで見る</a></p>
   </section>
 
@@ -773,7 +773,7 @@ textarea {
     </figure>
     <p>重みを付けられるのは 2 つのバージョンまで。実行ロールとデッドレターキューの設定が同じでなければならず、<code>$LATEST</code> は使えない。</p>
     <p>AWS SAM では、<code>AutoPublishAlias</code> と <code>DeploymentPreference</code> を書くと、CodeDeploy がエイリアスの重みを動かす。アラームが鳴れば元に戻す。前後に検証の関数も置ける。</p>
-    <div class="point"><p>「10% の利用者で 5 分試し、エラーが増えたら自動で戻す」は、CodeDeploy の <code>LambdaCanary10Percent5Minutes</code> とアラーム。SAM なら数行で書ける。</p></div>
+    <div class="point"><p>「10% の呼び出しで 5 分試し、エラーが増えたら自動で戻す」は、CodeDeploy の <code>LambdaCanary10Percent5Minutes</code> とアラーム。SAM なら数行で書ける。</p></div>
     <div class="trap"><p>呼び出す側が、エイリアスではなく関数の名前だけや特定のバージョンを指していると、重みを変えても移らない。</p></div>
     <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-versions.html">Manage Lambda function versions</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html">Implement Lambda canary deployments using a weighted alias</a>、<a href="https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html">Deploying serverless applications gradually with AWS SAM</a>（確認 2026-12-28）</p>
     <p class="origin"><a href="../../domains/d1-sdlc-automation/task-1-4.html#t-1-4-lambda-deploy">分野 1 のページで見る</a></p>
@@ -783,10 +783,10 @@ textarea {
     <h3>確認問題</h3>
 
     <article class="q" id="q-2-3-07" data-answer="b,d" data-skills="2.3.2">
-      <p class="q-stem">ある運用の自動化は、EventBridge から Lambda 関数を非同期で呼び、関数が外部のチケットシステムにチケットを作る。ときどき、1 つのイベントに対してチケットが 2 枚できる。また、チケットシステムが長く止まった日のイベントは、記録も残らず失われた。直すべきことを 2 つ選べ。（2 つ選ぶ）</p>
+      <p class="q-stem">ある運用の自動化は、EventBridge から Lambda 関数を非同期で呼び、関数が外部のチケットシステムにチケットを作る。ときどき、1 つのイベントに対してチケットが 2 枚できる。また、チケットシステムが長く止まった日のイベントは、記録も残らず失われた。チケットシステムは、作成の要求に付いた要求 ID が前と同じなら、新しいチケットを作らない。いまの関数は実行のたびに新しい要求 ID を作っている。直すべきことを 2 つ選べ。（2 つ選ぶ）</p>
       <ol class="q-choices">
         <li data-key="a">関数の予約された同時実行数を 1 にする。</li>
-        <li data-key="b">イベントの ID を保存しておき、処理済みなら何もせずに終わるようにする。</li>
+        <li data-key="b">イベントの ID を、チケットシステムへの要求 ID として使う。</li>
         <li data-key="c">関数のタイムアウトを最長にして、復旧まで関数の中で待たせる。</li>
         <li data-key="d">関数にデッドレターキューを設定し、処理しきれなかったイベントを残す。</li>
         <li data-key="e">SDK の再試行のモードを adaptive に変える。</li>
@@ -795,32 +795,32 @@ textarea {
         <p>決め手は「2 枚できる」と「失われた」。別々の問題なので、冪等にすることと、残すことで、それぞれ直す。</p>
         <ul class="q-why">
           <li data-key="a">同時には動かなくなるが、再試行や重複で同じイベントが 2 回処理されることは防げない。</li>
-          <li data-key="b">正解。非同期の呼び出しでは、同じイベントが 2 回以上届くことがある。冪等にすれば、チケットは増えない。</li>
+          <li data-key="b">正解。非同期の呼び出しでは、同じイベントが 2 回以上届くことがある。同じイベントが届き直しても ID は変わらないので、要求 ID も同じになり、チケットは増えない。関数の側に処理済みの ID を記録するだけでは、同時に届いたときや、起票の直後に関数が落ちたときに 2 枚できることがある。</li>
           <li data-key="c">長い停止には足りず、待っている間の費用もかかる。イベントを残すしくみにもならない。</li>
           <li data-key="d">正解。再試行が尽きたイベントは、既定では捨てられる。残しておけば、復旧のあとに処理し直せる。</li>
           <li data-key="e">AWS の API のスロットリングに効く設定。外部のシステムの停止や、イベントの重複は解決しない。</li>
         </ul>
-        <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html">How Lambda handles errors and retries with asynchronous invocation</a>、<a href="https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html">Retry behavior</a>（確認 2026-12-28）</p>
+        <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html">How Lambda handles errors and retries with asynchronous invocation</a>、<a href="https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html">Retry behavior</a>、<a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Making retries safe with idempotent APIs</a>（確認 2026-12-28）</p>
       </div>
     </article>
 
     <article class="q" id="q-3-2-09" data-answer="a,d" data-skills="3.2.5 3.2.1">
-  <p class="q-stem">SQS のキューから呼ばれる Lambda 関数が注文を RDS for MySQL に書き込む。セールで数万件のメッセージがたまると、関数が一気に増え、DB の接続の上限を超えてエラーになる。予約済み同時実行を 20 にしたら DB は落ち着いたが、スロットリングが増え、正しいメッセージがデッドレターキューに移った。注文は失わず、少し遅れてもよい。対応を 2 つ選べ。</p>
+  <p class="q-stem">1 つの SQS のキューだけから呼ばれる Lambda 関数が、注文を RDS for MySQL に書き込む。セールで数万件のメッセージがたまると、関数が一気に増え、DB の接続の上限を超えてエラーになる。予約済み同時実行を 20 にしたら DB は落ち着いたが、スロットリングが増え、正しいメッセージがデッドレターキューに移った。移った分は、別の手順で元のキューに戻す。同じ DB には注文を照会する別の Lambda 関数もつながっていて、照会が混む時間帯にも接続の上限を超える。照会の関数は呼び出しのたびに短いクエリを 1 つ実行するだけで、同時に実行中のクエリの数は上限よりずっと少ない。注文の書き込みは少し遅れてもよい。両方の問題を防ぐ対応を 2 つ選べ。</p>
   <ol class="q-choices">
     <li data-key="a">SQS のイベントソースマッピングの最大同時実行数を 20 にし、予約済み同時実行は 20 以上にする。</li>
     <li data-key="b">キューの <code>maxReceiveCount</code> を 1 に下げ、失敗したメッセージを早く分ける。</li>
     <li data-key="c">関数にプロビジョニング済み同時実行を設定し、コールドスタートを減らす。</li>
-    <li data-key="d">関数と DB の間に RDS Proxy を置き、接続を使い回す。</li>
+    <li data-key="d">2 つの関数と DB の間に RDS Proxy を置き、接続を使い回す。</li>
     <li data-key="e">アカウントの同時実行数のクォータの引き上げを申請する。</li>
   </ol>
   <div class="q-explain">
-    <p>決め手は抑える場所。関数の側で断るのではなく、キューから取り出す数を抑え、DB の前で接続をまとめる。</p>
+    <p>決め手は抑える場所。関数の側で断るのではなく、キューからの同時の呼び出しを抑え、DB の前で接続をまとめる。</p>
     <ul class="q-why">
-      <li data-key="a">正しい。キューから取り出す時点で抑えるので、受け取ったメッセージがスロットリングで失敗しない。</li>
+      <li data-key="a">正しい。このキューからの同時の呼び出しが 20 までになり、予約済み同時実行の上限を超えない。上限によるスロットリングでメッセージが失敗することが無くなる。</li>
       <li data-key="b">1 回の失敗で、正しいメッセージもデッドレターキューに移る。症状が悪くなる。</li>
       <li data-key="c">起動が速くなるだけで、DB への接続の数は減らない。</li>
-      <li data-key="d">正しい。接続をプールするので、関数の数が増えても DB の接続が増えにくい。</li>
-      <li data-key="e">同時に動く関数がさらに増え、DB の接続の上限を超えやすくなる。</li>
+      <li data-key="d">正しい。接続をプールするので、照会の関数が増えても DB の接続が増えにくい。キューの側の設定では、照会の接続は抑えられない。</li>
+      <li data-key="e">関数の予約済み同時実行の上限 20 は変わらないので、スロットリングは減らない。DB の接続も減らない。</li>
     </ul>
     <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-scaling.html">Configuring scaling behavior for SQS event source mappings</a>、<a href="https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/rds-proxy.html">Amazon RDS Proxy for Aurora</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html">Creating and configuring an SQS event source mapping</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html">Understanding Lambda function scaling</a>（確認 2026-12-28）</p>
   </div>
@@ -847,9 +847,9 @@ textarea {
 </article>
 
     <article class="q" id="q-5-1-07" data-answer="b,e" data-skills="5.1.2">
-<p class="q-stem">SQS の標準キューを、バッチサイズ 10 の Lambda 関数で処理している。1 件でも外部の API の失敗があると関数が例外を投げ、成功していた 9 件も再び処理される。関数のタイムアウトは 60 秒、キューの可視性タイムアウトも 60 秒で、処理中のメッセージが別の呼び出しにも渡ることがある。再処理を減らすために行うことを 2 つ選べ。</p>
+<p class="q-stem">SQS の標準キューを、バッチサイズ 10 の Lambda 関数で処理している。1 件でも外部の API の失敗があると関数が例外を投げ、成功していた 9 件も再び処理される。関数のタイムアウトは 60 秒、キューの可視性タイムアウトも 60 秒で、処理中のメッセージが別の呼び出しにも渡ることがある。バッチウィンドウは 0 秒にしている。失敗したメッセージは何度か再試行させたまま、それ以外の再処理を減らしたい。行うことを 2 つ選べ。</p>
 <ol class="q-choices">
-  <li data-key="a">DLQ の maxReceiveCount を 1 にする。</li>
+  <li data-key="a">キューのリドライブポリシーで、maxReceiveCount を 1 にする。</li>
   <li data-key="b">イベントソースマッピングで ReportBatchItemFailures を有効にし、失敗したメッセージの ID を返すように関数を直す。</li>
   <li data-key="c">イベントソースマッピングで BisectBatchOnFunctionError を有効にする。</li>
   <li data-key="d">関数の中で失敗を記録し、例外を投げずに正常に終わるようにする。</li>
@@ -858,18 +858,18 @@ textarea {
 <div class="q-explain">
   <p>部分的なバッチ応答で、失敗した分だけを戻す。可視性タイムアウトは関数のタイムアウトの 6 倍以上が勧められている。</p>
   <ul class="q-why">
-    <li data-key="a">成功していた 9 件も含めて、1 回の失敗で DLQ に移ってしまう。</li>
+    <li data-key="a">成功していた 9 件も含めて、1 回の失敗で DLQ に移ってしまう。何度か再試行させる条件にも反する。</li>
     <li data-key="b">正解。設定と、関数の返す値の両方が要る。</li>
     <li data-key="c">バッチの二分割は Kinesis や DynamoDB Streams のようなストリームの設定。SQS では使えない。</li>
-    <li data-key="d">失敗したメッセージも成功とみなされて、キューから消える。</li>
-    <li data-key="e">正解。60 秒の 6 倍。</li>
+    <li data-key="d">失敗したメッセージも成功とみなされてキューから消え、再試行されない。</li>
+    <li data-key="e">正解。60 秒の 6 倍。バッチウィンドウを使うなら、その秒数も足す。</li>
   </ul>
   <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html">Handling errors for an SQS event source in Lambda</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html">Creating and configuring an Amazon SQS event source mapping</a>（確認 2026-12-28）</p>
 </div>
 </article>
 
     <article class="q" id="q-1-3-05" data-answer="d" data-skills="1.3.2">
-        <p class="q-stem">機械学習のライブラリを使う Lambda 関数を、CodeBuild で .zip にまとめて、アクションから直接アップロードしている。ライブラリを足したところ、.zip が 80 MB になり、アップロードが失敗するようになった。関数の形式は変えたくない。最も手間の少ない直し方はどれか。</p>
+        <p class="q-stem">機械学習のライブラリを使う Lambda 関数を、CodeBuild で .zip にまとめて、アクションから直接アップロードしている。ライブラリを足したところ、.zip が 80 MB（展開後は、レイヤーも含めて 200 MB）になり、アップロードが失敗するようになった。関数の形式は変えたくない。最も手間の少ない直し方はどれか。</p>
         <ol class="q-choices">
           <li data-key="a">.zip を、組織で共有している別のリージョンの S3 バケットに置き、関数のコードの更新で、そのバケットとキーを指定する。</li>
           <li data-key="b">CodeBuild でコンテナイメージを作って ECR に push し、いまの関数の形式をコンテナイメージに変える。</li>
@@ -882,9 +882,9 @@ textarea {
             <li data-key="a">バケットのリージョンが関数と違うと、エラーになる。</li>
             <li data-key="b">既存の関数の形式は変えられない。新しい関数を作ることになり、要件にも反する。</li>
             <li data-key="c">ビルドの性能の問題ではない。上限は Lambda の側にある。</li>
-            <li data-key="d">正解。S3 を通せば、50 MB を超える .zip も使える。バケットは同じリージョンに置く。</li>
+            <li data-key="d">正解。S3 を通せば、展開後の合計がレイヤーも含めて 250 MB までの範囲で、50 MB を超える .zip も使える。バケットは同じリージョンに置く。</li>
           </ul>
-          <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-deployment.html">Troubleshoot deployment issues in Lambda</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/images-create.html">Create a Lambda function using a container image</a>（確認 2026-12-28）</p>
+          <p class="src"><a href="https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-deployment.html">Troubleshoot deployment issues in Lambda</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/images-create.html">Create a Lambda function using a container image</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>（確認 2026-12-28）</p>
         </div>
       </article>
 

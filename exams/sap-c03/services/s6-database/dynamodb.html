@@ -573,7 +573,7 @@ textarea {
 <section class="task" id="svc-dynamodb">
   <h2>解説と確認問題</h2>
   <p class="gist">キーで引くデータを、サーバーを管理せずに読み書きする NoSQL のデータベース。グローバルテーブルで、複数のリージョンから書ける。</p>
-  <div class="point"><p>「結合は要らず、キーで引くだけ」「複数のリージョンで書く」。リージョンの障害でも確定した書き込みを失わないなら、強い整合性のグローバルテーブル（MRSC）。費用は、負荷が読めないならオンデマンド、安定しているならプロビジョンドとリザーブドキャパシティ、保管が中心なら Standard-IA。</p></div>
+  <div class="point"><p>「結合は要らず、キーで引くだけ」「複数のリージョンで書く」。リージョンの障害でも確定した書き込みを失わないなら、強い整合性のグローバルテーブル（MRSC）。費用は、負荷が読めないならオンデマンド、安定しているならプロビジョンド、保管が中心なら Standard-IA。リザーブドキャパシティの割引が効くのは、プロビジョンドの Standard テーブルだけで、グローバルテーブルの複製された書き込みには効かない。</p></div>
   <div class="trap"><p>MRSC でも、最新の値が要る読み取りには ConsistentRead を指定する。SQL とトランザクションが要る複数リージョンの書き込みは Aurora DSQL。1 項目は 400 KB までなので、画像などは S3 に置く。</p></div>
 
   <section class="topic guide" id="guide-dynamodb" data-note="dynamodb-basics">
@@ -593,7 +593,7 @@ textarea {
       <tr><th scope="row">ソートキー</th><td>同じパーティションキーの項目を並べるキー。付けると、範囲を指定してまとめて読める</td></tr>
       <tr><th scope="row">GSI</th><td>グローバルセカンダリインデックス。元のテーブルとは別のキーで引くためのインデックス</td></tr>
       <tr><th scope="row">LSI</th><td>ローカルセカンダリインデックス。パーティションキーは同じで、ソートキーだけを変える</td></tr>
-      <tr><th scope="row">DynamoDB Streams</th><td>項目の変更を起きた順に記録する流れ。24 時間残る。Lambda の呼び出しなどに使う</td></tr>
+      <tr><th scope="row">DynamoDB Streams</th><td>項目の変更を記録する流れ。同じ項目への変更は起きた順に並ぶ。24 時間残る。Lambda の呼び出しなどに使う</td></tr>
       <tr><th scope="row">キャパシティモード</th><td>読み書きの能力の決め方。使った分だけ払うオンデマンド（既定）と、毎秒の量を決めておくプロビジョンド</td></tr>
       </tbody>
     </table></div>
@@ -614,15 +614,15 @@ textarea {
       <figcaption>パーティションキーのハッシュ値で、項目を置くパーティションが決まる。キーを指定した読み取りは、該当するパーティションだけを見ればよい。</figcaption>
     </figure>
     <p>1 つのパーティションが受けられる量は、毎秒 3,000 読み取りユニット、1,000 書き込みユニットまでと決まっている。「今日の日付」のように同じ値に集中するキーを選ぶと、テーブル全体には余裕があっても、そのパーティションへの要求だけが制限される。利用者 ID のように、値の種類が多いキーを選ぶ。</p>
-    <p>読み取りは、既定では結果整合性で、書いた直後には古い値が返ることがある。直前の書き込みを必ず読みたいときは、ConsistentRead を指定して強い整合性で読む。消費する容量は結果整合性の 2 倍になる。</p>
+    <p>読み取りは、既定では結果整合性で、書いた直後には古い値が返ることがある。直前の書き込みを必ず読みたいときは、ConsistentRead を指定して強い整合性で読む。指定できるのはテーブルと LSI の読み取りだけ。消費する容量は結果整合性の 2 倍になる。</p>
   
     <h4>主な機能</h4>
     <div class="table-wrap"><table>
       <thead><tr><th>機能</th><th>何ができるか</th><th>決まりごと</th></tr></thead>
       <tbody>
       <tr><th scope="row">Query と Scan</th><td>Query は同じパーティションキーの項目をまとめて読む。Scan はテーブル全体を読む</td><td>フィルターを付けても、Scan は読んだ分の容量を使う</td></tr>
-      <tr><th scope="row">トランザクション</th><td>複数の項目やテーブルの変更を、全部成功か全部失敗かのどちらかにする</td><td>同じアカウントとリージョンの中</td></tr>
-      <tr><th scope="row">グローバルテーブル</th><td>複数のリージョンに複製を置き、どこでも読み書きできる</td><td>整合性の方式を 2 つから選ぶ</td></tr>
+      <tr><th scope="row">トランザクション</th><td>複数の項目の読み取りや書き込みをまとめ、全部成功か全部失敗かのどちらかにする。項目は別々のテーブルにあってもよい</td><td>同じアカウントとリージョンの中</td></tr>
+      <tr><th scope="row">グローバルテーブル</th><td>複数のリージョンに複製（レプリカ）を置き、どのレプリカでも読み書きできる</td><td>整合性の方式を、結果整合性（MREC、既定）と強い整合性（MRSC）から選ぶ。MRSC はちょうど 3 つのリージョンで構成し、そのうち 1 つは読み書きできないウィットネスにもできる。MRSC では TTL、LSI、トランザクションを使えない</td></tr>
       <tr><th scope="row">TTL</th><td>期限を過ぎた項目を自動で消す</td><td>期限の直後ではなく、数日以内に消える</td></tr>
       <tr><th scope="row">ポイントインタイムリカバリ</th><td>1〜35 日の範囲で、秒の単位で指定した時点の状態を復元する</td><td>既定では無効。復元先は新しいテーブル</td></tr>
       <tr><th scope="row">ゼロ ETL・S3 へのエクスポート</th><td>Redshift、OpenSearch Service、S3 にデータを渡して、集計や検索に使う</td><td>S3 へのエクスポートには、ポイントインタイムリカバリを有効にしておく</td></tr>
@@ -648,7 +648,7 @@ textarea {
       <li>前もって決めていない条件での検索や集計は苦手。キーもインデックスも使えない条件では、Scan でテーブル全体を読むことになる。</li>
     </ul>
   
-    <p class="src"><a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html">What is Amazon DynamoDB?</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html">Core components</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.Partitions.html">Partitions and data distribution</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html">Read consistency</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html">Global secondary indexes</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html">Designing partition keys</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-query-scan.html">Best practices for querying and scanning</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-use-s3-too.html">Storing large items and attributes</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html">Capacity modes</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery_Howitworks.html">Point-in-time recovery</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/EncryptionAtRest.html">Encryption at rest</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html">Time to Live</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html">Global tables</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/network-isolation.html">Network isolation</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/rbac-cross-account-access.html">Cross-account access with resource-based policies</a>、<a href="https://aws.amazon.com/dynamodb/pricing/">Amazon DynamoDB pricing</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html">DynamoDB transactions</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport_Requesting.html">Requesting a table export</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html">What is Amazon DynamoDB?</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html">Core components</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.Partitions.html">Partitions and data distribution</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html">Read consistency</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html">Global secondary indexes</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html">Designing partition keys</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-query-scan.html">Best practices for querying and scanning</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-use-s3-too.html">Storing large items and attributes</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html">Capacity modes</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery_Howitworks.html">Point-in-time recovery</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/EncryptionAtRest.html">Encryption at rest</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrsc.html">Multi-Region strong consistency</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html">DynamoDB Streams</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html">Time to Live</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html">Global tables</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/network-isolation.html">Network isolation</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/rbac-cross-account-access.html">Cross-account access with resource-based policies</a>、<a href="https://aws.amazon.com/dynamodb/pricing/">Amazon DynamoDB pricing</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html">DynamoDB transactions</a>、<a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport_Requesting.html">Requesting a table export</a>（確認 2026-12-28）</p>
   </section>
 
   <section class="topic" id="t-3-4-dynamodb" data-skills="3.4.3" data-note="database-cost-options">
@@ -705,7 +705,7 @@ textarea {
         <p>決め手は「スケールインでカートが消える」「両方のリージョンで読み書き」「2 MB の画像」。状態をインスタンスの外の DynamoDB グローバルテーブルに出し、400 KB を超えるデータは S3 に置く。</p>
         <ul class="q-why">
           <li data-key="a">カートはインスタンスに残ったままなので、インスタンスが減れば消える。リージョンの間でも共有できない。</li>
-          <li data-key="b">キャッシュはリージョンごとに別で、カートがリージョンの間で共有されない。ノードベースの Memcached なら、複製もフェイルオーバーも無く、ノードを失えばカートも消える。</li>
+          <li data-key="b">リージョンごとに独立した Memcached を置く構成なので、カートがリージョンの間で共有されない。ノードベースの Memcached なら、複製もフェイルオーバーも無く、ノードを失えばカートも消える。</li>
           <li data-key="c">DynamoDB の 1 つの項目の上限は 400 KB で、2 MB の画像は入らない。</li>
           <li data-key="d">正解。どのインスタンスでも、どちらのリージョンでも、同じカートを扱える。既定の整合性のモード（MREC）では、同時の変更は最後の書き込みが残る。複製は非同期なので、リージョンの障害でも 1 件も失えないという要件なら、別の検討が要る。</li>
         </ul>

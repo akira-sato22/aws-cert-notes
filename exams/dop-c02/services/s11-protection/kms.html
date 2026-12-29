@@ -582,7 +582,7 @@ textarea {
   
     <h4>何のためのサービスか</h4>
     <p>データを暗号化しても、鍵を同じサーバーに置いていれば、侵入した相手はデータと鍵の両方を持ち出せる。では鍵を別の鍵で暗号化しておくとしても、最後には必ず、平文のまま守らなければならない鍵が 1 つ残る。その置き場所と、使える人の管理を、アプリケーションごとに作るのは難しい。</p>
-    <p>KMS はこの最後の鍵を引き受ける。鍵は HSM（鍵を保管し、暗号の計算をする専用の装置）の中で守られ、平文のまま KMS の外に出ることはない。鍵そのものを渡さず、「この鍵で復号してほしい」という API の依頼として使わせるので、依頼のたびに権限を確かめ、記録を残せる。</p>
+    <p>KMS はこの最後の鍵を引き受ける。鍵は HSM（鍵を保管し、暗号の計算をする専用の装置）の中で守られ、平文のまま KMS の外に出ることはない（非対称キーの公開鍵は除く）。鍵そのものを渡さず、「この鍵で復号してほしい」という API の依頼として使わせるので、依頼のたびに権限を確かめ、記録を残せる。</p>
   
     <h4>部品と用語</h4>
     <div class="table-wrap"><table>
@@ -633,8 +633,8 @@ textarea {
       <tr><th scope="row">署名と検証</th><td>非対称キー（公開鍵と秘密鍵の組）で文書などに署名する。公開鍵は KMS の外に取り出せる</td></tr>
       <tr><th scope="row">HMAC</th><td>共有の秘密鍵で、メッセージが改ざんされていないことを確かめる値を作り、検証する</td></tr>
       <tr><th scope="row">ローテーション</th><td>鍵の中身を新しくする。古い中身も残るので、以前のデータも復号できる。KMS が中身を作った対称暗号化キーなら、カスタマーマネージドキーは有効にすると自動で行い、AWS マネージドキーは KMS が毎年行う。非対称キーなどは、新しいキーを作って切り替える</td></tr>
-      <tr><th scope="row">マルチリージョンキー</th><td>別のリージョンに、同じキー ID と中身を持つキーを置く。クライアント側で暗号化したデータなら、復旧先のリージョンでも、再暗号化せずに復号できる。キーポリシーなどの権限は、リージョンごとに設定する</td></tr>
-      <tr><th scope="row">別アカウントでの利用</th><td>キーポリシーと、相手のアカウントの IAM ポリシーの両方で許可する。共有には AWS RAM も使える</td></tr>
+      <tr><th scope="row">マルチリージョンキー</th><td>別のリージョンに、同じキー ID と中身を持つキーを置く。クライアント側で暗号化したデータなら、復旧先のリージョンでも、再暗号化せずに復号できる（AWS Encryption SDK では、マルチリージョンキーに対応したキーリングを使う）。キーポリシーなどの権限は、リージョンごとに設定する</td></tr>
+      <tr><th scope="row">別アカウントでの利用</th><td>キーを持つ側はキーポリシーに書くか AWS RAM で共有して許可し、使う側のアカウントは IAM ポリシーで許可する。両方の側の許可が要る</td></tr>
       <tr><th scope="row">鍵の置き場所の選択</th><td>自分で用意した鍵をインポートできる。カスタムキーストアは 2 種類ある。CloudHSM キーストアでは自分のクラスターの HSM が暗号の計算を行い、外部キーストアでは KMS が暗号化したものを AWS の外の鍵管理のシステムがさらに暗号化する</td></tr>
       </tbody>
     </table></div>
@@ -646,7 +646,7 @@ textarea {
       <tr><th scope="row">単位</th><td>キーもキーポリシーもリージョンごと。別のリージョンのキーは、そのままでは使えない</td></tr>
       <tr><th scope="row">既定</th><td>何も指定しないときにどの鍵で暗号化されるかは、サービスごとに違う。使った記録を見たいなら AWS マネージドキーでも足りる。使える人を自分で決めたいなら、カスタマーマネージドキーを選ぶ</td></tr>
       <tr><th scope="row">監査</th><td>カスタマーマネージドキーと AWS マネージドキーの使用は、CloudTrail に残る。暗号化コンテキストも平文で残るので、秘密の値は入れない</td></tr>
-      <tr><th scope="row">削除</th><td>消せるのはカスタマーマネージドキーだけ。7〜30 日（既定 30 日）の待機期間は、取り消せるが、キーは使えない。終わると、関連するマルチリージョンキーが残っているような場合を除き、データは読めなくなる。迷うなら無効化にとどめる</td></tr>
+      <tr><th scope="row">削除</th><td>消せるのはカスタマーマネージドキーだけ。7〜30 日（既定 30 日）の待機期間は、取り消せるが、キーは使えない。終わると、関連するマルチリージョンキーが残っているような場合を除き、データは読めなくなる。マルチリージョンのプライマリキーの待機期間は、レプリカキーがすべて削除されてから始まる。迷うなら無効化にとどめる</td></tr>
       <tr><th scope="row">性能</th><td>1 秒あたりのリクエスト数に上限がある。データキーを何度も作るアプリケーションでは、AWS Encryption SDK でデータキーをキャッシュすると、呼び出しが減る</td></tr>
       <tr><th scope="row">料金の考え方</th><td>カスタマーマネージドキーの数に応じた月額と、API のリクエスト数。キーをローテーションすると、1 回目と 2 回目の分だけ月額が増える。AWS マネージドキーと AWS 所有のキーに月額は無い</td></tr>
       </tbody>
@@ -659,7 +659,7 @@ textarea {
       <li>データベースのパスワードのような値の保管と更新はしない。それは Secrets Manager の仕事で、KMS はその暗号化を受け持つ。</li>
     </ul>
   
-    <p class="src"><a href="https://docs.aws.amazon.com/kms/latest/developerguide/overview.html">AWS Key Management Service</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html">AWS KMS keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/kms-cryptography.html">AWS KMS cryptography essentials</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/data-keys.html">Data keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html">Key policies in AWS KMS</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html">Default key policy</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html">Allowing users in other accounts to use a KMS key</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html">Encryption context</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html">Request quotas</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/service-integration.html">Using AWS KMS encryption with AWS services</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html">Delete an AWS KMS key</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html">Multi-Region keys in AWS KMS</a>、<a href="https://aws.amazon.com/kms/pricing/">AWS KMS pricing</a>、<a href="https://aws.amazon.com/kms/faqs/">AWS KMS FAQs</a>、<a href="https://docs.aws.amazon.com/kms/latest/APIReference/API_Encrypt.html">Encrypt</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html">Rotate AWS KMS keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html">AWS CloudHSM key stores</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html">External key stores</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-sharing-ram.html">Sharing KMS keys with AWS RAM</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/grants.html">Grants in AWS KMS</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/kms/latest/developerguide/overview.html">AWS Key Management Service</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html">AWS KMS keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/kms-cryptography.html">AWS KMS cryptography essentials</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/data-keys.html">Data keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html">Key policies in AWS KMS</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html">Default key policy</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html">Allowing users in other accounts to use a KMS key</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html">Encryption context</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html">Request quotas</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/service-integration.html">Using AWS KMS encryption with AWS services</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html">Delete an AWS KMS key</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html">Multi-Region keys in AWS KMS</a>、<a href="https://aws.amazon.com/kms/pricing/">AWS KMS pricing</a>、<a href="https://aws.amazon.com/kms/faqs/">AWS KMS FAQs</a>、<a href="https://docs.aws.amazon.com/kms/latest/APIReference/API_Encrypt.html">Encrypt</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html">Rotate AWS KMS keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html">AWS CloudHSM key stores</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/keystore-external.html">External key stores</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-sharing-ram.html">Sharing KMS keys with AWS RAM</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/grants.html">Grants in AWS KMS</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/encryption-sdk/latest/developer-guide/configure.html">Configuring the AWS Encryption SDK</a>（確認 2026-12-29）</p>
   </section>
 
   <section class="topic" id="t-6-2-kms" data-skills="6.2.4" data-note="kms-basics">
@@ -679,7 +679,7 @@ textarea {
     <p>KMS では、サービスがデータキーでデータを暗号化し、そのデータキーを KMS キーで暗号化する。大きなデータを KMS に送るわけではない。</p>
     <p>別のアカウントのパイプラインに暗号化したアーティファクトを渡すときは、キーポリシーと、使う側のアカウントの IAM ポリシーの両方で許可する。AWS マネージドキーのキーポリシーは変えられないので、アカウントをまたぐならカスタマーマネージドキーにする。</p>
     <p>カスタマーマネージドキーの自動ローテーションは任意で、有効にすると既定で毎年新しくなる。キー ID も ARN も変わらないので、アプリケーションの変更は要らない。非対称キー、HMAC キー、カスタムキーストアのキーは対象外で、新しいキーを作って切り替える。キーマテリアルをインポートしたキーも自動では新しくならない。</p>
-    <div class="trap"><p>KMS キーを削除すると、そのキーで暗号化したデータは復号できない。削除には 7〜30 日の待機期間がある。使っていないか確かめる段階では無効化にとどめる。</p></div>
+    <div class="trap"><p>KMS キーを削除すると、そのキーで暗号化したデータは、関連するマルチリージョンキーが残っている場合などを除いて復号できない。削除には 7〜30 日の待機期間がある。使っていないか確かめる段階では無効化にとどめる。</p></div>
     <p class="src"><a href="https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html">AWS KMS keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/kms-cryptography.html">AWS KMS cryptography essentials</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html">Key policies in AWS KMS</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html">Allowing users in other accounts to use a KMS key</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html">Delete an AWS KMS key</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html">Rotate AWS KMS keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/keystore-cloudhsm.html">AWS CloudHSM key stores</a>、<a href="https://docs.aws.amazon.com/cloudhsm/latest/userguide/introduction.html">What is AWS CloudHSM?</a>、<a href="https://docs.aws.amazon.com/cloudhsm/latest/userguide/manage-hsm-users.html">HSM users</a>、<a href="https://aws.amazon.com/cloudhsm/faqs/">AWS CloudHSM FAQs</a>（確認 2026-12-28）</p>
     <p class="origin"><a href="../../domains/d6-security-compliance/task-6-2.html#t-6-2-kms">分野 6 のページで見る</a></p>
   </section>
@@ -690,7 +690,7 @@ textarea {
     <article class="q" id="q-6-2-07" data-answer="a,e" data-skills="6.2.4">
       <p class="q-stem">ツール用アカウントの CodePipeline が、S3 のアーティファクトバケットを SSE-KMS で暗号化している。キーは AWS マネージドキー（<code>aws/s3</code>）。本番アカウントのデプロイ用ロールがアーティファクトを読むと、KMS の AccessDenied になる。バケットポリシーでは本番アカウントのロールに読み取りを許可してある。どの変更が必要か。2 つ選べ。</p>
       <ol class="q-choices">
-        <li data-key="a">カスタマーマネージドキーに切り替え、キーポリシーで本番アカウントのロールに復号を許可する。</li>
+        <li data-key="a">カスタマーマネージドキーに切り替えてアーティファクトを作り直し、キーポリシーで、パイプラインのサービスロールに使用を、本番アカウントのロールに復号を許可する。</li>
         <li data-key="b">AWS マネージドキーのキーポリシーに、本番アカウントのロールの ARN を足す。</li>
         <li data-key="c">バケットポリシーに <code>kms:Decrypt</code> を足し、キーの使用も S3 の側で許可する。</li>
         <li data-key="d">本番アカウントで同じ <code>aws/s3</code> のキーを有効にし、そのキーで復号させる。</li>
@@ -699,13 +699,13 @@ textarea {
       <div class="q-explain">
         <p>アカウントをまたいで KMS キーを使うには、キーポリシーと使う側の IAM ポリシーの両方の許可が要る。AWS マネージドキーのキーポリシーは変えられない。</p>
         <ul class="q-why">
-          <li data-key="a">正しい。別のアカウントに使わせるには、キーポリシーを変えられるカスタマーマネージドキーが要る。</li>
+          <li data-key="a">正しい。別のアカウントに使わせるには、キーポリシーを変えられるカスタマーマネージドキーが要る。暗号化の設定を変えても、すでにあるオブジェクトは元のキーのままなので、作り直す。</li>
           <li data-key="b">AWS マネージドキーのキーポリシーは利用者が変えられない。</li>
           <li data-key="c">KMS キーの使用を決めるのは、キーポリシーと IAM ポリシーなど。バケットポリシーでは許可できない。</li>
           <li data-key="d">AWS マネージドキーはアカウントごとに別のキー。別のアカウントで暗号化したデータは復号できない。</li>
           <li data-key="e">正しい。アカウントをまたぐときは、使う側の IAM ポリシーの許可も要る。</li>
         </ul>
-        <p class="src"><a href="https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html">AWS KMS keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html">Key policies in AWS KMS</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html">Allowing users in other accounts to use a KMS key</a>（確認 2026-12-28）</p>
+        <p class="src"><a href="https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html">AWS KMS keys</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policies.html">Key policies in AWS KMS</a>、<a href="https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html">Allowing users in other accounts to use a KMS key</a>、<a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingEncryption.html">Protecting data with encryption</a>（確認 2026-12-28）</p>
       </div>
     </article>
   </section>

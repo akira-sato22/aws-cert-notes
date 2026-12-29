@@ -605,7 +605,7 @@ textarea {
       <thead><tr><th>種類</th><th>外へのルート</th><th>置くものの例</th></tr></thead>
       <tbody>
       <tr><th scope="row">パブリックサブネット</th><td>インターネットゲートウェイへの直接のルートがある</td><td>インターネットから受けるロードバランサー、NAT ゲートウェイ</td></tr>
-      <tr><th scope="row">プライベートサブネット</th><td>インターネットゲートウェイへの直接のルートが無い。IPv4 でインターネットへ出るなら、NAT ゲートウェイを通す</td><td>アプリケーションのサーバー</td></tr>
+      <tr><th scope="row">プライベートサブネット</th><td>インターネットゲートウェイへの直接のルートが無い。IPv4 でインターネットへ出るなら、NAT ゲートウェイなどの NAT を通す</td><td>アプリケーションのサーバー</td></tr>
       <tr><th scope="row">分離されたサブネット</th><td>VPC の外へのルートが一切無い</td><td>VPC の中からだけ使うデータベース</td></tr>
       </tbody>
     </table></div>
@@ -666,8 +666,8 @@ textarea {
       <tbody>
       <tr><th scope="row">単位</th><td>VPC はリージョン、サブネットはアベイラビリティーゾーンの単位。止まらないようにするには、複数のゾーンにサブネットを作って分ける</td></tr>
       <tr><th scope="row">CIDR は後から変えにくい</th><td>いまある範囲の大きさは変えられない（別の範囲の追加はできる）。ほかの VPC や拠点とつなぐときのために、重ならない範囲を先に割り当てておく</td></tr>
-      <tr><th scope="row">既定の動き</th><td>新しいセキュリティグループには、受信を許可するルールが無く、送信はすべて許可されている。こちらから始めた通信への応答はルールが無くても通る。既定のネットワーク ACL は両方向ともすべて通す</td></tr>
-      <tr><th scope="row">NAT ゲートウェイの可用性</th><td>ゾーン単位のものは、ゾーンごとに 1 つ作る。1 つを共有すると、そのゾーンの障害で全体が外へ出られなくなる。リージョナル NAT ゲートウェイなら、この設計が要らない</td></tr>
+      <tr><th scope="row">既定の動き</th><td>新しいセキュリティグループには、受信を許可するルールが無く、送信はすべて許可されている。セキュリティグループでは、こちらから始めた通信への応答は、受信のルールが無くても通る。既定のネットワーク ACL は両方向ともすべて通す</td></tr>
+      <tr><th scope="row">NAT ゲートウェイの可用性</th><td>ゾーン単位のものは、ゾーンごとに 1 つ作り、各サブネットのルートを同じゾーンのものに向ける。1 つを共有すると、そのゾーンの障害で全体が外へ出られなくなる。リージョナル NAT ゲートウェイなら、この設計が要らない</td></tr>
       <tr><th scope="row">料金の考え方</th><td>VPC、サブネット、ルートテーブル、インターネットゲートウェイ自体に料金は無い。NAT ゲートウェイは用意した時間と処理したデータ量、パブリック IPv4 アドレスは持っている時間でかかる（どのリソースにも付けていない間も同じ）</td></tr>
       </tbody>
     </table></div>
@@ -688,7 +688,7 @@ textarea {
   
     <h4>何のためのサービスか</h4>
     <p>部門ごとにアカウントを持つ会社で、VPC を作るたびに空いている範囲を表計算ソフトで探しているとする。記入を忘れた VPC や、確かめずに 10.0.0.0/16 で作った VPC が混ざる。困るのは、あとで VPC どうしをつなぐとき。範囲が重なっていると、VPC ピアリングはできず、Transit Gateway でもそのままでは行き先を決められない。</p>
-    <p>IPAM はこの表を AWS の中のしくみに置き換える。使ってよい範囲を登録しておくと、VPC を作るときに空いている範囲が自動で割り当てられる。IPAM を通さずに作られた VPC も見つけて、重なりを知らせる。</p>
+    <p>IPAM はこの表を AWS の中のしくみに置き換える。使ってよい範囲をプールとして登録しておく。VPC を作るときにプールを選べば、空いている範囲が自動で割り当てられる。IPAM を通さずに作られた VPC も見つけて、重なりを知らせる。</p>
   
     <h4>部品と用語</h4>
     <div class="table-wrap"><table>
@@ -749,12 +749,12 @@ textarea {
   
     <h4>できないこと</h4>
     <ul>
-      <li>すでにある重なりは直さない。重なったままつなぐなら、NAT や AWS PrivateLink を使う。</li>
+      <li>すでにある重なりは直さない。重なったまま相手のサービス 1 つを使うだけなら、AWS PrivateLink で足りる。VPC どうしをつなぐなら、重ならない CIDR を両方に足し、プライベート NAT ゲートウェイとロードバランサーでアドレスを変換する。</li>
       <li>通信を通すか止めるかは決めない。それはルートテーブルやセキュリティグループの担当。</li>
-      <li>サブネットの分け方は決めてくれない。サブネットに CIDR を割り当てることはできるが、ゾーンや用途でどう分けるかは自分で考える。</li>
+      <li>サブネットの分け方は決めてくれない。VPC の CIDR をもとにしたプールを作れば、サブネットに CIDR を割り当てることはできるが、ゾーンや用途でどう分けるかは自分で考える。</li>
     </ul>
   
-    <p class="src"><a href="https://docs.aws.amazon.com/vpc/latest/ipam/what-it-is-ipam.html">What is IPAM?</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/how-it-works-ipam.html">How IPAM works</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/create-ipam.html">Create an IPAM</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/create-top-ipam.html">Create a top-level IPv4 pool</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/monitor-cidr-compliance-ipam.html">Monitor CIDR usage by resource</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/view-history-cidr-ipam.html">View IP address history</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/enable-integ-ipam.html">Integrate IPAM with accounts in an AWS Organization</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/scp-ipam.html">Enforce IPAM use for VPC creation with SCPs</a>、<a href="https://aws.amazon.com/vpc/pricing/">Amazon VPC pricing</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/add-scope-ipam.html">Create additional scopes</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/tutorials-subnet-planning.html">Plan VPC IP address space for subnet IP allocations</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/vpc/latest/ipam/what-it-is-ipam.html">What is IPAM?</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/how-it-works-ipam.html">How IPAM works</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/create-ipam.html">Create an IPAM</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/create-top-ipam.html">Create a top-level IPv4 pool</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/monitor-cidr-compliance-ipam.html">Monitor CIDR usage by resource</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/view-history-cidr-ipam.html">View IP address history</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/enable-integ-ipam.html">Integrate IPAM with accounts in an AWS Organization</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/scp-ipam.html">Enforce IPAM use for VPC creation with SCPs</a>、<a href="https://aws.amazon.com/vpc/pricing/">Amazon VPC pricing</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/add-scope-ipam.html">Create additional scopes</a>、<a href="https://docs.aws.amazon.com/vpc/latest/ipam/tutorials-subnet-planning.html">Plan VPC IP address space for subnet IP allocations</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/private-nat-gateway.html">Private NAT gateway</a>（確認 2026-12-27）</p>
   </section>
 
   <section class="topic" id="t-1-4-ipam-subnets" data-skills="1.4.2" data-note="vpc-ipam-subnet-design">
