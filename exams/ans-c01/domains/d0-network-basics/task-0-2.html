@@ -1,0 +1,1342 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タスク 0.2: 通信が成り立つしくみを知る | AWS 認定 学習ノート</title>
+<style>
+/* 学習ページ共通のスタイル。ページごとの <style> は書かず、ここを直す。 */
+:root {
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #5c6670;
+  --line: #dcd9d1;
+  --accent: #b4540a;
+  --accent-soft: #fdf1e3;
+  --ok: #1a7f4b;
+  --ok-soft: #e6f5ec;
+  --ng: #b3261e;
+  --ng-soft: #fbe9e7;
+  --ask: #6f42c1;
+  --ask-soft: #f1ebfb;
+  --code: #f1efe9;
+  --stripe: #f7f5f0;
+}
+/* 暗い配色。既定は OS の設定に従い、ページ右上のボタンで選んだときはそれを優先する（html の data-theme） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181b;
+    --surface: #1f2226;
+    --text: #e6e3dc;
+    --muted: #a0a8b0;
+    --line: #383c42;
+    --accent: #f0a04b;
+    --accent-soft: #33291c;
+    --ok: #5fc98f;
+    --ok-soft: #1c3327;
+    --ng: #f28b82;
+    --ng-soft: #3a2220;
+    --ask: #b79cf0;
+    --ask-soft: #2b2440;
+    --code: #2a2d32;
+    --stripe: #24272b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181b;
+  --surface: #1f2226;
+  --text: #e6e3dc;
+  --muted: #a0a8b0;
+  --line: #383c42;
+  --accent: #f0a04b;
+  --accent-soft: #33291c;
+  --ok: #5fc98f;
+  --ok-soft: #1c3327;
+  --ng: #f28b82;
+  --ng-soft: #3a2220;
+  --ask: #b79cf0;
+  --ask-soft: #2b2440;
+  --code: #2a2d32;
+  --stripe: #24272b;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.85;
+  font-size: 16px;
+}
+a { color: var(--accent); }
+code {
+  background: var(--code);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+}
+pre {
+  margin: 14px 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 80px; }
+@media (min-width: 1180px) {
+  body:not([data-kind]) .wrap {
+    max-width: 1240px;
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  body:not([data-kind]) .page-head { grid-column: 1 / -1; }
+  body:not([data-kind]) #toc {
+    grid-column: 1;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    margin: 24px 0 0;
+    font-size: 0.85rem;
+  }
+  body:not([data-kind]) main, body:not([data-kind]) #feedback-panel { grid-column: 2; }
+}
+
+/* 見出し部 */
+.page-head { position: relative; padding: 36px 0 20px; border-bottom: 1px solid var(--line); }
+.theme-toggle { position: absolute; top: 14px; right: 0; display: flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.theme-toggle button { border: 0; border-radius: 0; padding: 3px 12px; font-size: 0.78rem; background: transparent; color: var(--muted); }
+.theme-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.crumb { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.page-head h1 { margin: 0; font-size: 1.7rem; line-height: 1.4; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+.lead { margin: 14px 0 0; }
+
+/* 進み具合 */
+#progress { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 14px;
+  font-size: 0.85rem;
+}
+.pill b { font-variant-numeric: tabular-nums; }
+.pill.ask { border-color: var(--ask); color: var(--ask); }
+
+/* 目次 */
+#toc {
+  margin: 24px 0;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+#toc ol { margin: 0; padding-left: 1.3em; }
+#toc ol ol { color: var(--muted); }
+#toc a { text-decoration: none; }
+#toc a:hover { text-decoration: underline; }
+#toc .mark { margin-left: 6px; font-size: 0.8em; }
+
+/* タスクとトピック */
+.task { margin-top: 48px; }
+.task > h2 {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 5px solid var(--accent);
+}
+.task-en { margin: 6px 0 0 17px; color: var(--muted); font-size: 0.85rem; }
+.skills { margin: 12px 0 0; padding: 10px 16px 10px 34px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.85rem; color: var(--muted); }
+.skills li.uncovered::after { content: "　未作成"; color: var(--ng); font-size: 0.85em; }
+.skills li.partial::after { content: "　一部のみ"; color: var(--accent); font-size: 0.85em; }
+.topic {
+  margin-top: 26px;
+  padding: 20px 22px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.topic > h3 { margin: 0 0 6px; font-size: 1.15rem; line-height: 1.5; }
+.topic > h4 { margin: 26px 0 6px; font-size: 1rem; line-height: 1.5; color: var(--accent); }
+.guide { border-top: 5px solid var(--accent); }
+.topic.is-ok { border-left: 5px solid var(--ok); }
+.topic.is-unclear { border-left: 5px solid var(--ask); }
+.tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--code);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.point, .trap, .added {
+  margin: 14px 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.point { background: var(--accent-soft); }
+.point::before { content: "見分け方　"; font-weight: 700; color: var(--accent); }
+.trap { background: var(--ng-soft); }
+.trap::before { content: "落とし穴　"; font-weight: 700; color: var(--ng); }
+.added { background: var(--ask-soft); }
+.added::before { content: "補足（つまずきから追加）　"; font-weight: 700; color: var(--ask); }
+.point > :first-child, .trap > :first-child, .added > :first-child { display: inline; }
+/* 表: 見出し行を色で分け、行を 1 本おきに薄く塗る。行の見出し（th[scope=row]）は太字 */
+.table-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.65; }
+th, td { padding: 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tr:last-child > th, tr:last-child > td { border-bottom: 0; }
+thead th { background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+tbody th { font-weight: 700; min-width: 9em; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+td.c, th.c { text-align: center; }
+.with-ico { display: inline-flex; align-items: center; gap: 8px; }
+.yes, .no, .cond {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.yes { background: var(--ok-soft); color: var(--ok); }
+.yes::before { content: "○ "; }
+.no { background: var(--ng-soft); color: var(--ng); }
+.no::before { content: "× "; }
+.cond { background: var(--code); color: var(--muted); }
+
+/* アイコン */
+.ico { width: 22px; height: 22px; border-radius: 4px; vertical-align: -5px; flex: none; }
+h3 .ico { width: 26px; height: 26px; margin-right: 8px; vertical-align: -6px; }
+
+/* ひとことで */
+.gist {
+  margin: 10px 0 14px;
+  padding: 10px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--stripe);
+  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+}
+
+/* サービスカード */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 16px 0; }
+.card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.card-head { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1.4; }
+.card-head img { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.card dl { margin: 10px 0 0; font-size: 0.88rem; }
+.card dt { color: var(--muted); font-size: 0.75rem; font-weight: 700; margin-top: 8px; }
+.card dd { margin: 0; }
+.card .key { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+
+/* 図の枠 */
+figure.diagram {
+  margin: 18px 0;
+  padding: 18px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+figure.diagram figcaption { margin-top: 12px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+/* 構成図・流れ図: 左から右へ、ノードと矢印を並べる */
+.arch { display: flex; align-items: center; justify-content: safe center; overflow-x: auto; padding: 10px 0 4px; }
+.arch .group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 8px 8px;
+  border: 1.5px dashed var(--muted);
+  border-radius: 12px;
+  min-width: 150px;
+}
+.arch .group-label {
+  position: absolute;
+  top: -0.75em;
+  left: 12px;
+  padding: 0 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.arch .stack { display: flex; flex-direction: column; gap: 14px; }
+.node {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  min-width: 140px;
+}
+.node img { grid-row: span 2; width: 40px; height: 40px; border-radius: 6px; }
+.node b { align-self: end; white-space: nowrap; }
+.node:not(:has(small)) b { align-self: center; grid-row: span 2; }
+.arch > .node, .arch .group, .arch .stack { flex: 0 1 auto; min-width: min-content; }
+.node small { grid-column: 2; align-self: start; color: var(--muted); font-size: 0.78rem; max-width: 19em; }
+.arch .node { padding: 8px 10px; column-gap: 8px; }
+.arch .node img { width: 36px; height: 36px; }
+.node.plain { display: block; text-align: center; }
+.node.plain small { display: block; }
+.node.main { border: 2px solid var(--accent); }
+.arch .link {
+  position: relative;
+  flex: none;
+  min-width: 56px;
+  padding: 0 4px;
+  white-space: nowrap;
+  align-self: center;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.arch .link::before { content: ""; position: absolute; left: 8px; right: 14px; top: 50%; height: 2px; background: var(--muted); }
+.arch .link::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 5px);
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.arch .link span { position: relative; top: -6px; padding: 0 4px; }
+.arch .link.no { color: var(--ng); }
+.arch .link.no::before { background: repeating-linear-gradient(90deg, var(--ng) 0 6px, transparent 6px 11px); }
+.arch .link.no::after { border-left-color: var(--ng); }
+@media (max-width: 720px) {
+  .arch { flex-direction: column; }
+  .arch .link { flex-basis: 48px; width: 100%; align-items: center; }
+  .arch .link::before { left: 50%; right: auto; top: 4px; bottom: 12px; width: 2px; height: auto; }
+  .arch .link::after {
+    right: auto; left: calc(50% - 5px); top: auto; bottom: 2px;
+    border: 0; border-top: 9px solid var(--muted); border-left: 6px solid transparent; border-right: 6px solid transparent;
+  }
+  .arch .link span { top: 0; left: 44px; }
+}
+
+/* シーケンス図: ol.seq を study.js が描く。スクリプトが動かないときは番号つきの一覧として読める */
+.seq-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(120px, 1fr));
+  row-gap: 14px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+}
+.seq-actor {
+  justify-self: center;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.seq-actor img { width: 36px; height: 36px; border-radius: 6px; }
+.seq-life { justify-self: center; width: 0; border-left: 2px dashed var(--line); }
+.seq-msg { z-index: 1; display: flex; flex-direction: column; margin-inline: calc(100% / (2 * var(--span))); }
+.seq-label { align-self: center; padding: 0 8px 3px; background: var(--bg); font-size: 0.82rem; line-height: 1.45; text-align: center; }
+.seq-no {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5em;
+  text-align: center;
+}
+.seq-line { position: relative; height: 2px; background: var(--muted); }
+.seq-line::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.seq-msg.rtl .seq-line::after { right: auto; left: -1px; border-left: 0; border-right: 9px solid var(--muted); }
+.seq-msg.reply .seq-line { height: 0; background: none; border-top: 2px dashed var(--muted); }
+.seq-msg.fail .seq-line { background: var(--ng); }
+.seq-msg.fail .seq-line::after { border-left-color: var(--ng); }
+.seq-msg.fail .seq-label { color: var(--ng); font-weight: 700; }
+.seq-self {
+  z-index: 1;
+  justify-self: center;
+  max-width: 240px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+ol.seq { font-size: 0.9rem; }
+
+/* 切り分けの手順 */
+.checks { list-style: none; counter-reset: check; margin: 16px 0; padding: 0; }
+.checks > li {
+  counter-increment: check;
+  position: relative;
+  margin: 0 0 10px;
+  padding: 10px 14px 10px 52px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+.checks > li::before {
+  content: counter(check);
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+.checks .then { display: block; margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
+.checks .then::before { content: "→ "; color: var(--accent); font-weight: 700; }
+
+/* 分野の地図 */
+.overview { margin-top: 28px; }
+.overview > h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.map .group { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.map .group-label { display: block; margin-bottom: 8px; color: var(--accent); font-size: 0.82rem; font-weight: 700; }
+.map ul { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.map li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.map li img { width: 28px; height: 28px; border-radius: 5px; flex: none; }
+.src { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+.src::before { content: "出典　"; font-weight: 700; }
+
+/* 問題 */
+.quiz { margin-top: 30px; }
+.quiz > h3 { font-size: 1.1rem; margin: 0 0 4px; }
+.q {
+  margin-top: 16px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-no { font-weight: 700; color: var(--accent); margin-right: 8px; }
+.q-kind { font-size: 0.8rem; color: var(--muted); }
+.q-stem { margin: 6px 0 10px; }
+.q-choices { list-style: upper-alpha; padding-left: 1.6em; margin: 0; }
+.q-choices li { margin: 6px 0; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; }
+.js .q-choices li { cursor: pointer; border-color: var(--line); }
+.js .q-choices li:hover { border-color: var(--accent); }
+.js .q-choices li.picked { border-color: var(--accent); background: var(--accent-soft); }
+.js .q.answered .q-choices li { cursor: default; }
+.js .q.answered .q-choices li.right { border-color: var(--ok); background: var(--ok-soft); }
+.js .q.answered .q-choices li.picked:not(.right) { border-color: var(--ng); background: var(--ng-soft); }
+.js .q:not(.answered) .q-explain { display: none; }
+.q-explain { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 0.95rem; }
+.q-why { padding-left: 1.6em; list-style: upper-alpha; }
+.q-result { font-weight: 700; margin: 12px 0 0; }
+.q-result.ok { color: var(--ok); }
+.q-result.ng { color: var(--ng); }
+
+/* 操作 */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.on-ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+button.on-ask { background: var(--ask-soft); border-color: var(--ask); color: var(--ask); }
+button:disabled { opacity: 0.5; cursor: default; }
+textarea {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+/* つまずきの書き出し */
+#feedback-panel {
+  margin-top: 56px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 2px solid var(--ask);
+  border-radius: 12px;
+}
+#feedback-panel h2 { margin: 0 0 6px; font-size: 1.15rem; }
+#feedback-panel ul { padding-left: 1.3em; font-size: 0.92rem; }
+#feedback-panel .hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+.toast { color: var(--ok); font-size: 0.85rem; }
+
+/* 試験のトップページ */
+.domain-list { list-style: none; padding: 0; margin: 24px 0; }
+.domain-list li {
+  margin-top: 12px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.domain-list .name { font-weight: 700; font-size: 1.05rem; }
+.domain-list .weight { color: var(--muted); font-size: 0.85rem; margin-left: 8px; }
+.domain-list .todo { color: var(--muted); font-size: 0.85rem; }
+.domain-list .prog { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  #toc, .bar, textarea, #feedback-panel, #progress, .theme-toggle { display: none !important; }
+  .js .q:not(.answered) .q-explain { display: block; }
+  .q, figure.diagram, .table-wrap, .card { break-inside: avoid; }
+}
+
+/* ---------- サービス別のページ（scripts/build_services.py が作る） ---------- */
+.task > h2 .ico { margin-right: 8px; }
+.origin { margin: 10px 0 0; font-size: 0.82rem; }
+.see { margin: 28px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 0.88rem; }
+.see p { margin: 0 0 4px; font-weight: 700; }
+.see ul { margin: 0; padding-left: 1.3em; }
+.svc-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 0.88rem; }
+.svc-links a { display: inline-flex; align-items: center; gap: 6px; }
+.svc-links img { width: 22px; height: 22px; border-radius: 4px; flex: none; }
+</style>
+</head>
+<body data-exam="ans-c01" data-page="d0-network-basics-task-0-2">
+<div class="wrap">
+<header class="page-head">
+<p class="crumb"><a href="../../../../index.html">学習ノート</a> / <a href="../../index.html">ANS-C01</a> / <a href="../d0-network-basics.html">分野 0: ネットワークの基礎</a></p>
+<h1>タスク 0.2: 通信が成り立つしくみを知る</h1>
+<div id="progress"></div>
+</header>
+<nav id="toc" aria-label="目次"></nav>
+<main>
+<section class="task" id="task-0-2" data-task="0.2">
+  <h2>出題範囲・解説・確認問題</h2>
+  <p class="task-en">この教材で足したタスク</p>
+  <ul class="skills">
+    <li data-skill="0.2.1">0.2.1 TCP・UDP・ICMP とポート番号、ステートフルとステートレス</li>
+    <li data-skill="0.2.2">0.2.2 DNS の名前解決の流れ</li>
+    <li data-skill="0.2.3">0.2.3 TLS と証明書の役割</li>
+    <li data-skill="0.2.4">0.2.4 MTU と断片化</li>
+  </ul>
+
+  <section class="topic" id="t-0-2-tcp-udp-ports" data-skills="0.2.1" data-note="ans0-tcp-udp-stateful">
+    <h3>TCP は届いたかを確かめ、UDP は確かめずに送る</h3>
+    <p><span class="tag">0.2.1</span></p>
+    <p class="gist">どちらもポート番号で「どのアプリケーションあてか」を見分ける。ICMP はアプリケーションのデータを運ばず、ネットワークの状態を知らせる。</p>
+    <p>IP アドレスで相手の機器までは届く。しかし、1 台の機器ではいくつものアプリケーションが動いている。どれに渡すかを決めるのがポート番号で、0〜65535 の数。TCP と UDP のヘッダーに、送信元ポートと宛先ポートの両方が入る。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>観点</th><th>TCP</th><th>UDP</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">接続</th><td>はじめに接続を作る</td><td>作らず、いきなり送る</td></tr>
+      <tr><th scope="row">届いたかの確認</th><td>ACK（受け取ったという返事）で確かめ、来なければ再送する</td><td>しない</td></tr>
+      <tr><th scope="row">順番</th><td>番号を付けて並べ直す</td><td>保証しない</td></tr>
+      <tr><th scope="row">ヘッダー</th><td>20 バイト</td><td>8 バイト</td></tr>
+      <tr><th scope="row">使いどころ</th><td>ウェブ、SSH</td><td>DNS、時刻合わせ（NTP）、動画や音声の配信</td></tr>
+      </tbody>
+    </table></div>
+    <p>宛先ポートはサービスごとに決まった番号を使う。SSH は 22、DNS は 53、HTTP は 80、HTTPS は 443。</p>
+    <p>送信元ポートは、クライアントの OS が接続のたびに選ぶ。これを<b>エフェメラルポート</b>（一時的なポート）という。サーバーの応答はこのポートあてに戻ってくる。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>接続を始める側</th><th>エフェメラルポートの範囲</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">多くの Linux（Amazon Linux を含む）</th><td>32768〜61000</td></tr>
+      <tr><th scope="row">Windows Server 2008 以降</th><td>49152〜65535</td></tr>
+      <tr><th scope="row">NAT ゲートウェイ、Elastic Load Balancing、Lambda</th><td>1024〜65535</td></tr>
+      </tbody>
+    </table></div>
+    <p>通信を見分けるときは、送信元の IP アドレスとポート、宛先の IP アドレスとポート、プロトコルの 5 つの組を使う。5 つがすべて同じパケットを、1 つのフロー（通信の流れ）として扱う。</p>
+    <p>ICMP は、「届かない」「大きすぎる」といった状態を知らせるプロトコル。ping も ICMP を使う。ポート番号は無い。</p>
+    <p>AWS で出会う場所は、セキュリティグループとネットワーク ACL のルール、Network Load Balancer のリスナー、VPC フローログ。</p>
+    <div class="trap"><p>「ポート 443 を許可する」というルールだけでは、ping は通らない。ping は ICMP で、TCP のポートとは別に許可する。</p></div>
+    <p class="src"><a href="https://aws.amazon.com/what-is/transmission-control-protocol/">What is Transmission Control Protocol (TCP)?</a>、<a href="https://aws.amazon.com/what-is/udp/">What is User Datagram Protocol (UDP)?</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html">Custom network ACLs for your VPC</a>、<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/attach-multiple-ips-to-a-nat-gateway-to-scale-your-egress-traffic-pattern/">Attach multiple IPs to a NAT Gateway to scale your egress traffic pattern</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html">Flow log record examples</a>（確認 2026-12-30）</p>
+  </section>
+
+  <section class="topic" id="t-0-2-three-way-handshake" data-skills="0.2.1" data-note="ans0-tcp-udp-stateful">
+    <h3>TCP の接続は、3 回のやり取りが往復して初めてできる</h3>
+    <p><span class="tag">0.2.1</span></p>
+    <p class="gist">SYN が届かなくても、SYN-ACK が戻れなくても、クライアントからは同じ「タイムアウト」に見える。</p>
+    <p>クライアント 198.51.100.50 が、ウェブサーバー 10.0.0.10 のポート 443 につなぐとする（アドレスは、インターネットゲートウェイが書き換えたあとのもの）。データを送る前に、次の 3 回のやり取りをする。3 ウェイハンドシェイクという。</p>
+    <figure class="diagram">
+      <ol class="seq" data-actors="クライアント|ウェブサーバー" data-icons="|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==">
+        <li data-from="1" data-to="2">SYN（つなぎたい）</li>
+        <li data-from="2" data-to="1" data-kind="reply">SYN-ACK（受け取った。こちらもつなぎたい）</li>
+        <li data-from="1" data-to="2">ACK（受け取った）</li>
+        <li data-from="1" data-to="2">TLS のやり取りのあと、HTTPS のデータを送る</li>
+        <li data-from="2" data-to="1" data-kind="reply">ACK とデータを返す</li>
+      </ol>
+      <figcaption>2 番目の SYN-ACK は逆向きのパケット。行きだけでなく帰りも通れないと、接続はできない。</figcaption>
+    </figure>
+    <p>データを送り終えたら、FIN と ACK を送り合って接続を閉じる。</p>
+    <p>SYN を送っても返事が来ないと、クライアントは待ち続け、やがてタイムアウトになる。原因は行きにも帰りにもありうる。</p>
+    <ol class="checks">
+      <li>行きのルール。<span class="then">セキュリティグループとネットワーク ACL のインバウンドで、宛先ポート（443 や 22）を許しているか。</span></li>
+      <li>帰りのルール。<span class="then">ネットワーク ACL のアウトバウンドで、クライアントのエフェメラルポートを許しているか。</span></li>
+      <li>経路。<span class="then">サブネットのルートテーブルに、クライアントへ戻るルートがあるか。</span></li>
+    </ol>
+    <p>AWS で出会う場所は、EC2 インスタンスへの SSH や HTTPS がつながらないときの切り分け。</p>
+    <div class="point"><p>タイムアウトは「返事が 1 つも届いていない」という印。アプリケーションの設定より先に、行きと帰りの両方について、ルール、ルートの順に見る。</p></div>
+    <p class="src"><a href="https://aws.amazon.com/what-is/transmission-control-protocol/">What is Transmission Control Protocol (TCP)?</a>、<a href="https://repost.aws/knowledge-center/ec2-linux-resolve-ssh-connection-errors">How do I troubleshoot "Connection refused" or "Connection timed out" errors when I use SSH to connect to my Amazon EC2 instance?</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html">Custom network ACLs for your VPC</a>（確認 2026-12-30）</p>
+  </section>
+
+  <section class="topic" id="t-0-2-stateful-stateless" data-skills="0.2.1" data-note="ans0-tcp-udp-stateful">
+    <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9OZXR3b3JraW5nLWFuZC1Db250ZW50LURlbGl2ZXJ5L1Jlc19BbWF6b24tVlBDX05ldHdvcmstQWNjZXNzLUNvbnRyb2wtTGlzdF80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1SZXNvdXJjZS9OZXR3b3JraW5nLWFuZC1Db250ZW50LURlbGl2ZXJ5L1Jlc19BbWF6b24tVlBDX05ldHdvcmstQWNjZXNzLUNvbnRyb2wtTGlzdF80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPHBhdGggZD0iTTMyLjYyNSwzNS4zNzYgTDM0LjYyNSwzNS4zNzYgTDM0LjYyNSwxMi42MjUgTDMyLjYyNSwxMi42MjUgTDMyLjYyNSwzNS4zNzYgWiBNMTMuMzc1LDM1LjM3NiBMMTUuMzc1LDM1LjM3NiBMMTUuMzc1LDEyLjYyNSBMMTMuMzc1LDEyLjYyNSBMMTMuMzc1LDM1LjM3NiBaIE0zOS42MjUsMjUuNDg2IEwzNy44NDMsMjQuMDAxIEwzOS42MjUsMjIuNTE1IEwzOS42MjUsMjUuNDg2IFogTTQxLjA0OSwxOS40NzUgQzQwLjcwMSwxOS4zMTEgNDAuMjg0LDE5LjM2MyAzOS45ODQsMTkuNjExIEwzNS42NCwyMy4yMzIgQzM1LjQxMiwyMy40MjMgMzUuMjgsMjMuNzA0IDM1LjI4LDI0LjAwMSBDMzUuMjgsMjQuMjk4IDM1LjQxMiwyNC41NzkgMzUuNjQsMjQuNzcgTDM5Ljk4NSwyOC4zOSBDNDAuMTY4LDI4LjU0MiA0MC4zOTYsMjguNjIxIDQwLjYyNSwyOC42MjEgQzQwLjc3LDI4LjYyMSA0MC45MTQsMjguNTkgNDEuMDQ5LDI4LjUyNiBDNDEuNCwyOC4zNjIgNDEuNjI1LDI4LjAwOSA0MS42MjUsMjcuNjIxIEw0MS42MjUsMjAuMzggQzQxLjYyNSwxOS45OTIgNDEuNCwxOS42MzkgNDEuMDQ5LDE5LjQ3NSBMNDEuMDQ5LDE5LjQ3NSBaIE04LjM3NSwyNS40ODYgTDguMzc1LDIyLjUxNSBMMTAuMTU3LDI0LjAwMSBMOC4zNzUsMjUuNDg2IFogTTguMDE2LDE5LjYxMSBDNy43MTcsMTkuMzY0IDcuMzAyLDE5LjMxIDYuOTUxLDE5LjQ3NSBDNi42LDE5LjYzOSA2LjM3NSwxOS45OTIgNi4zNzUsMjAuMzggTDYuMzc1LDI3LjYyMSBDNi4zNzUsMjguMDA5IDYuNiwyOC4zNjIgNi45NTEsMjguNTI2IEM3LjA4NiwyOC41OSA3LjIzMSwyOC42MjEgNy4zNzUsMjguNjIxIEM3LjYwNSwyOC42MjEgNy44MzIsMjguNTQyIDguMDE1LDI4LjM5IEwxMi4zNiwyNC43NyBDMTIuNTg4LDI0LjU3OSAxMi43MiwyNC4yOTggMTIuNzIsMjQuMDAxIEMxMi43MiwyMy43MDQgMTIuNTg4LDIzLjQyMyAxMi4zNiwyMy4yMzIgTDguMDE2LDE5LjYxMSBaIE0yNCw0NC4wMDEgQzEyLjk3Miw0NC4wMDEgNCwzNS4wMjkgNCwyNC4wMDEgQzQsMTIuOTczIDEyLjk3Miw0IDI0LDQgQzM1LjAyOCw0IDQ0LDEyLjk3MyA0NCwyNC4wMDEgQzQ0LDM1LjAyOSAzNS4wMjgsNDQuMDAxIDI0LDQ0LjAwMSBMMjQsNDQuMDAxIFogTTI0LDIgQzExLjg2OSwyIDIsMTEuODY5IDIsMjQuMDAxIEMyLDM2LjEzMiAxMS44NjksNDYuMDAxIDI0LDQ2LjAwMSBDMzYuMTMxLDQ2LjAwMSA0NiwzNi4xMzIgNDYsMjQuMDAxIEM0NiwxMS44NjkgMzYuMTMxLDIgMjQsMiBMMjQsMiBaIE0yOC4yNDYsMjkuMTI2IEwxOS43NSwyOS4xMjEgTDE5Ljc1MiwyMi4zNzYgTDI4LjI1LDIyLjM4IEwyOC4yNDYsMjkuMTI2IFogTTIyLjM3OSwxOS4wNTEgQzIyLjM4MSwxOC40OTkgMjIuNTY2LDE3Ljk4NyAyMi45MDIsMTcuNjA4IEMyMy4yMDYsMTcuMjY4IDIzLjU5OCwxNy4wNzkgMjQuMDA3LDE3LjA3OSBMMjQuMDEyLDE3LjA3OSBDMjQuOTAxLDE3LjA4MiAyNS42MjIsMTcuOTc3IDI1LjYxOTAwOTMsMTkuMDc2IEwyNS42MTgsMjAuMzc5IEwyMi4zNzMsMjAuMzc3IEwyMi4zNzksMTkuMDUxIFogTTI5LjI1LDIwLjM4IEwyNy42MTgsMjAuMzc5IEwyNy42MTksMTkuMDc5IEMyNy42MjYsMTYuODggMjYuMDEsMTUuMDg2IDI0LjAxOCwxNS4wNzkgTDI0LjAwNywxNS4wNzkgQzIzLjAxOCwxNS4wNzkgMjIuMDk1LDE1LjUwNiAyMS40MDYsMTYuMjgxIEMyMC43NDcsMTcuMDI0IDIwLjM4MiwxOC4wMDYgMjAuMzc5LDE5LjA0MyBMMjAuMzczLDIwLjM3NyBMMTguNzUyLDIwLjM3NiBDMTguNDg3LDIwLjM3NiAxOC4yMzIsMjAuNDgxIDE4LjA0NSwyMC42NjkgQzE3Ljg1NywyMC44NTYgMTcuNzUyLDIxLjExIDE3Ljc1MiwyMS4zNzYgTDE3Ljc1LDMwLjEyMSBDMTcuNzUsMzAuNjczIDE4LjE5NywzMS4xMjEgMTguNzUsMzEuMTIxIEwyOS4yNDYsMzEuMTI2IEMyOS41MTEsMzEuMTI2IDI5Ljc2NiwzMS4wMjEgMjkuOTUzLDMwLjgzMyBDMzAuMTQxLDMwLjY0NiAzMC4yNDYsMzAuMzkyIDMwLjI0NiwzMC4xMjYgTDMwLjI1LDIxLjM4IEMzMC4yNSwyMS4xMTUgMzAuMTQ1LDIwLjg2IDI5Ljk1NywyMC42NzMgQzI5Ljc3LDIwLjQ4NSAyOS41MTYsMjAuMzggMjkuMjUsMjAuMzggTDI5LjI1LDIwLjM4IFoiIGlkPSJBV1MtQW1hem9uLVZQQ19OZXR3b3JrLWFjY2Vzcy1jb250cm9sLWxpc3RfUmVzb3VyY2UtSWNvbl9saWdodC1iZyIgZmlsbD0iIzhDNEZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">ステートフルは応答を覚えていて通し、ステートレスは毎回ルールを見る</h3>
+    <p><span class="tag">0.2.1</span></p>
+    <p class="gist">セキュリティグループはステートフル、ネットワーク ACL はステートレス。差が出るのは、帰りのパケット。</p>
+    <p>インターネットのクライアント 198.51.100.50 が、パブリックサブネットのウェブサーバー 10.0.0.10 に HTTPS でつなぐ。クライアントの送信元ポートは 50000 とする。アドレスは、インターネットゲートウェイが書き換えたあとのもの。行きと帰りのパケットでは、送信元と宛先が入れ替わる。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>パケット</th><th>送信元</th><th>宛先</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">行き</th><td>198.51.100.50:50000</td><td>10.0.0.10:443</td></tr>
+      <tr><th scope="row">帰り</th><td>10.0.0.10:443</td><td>198.51.100.50:<b>50000</b></td></tr>
+      </tbody>
+    </table></div>
+    <p>2 つの部品は、このパケットを次のように判断する。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>部品</th><th>行き</th><th>帰り</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">セキュリティグループ（ステートフル）</th><td>インバウンドの 443 の許可が要る</td><td><span class="yes">ルールは要らない</span>。行きの通信を許していれば通る</td></tr>
+      <tr><th scope="row">ネットワーク ACL（ステートレス）</th><td>インバウンドの 443 の許可が要る</td><td><span class="no">ルールが要る</span>。アウトバウンドで、宛先ポート 50000 を含む範囲を許す</td></tr>
+      </tbody>
+    </table></div>
+    <p>帰りのパケットの宛先ポートは、443 ではなくクライアントのエフェメラルポート。クライアントが選ぶ番号は前もってわからない。そこで、いろいろな OS のクライアントを受け付けるなら、ネットワーク ACL のアウトバウンドで 1024〜65535 を許す。</p>
+    <p>セキュリティグループが応答を通せるのは、通した接続を表に記録しているから。これを接続の追跡という。追跡できる数にはインスタンスごとに上限があり、達するとパケットが落ちる。例外として、ルールですべてのアドレスからのすべての通信を許し、反対向きも全ポートを許している場合、TCP と UDP の通信は追跡されない。ただし、NAT ゲートウェイや Network Load Balancer を通る接続は、ルールの書き方によらず追跡される。ステートレスなら表は要らないが、両方向のルールを書かなければならない。</p>
+    <p>ネットワーク ACL のルールは番号の小さい順に見ていき、一致したところで決まる。残りのルールは見ない。</p>
+    <p>AWS で出会う場所は、セキュリティグループとネットワーク ACL。</p>
+    <div class="point"><p>フローログで、同じ通信の行きが ACCEPT、帰りが REJECT なら、ネットワーク ACL の帰りのルールから調べる。アドレスとポートの組が行きと帰りで入れ替わっているかを見て、同じ通信だと確かめてから判断する。</p></div>
+    <div class="trap"><p>ネットワーク ACL のアウトバウンドで 443 を許しても、ウェブサーバーの応答は通らない。アウトバウンドの 443 の許可は、サブネットの中から外の HTTPS サーバーへつなぐときのルール。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html">Amazon EC2 security group connection tracking</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html">Control subnet traffic with network access control lists</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html">Custom network ACLs for your VPC</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html">Flow log record examples</a>（確認 2026-12-30）</p>
+  </section>
+
+  <section class="topic" id="t-0-2-dns-resolution" data-skills="0.2.2" data-note="ans0-dns-resolution">
+    <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tUm91dGUtNTNfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLVJvdXRlLTUzXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvTmV0d29ya2luZy1Db250ZW50LURlbGl2ZXJ5IiBmaWxsPSIjOEM0RkZGIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0zOC43NjEsMzIuNTI2NTA3MyBDMzkuMzM2LDMzLjA1Nzc2NjkgMzkuNjIzLDMzLjc3MDExNDkgMzkuNjIzLDM0LjY2MzU1MTUgQzM5LjYyMywzNS42MzcwMjcyIDM5LjI3NCwzNi40MTM0MDY2IDM4LjU3NCwzNi45OTM2OTAxIEMzNy44NzUsMzcuNTc0OTc0MSAzNi45MzUsMzcuODY1MTE1OSAzNS43NTQsMzcuODY1MTE1OSBDMzQuODIyLDM3Ljg2NTExNTkgMzMuODk5LDM3LjY2NjAxODYgMzIuOTg2LDM3LjI2OTgyNSBMMzIuOTg2LDM2LjA3ODI0MjggQzM0LjA2NywzNi40MzU0MTczIDM0Ljk5LDM2LjYxMzUwNDMgMzUuNzU0LDM2LjYxMzUwNDMgQzM2LjUwOCwzNi42MTM1MDQzIDM3LjA4OCwzNi40NDU0MjIyIDM3LjQ5NSwzNi4xMDgyNTc0IEMzNy45MDMsMzUuNzcxMDkyNyAzOC4xMDYsMzUuMjg4ODU3MSAzOC4xMDYsMzQuNjYzNTUxNSBDMzguMTA2LDMzLjQ2Mjk2NDkgMzcuMzQ3LDMyLjg2MTY3MSAzNS44MjgsMzIuODYxNjcxIEMzNS4zNTIsMzIuODYxNjcxIDM0Ljg4MSwzMi44ODY2ODMzIDM0LjQxNCwzMi45MzU3MDcyIEwzNC40MTQsMzEuOTUzMjI3MSBMMzcuNTQsMjguNTQzNTYxMSBMMzMuMTM0LDI4LjU0MzU2MTEgTDMzLjEzNCwyNy4zMjE5NjQxIEwzOS4xOTMsMjcuMzIxOTY0MSBMMzkuMTkzLDI4LjQ5ODUzOTEgTDM2LjEyNiwzMS43NDUxMjU1IEMzNi4xNzYsMzEuNzM1MTIwNiAzNi4yMjUsMzEuNzMwMTE4MSAzNi4yNzUsMzEuNzMwMTE4MSBMMzYuNDI0LDMxLjczMDExODEgQzM3LjQwNywzMS43MzAxMTgxIDM4LjE4NSwzMS45OTYyNDgyIDM4Ljc2MSwzMi41MjY1MDczIE0zMC4xMTQsMzIuMjY2MzgwMiBDMzAuNzE4LDMyLjgzMjY1NjkgMzEuMDIxLDMzLjYxMTAzNzIgMzEuMDIxLDM0LjYwMzUyMjIgQzMxLjAyMSwzNS41NzY5OTc5IDMwLjY2OCwzNi4zNjMzODIxIDI5Ljk2NCwzNi45NjQ2NzU5IEMyOS4yNTksMzcuNTY0OTY5MiAyOC4zMzEsMzcuODY1MTE1OSAyNy4xODEsMzcuODY1MTE1OSBDMjYuMTY5LDM3Ljg2NTExNTkgMjUuMjIxLDM3LjY2NjAxODYgMjQuMzM4LDM3LjI2OTgyNSBMMjQuMzM4LDM2LjA3ODI0MjggQzI1LjQ0LDM2LjQzNTQxNzMgMjYuMzgyLDM2LjYxMzUwNDMgMjcuMTY2LDM2LjYxMzUwNDMgQzI3LjkyLDM2LjYxMzUwNDMgMjguNDk4LDM2LjQ0MzQyMTIgMjguOSwzNi4xMDEyNTQgQzI5LjMwMiwzNS43NTgwODYzIDI5LjUwMiwzNS4yNjQ4NDUzIDI5LjUwMiwzNC42MTg1Mjk1IEMyOS41MDIsMzMuOTE0MTg1MyAyOS4zMTUsMzMuNDAyOTM1NSAyOC45MzcsMzMuMDg0NzgwMSBDMjguNTYsMzIuNzY3NjI1MSAyNy45NDUsMzIuNjA4NTQ3NCAyNy4wOTEsMzIuNjA4NTQ3NCBDMjYuNDc2LDMyLjYwODU0NzQgMjUuNzA3LDMyLjY1ODU3MTggMjQuNzg0LDMyLjc1NzYyMDIgTDI0Ljc4NCwzMS43NzUxNDAxIEwyNS4wNjgsMjcuMzIxOTY0MSBMMzAuNSwyNy4zMjE5NjQxIEwzMC41LDI4LjU0MzU2MTEgTDI2LjMxOCwyOC41NDM1NjExIEwyNi4xMjMsMzEuNTY3MDM4NCBDMjYuNjY5LDMxLjQ2Njk4OTYgMjcuMTYsMzEuNDE2OTY1MSAyNy41OTcsMzEuNDE2OTY1MSBDMjguNjY5LDMxLjQxNjk2NTEgMjkuNTA4LDMxLjcwMDEwMzUgMzAuMTE0LDMyLjI2NjM4MDIgTTQxLjI2MSw0Mi45NjM2MDcyIEMzNy41MTYsNDMuNjM1OTM1NyAzNC4yMzMsNDUuMTQ1NjczNSAzMiw0Ni4zOTUyODQxIEMyOS43NjgsNDUuMTQ1NjczNSAyNi40ODUsNDMuNjM1OTM1NyAyMi43NCw0Mi45NjM2MDcyIEMyMS43MDgsNDIuNzc4NTE2OCAxNi41NjYsNDEuNzA3OTkzNyAxNi41NjYsMzguODI0NTg0NyBDMTYuNTY2LDM3LjQ2MjkxOTQgMTcuMDYzLDM2LjU0MjQ2OTYgMTguMDE3LDM0Ljg5OTY2NjkgQzE5LjEzMywzMi45NzM3MjU4IDIwLjY2MywzMC4zMzY0MzcxIDIwLjY2MywyNi42NzM2NDc0IEMyMC42NjMsMjQuMTEwMzk0OSAyMC4wMDQsMjEuNjUxMTkzMiAxOC43MDMsMTkuMzUzMDcwMyBDMTguNzkyLDE5LjI0NDAxNyAxOC44ODIsMTkuMTMyOTYyNyAxOC45NzIsMTkuMDIyOTA4OSBDMjAuOTI3LDE5Ljk3MjM3MjkgMjIuOTU5LDIwLjQ1MjYwNzUgMjUuMDI1LDIwLjQ1MjYwNzUgQzI3LjU3MSwyMC40NTI2MDc1IDI5LjkxNCwxOS43OTYyODY4IDMyLDE4LjUwMTY1NDIgQzM0LjA4NiwxOS43OTYyODY4IDM2LjQzLDIwLjQ1MjYwNzUgMzguOTc2LDIwLjQ1MjYwNzUgQzQxLjA0MSwyMC40NTI2MDc1IDQzLjA3MywxOS45NzIzNzI5IDQ1LjAyOSwxOS4wMjI5MDg5IEM0NS4xMTgsMTkuMTMyOTYyNyA0NS4yMDgsMTkuMjQ0MDE3IDQ1LjI5NywxOS4zNTMwNzAzIEM0My45OTYsMjEuNjUxMTkzMiA0My4zMzcsMjQuMTEwMzk0OSA0My4zMzcsMjYuNjczNjQ3NCBDNDMuMzM3LDMwLjMzNjQzNzEgNDQuODY3LDMyLjk3MzcyNTggNDUuOTg0LDM0Ljg5OTY2NjkgQzQ2LjkzOCwzNi41NDI0Njk2IDQ3LjQzNSwzNy40NjI5MTk0IDQ3LjQzNSwzOC44MjQ1ODQ3IEM0Ny40MzUsNDEuNzA3OTkzNyA0Mi4yOTIsNDIuNzc4NTE2OCA0MS4yNjEsNDIuOTYzNjA3MiBNNDUuMzM3LDI2LjY3MzY0NzQgQzQ1LjMzNywyNC4yNTk0Njc3IDQ2LjAxOSwyMS45NDQzMzY0IDQ3LjM2MiwxOS43OTIyODQ5IEM0Ny41ODksMTkuNDI5MTA3NCA0Ny41NTksMTguOTYwODc4NiA0Ny4yODgsMTguNjI5NzE2OCBDNDYuODkzLDE4LjE0NTQ4MDIgNDYuNDc5LDE3LjYzNjIzMTMgNDYuMDcsMTcuMTI5OTg0IEM0NS43NjYsMTYuNzUyNzk5NyA0NS4yMzQsMTYuNjQ5NzQ5MyA0NC44MDksMTYuODgzODYzNyBDNDIuOTI2LDE3LjkyNDM3MjEgNDAuOTYzLDE4LjQ1MTYyOTggMzguOTc2LDE4LjQ1MTYyOTggQzM2LjU3NiwxOC40NTE2Mjk4IDM0LjQ4MiwxNy44MDgzMTU0IDMyLjU3LDE2LjQ4MjY2NzcgQzMyLjIyOCwxNi4yNDQ1NTEzIDMxLjc3MywxNi4yNDQ1NTEzIDMxLjQzMSwxNi40ODI2Njc3IEMyOS41MTksMTcuODA4MzE1NCAyNy40MjQsMTguNDUxNjI5OCAyNS4wMjUsMTguNDUxNjI5OCBDMjMuMDM3LDE4LjQ1MTYyOTggMjEuMDc0LDE3LjkyNDM3MjEgMTkuMTkyLDE2Ljg4Mzg2MzcgQzE4Ljc2NiwxNi42NDk3NDkzIDE4LjIzNiwxNi43NTI3OTk3IDE3LjkzMSwxNy4xMjk5ODQgQzE3LjUyMiwxNy42MzYyMzEzIDE3LjEwOCwxOC4xNDU0ODAyIDE2LjcxMiwxOC42Mjk3MTY4IEMxNi40NDIsMTguOTYwODc4NiAxNi40MTEsMTkuNDI5MTA3NCAxNi42MzksMTkuNzkyMjg0OSBDMTcuOTgyLDIxLjk0NDMzNjQgMTguNjYzLDI0LjI1OTQ2NzcgMTguNjYzLDI2LjY3MzY0NzQgQzE4LjY2MywyOS43OTgxNzQxIDE3LjQwMSwzMS45NzQyMzc0IDE2LjI4NiwzMy44OTUxNzYxIEMxNS4yMiwzNS43MzQwNzQ2IDE0LjU2NiwzNi45NTU2NzE1IDE0LjU2NiwzOC44MjQ1ODQ3IEMxNC41NjYsNDMuMTg3NzE2NyAyMC41NTEsNDQuNjAzNDA4NSAyMi4zODYsNDQuOTMyNTY5MyBDMjYuMTM2LDQ1LjYwNjg5ODggMjkuNDEsNDcuMTk3Njc2MSAzMS40OTcsNDguNDEyMjY5NiBDMzEuNjUzLDQ4LjUwMjMxMzYgMzEuODI2LDQ4LjU0ODMzNjEgMzIsNDguNTQ4MzM2MSBDMzIuMTc0LDQ4LjU0ODMzNjEgMzIuMzQ4LDQ4LjUwMjMxMzYgMzIuNTAzLDQ4LjQxMjI2OTYgQzM0LjU5LDQ3LjE5NzY3NjEgMzcuODY1LDQ1LjYwNjg5ODggNDEuNjE1LDQ0LjkzMjU2OTMgQzQzLjQ0OSw0NC42MDM0MDg1IDQ5LjQzNSw0My4xODc3MTY3IDQ5LjQzNSwzOC44MjQ1ODQ3IEM0OS40MzUsMzYuOTU1NjcxNSA0OC43ODEsMzUuNzM0MDc0NiA0Ny43MTQsMzMuODk1MTc2MSBDNDYuNiwzMS45NzQyMzc0IDQ1LjMzNywyOS43OTgxNzQxIDQ1LjMzNywyNi42NzM2NDc0IE00Mi4wNjgsNDcuNDU4ODAzNyBDMzcuNDAyLDQ4LjI5NzIxMzQgMzMuNDY4LDUwLjc1NTQxNDYgMzIsNTEuNzY3OTA5MyBDMzAuNTMyLDUwLjc1NTQxNDYgMjYuNTk5LDQ4LjI5NzIxMzQgMjEuOTMzLDQ3LjQ1ODgwMzcgQzE5LjYwMyw0Ny4wMzk1OTg5IDEyLDQ1LjE3ODY4OTYgMTIsMzguODI0NTg0NyBDMTIsMzYuMTcwMjg3OCAxMy4wMDQsMzQuNDM4NDQxNSAxNC4wNjgsMzIuNjA1NTQ1OSBDMTUuMDY2LDMwLjg4NTcwNTUgMTYuMDk4LDI5LjEwNjgzNjMgMTYuMDk4LDI2LjY3MzY0NzQgQzE2LjA5OCwyMy4wMDY4NTU2IDE0LjA3MSwyMC4zNzE1Njc5IDEyLjk0MSwxOS4xODY5ODkxIEMxNC4wOTUsMTcuNzgyMzAyNyAxNi42MzYsMTQuNjgwNzg3MiAxOC4wMjksMTIuODk2OTE1NSBDMjAuMTUxLDE0LjgzMTg2MSAyMi42LDE1Ljg4NTM3NTggMjUuMDI1LDE1Ljg4NTM3NTggQzI3LjcyNiwxNS44ODUzNzU4IDI5Ljk2NywxNC44MTk4NTUyIDMyLDEyLjU0ODc0NTQgQzM0LjAzMywxNC44MTk4NTUyIDM2LjI3NSwxNS44ODUzNzU4IDM4Ljk3NiwxNS44ODUzNzU4IEM0MS40MDEsMTUuODg1Mzc1OCA0My44NSwxNC44MzE4NjEgNDUuOTcyLDEyLjg5NjkxNTUgQzQ3LjM2NSwxNC42ODA3ODcyIDQ5LjkwNiwxNy43ODIzMDI3IDUxLjA2LDE5LjE4Njk4OTEgQzQ5LjkzLDIwLjM3MTU2NzkgNDcuOTAzLDIzLjAwNjg1NTYgNDcuOTAzLDI2LjY3MzY0NzQgQzQ3LjkwMywyOS4xMDY4MzYzIDQ4LjkzNSwzMC44ODU3MDU1IDQ5LjkzMywzMi42MDU1NDU5IEM1MC45OTYsMzQuNDM4NDQxNSA1MiwzNi4xNzAyODc4IDUyLDM4LjgyNDU4NDcgQzUyLDQ1LjE3ODY4OTYgNDQuMzk4LDQ3LjAzOTU5ODkgNDIuMDY4LDQ3LjQ1ODgwMzcgTTUxLjY2MiwzMS42MDEwNTUxIEM1MC43MTgsMjkuOTc0MjYwMSA0OS45MDMsMjguNTY3NTcyOCA0OS45MDMsMjYuNjczNjQ3NCBDNDkuOTAzLDIyLjY3MTY5MTggNTMuMDI0LDIwLjA3MTQyMTMgNTMuMDUzLDIwLjA0NzQwOTUgQzUzLjI2LDE5Ljg3OTMyNzQgNTMuMzkyLDE5LjYzNjIwODYgNTMuNDE5LDE5LjM3MDA3ODYgQzUzLjQ0NiwxOS4xMDM5NDg1IDUzLjM2NSwxOC44Mzg4MTkgNTMuMTk2LDE4LjYzMjcxODMgQzUzLjE0NCwxOC41NzA2ODc5IDQ4LjA0OSwxMi4zOTM2Njk2IDQ2Ljg4NSwxMC43OTc4ODk5IEM0Ni43MDksMTAuNTU2NzcyMSA0Ni40MzYsMTAuNDA2Njk4NyA0Ni4xMzgsMTAuMzg4Njg5OSBDNDUuODQ1LDEwLjM2OTY4MDYgNDUuNTUsMTAuNDg2NzM3OCA0NS4zNDcsMTAuNzAzODQzOSBDNDMuNDMsMTIuNzU0ODQ2MSA0MS4xNjcsMTMuODg0Mzk4MSAzOC45NzYsMTMuODg0Mzk4MSBDMzYuNTYsMTMuODg0Mzk4MSAzNC42NTQsMTIuODAwODY4NiAzMi43OTQsMTAuMzcwNjgxMSBDMzIuNDE1LDkuODc2NDM5NjIgMzEuNTg1LDkuODc2NDM5NjIgMzEuMjA2LDEwLjM3MDY4MTEgQzI5LjM0NywxMi44MDA4Njg2IDI3LjQ0MSwxMy44ODQzOTgxIDI1LjAyNSwxMy44ODQzOTgxIEMyMi44MzMsMTMuODg0Mzk4MSAyMC41NzEsMTIuNzU0ODQ2MSAxOC42NTQsMTAuNzAzODQzOSBDMTguNDUsMTAuNDg1NzM3MyAxOC4xNTQsMTAuMzY0Njc4MiAxNy44NjMsMTAuMzg4Njg5OSBDMTcuNTY1LDEwLjQwNjY5ODcgMTcuMjkxLDEwLjU1Njc3MjEgMTcuMTE1LDEwLjc5Nzg4OTkgQzE1Ljk1MSwxMi4zOTM2Njk2IDEwLjg1NywxOC41NzA2ODc5IDEwLjgwNSwxOC42MzI3MTgzIEMxMC42MzUsMTguODM4ODE5IDEwLjU1NSwxOS4xMDM5NDg1IDEwLjU4MSwxOS4zNzAwNzg2IEMxMC42MDksMTkuNjM2MjA4NiAxMC43NCwxOS44NzkzMjc0IDEwLjk0OCwyMC4wNDc0MDk1IEMxMC45OCwyMC4wNzM0MjIyIDE0LjA5OCwyMi42NDE2NzcyIDE0LjA5OCwyNi42NzM2NDc0IEMxNC4wOTgsMjguNTY3NTcyOCAxMy4yODIsMjkuOTc0MjYwMSAxMi4zMzgsMzEuNjAxMDU1MSBDMTEuMjQyLDMzLjQ4OTk3ODEgMTAsMzUuNjMxMDI0MyAxMCwzOC44MjQ1ODQ3IEMxMCw0NC4xNjExOTI0IDE0LjMyOCw0OC4xMjUxMjkzIDIxLjU3OSw0OS40Mjg3NjYzIEMyNi44OTUsNTAuMzgzMjMyNyAzMS4zNDcsNTMuNzU5ODgyNyAzMS4zOTIsNTMuNzkzODk5MyBDMzEuNTcyLDUzLjkzMTk2NjggMzEuNzg1LDU0IDMyLDU0IEMzMi4yMTUsNTQgMzIuNDMsNTMuOTMwOTY2MyAzMi42MSw1My43OTI4OTg4IEMzMi42NTQsNTMuNzU4ODgyMiAzNy4wODgsNTAuMzg3MjM0NyA0Mi40MjEsNDkuNDI4NzY2MyBDNDkuNjcyLDQ4LjEyNTEyOTMgNTQsNDQuMTYxMTkyNCA1NCwzOC44MjQ1ODQ3IEM1NCwzNS42MzEwMjQzIDUyLjc1OCwzMy40ODk5NzgxIDUxLjY2MiwzMS42MDEwNTUxIiBpZD0iQW1hem9uLVJvdXRlLTUzLUljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+" alt="">端末はリゾルバーに 1 回頼み、リゾルバーが順に聞いて回る</h3>
+    <p><span class="tag">0.2.2</span></p>
+    <p class="gist">端末からの「最後まで調べて」が再帰、リゾルバーがネームサーバーを順に当たるのが反復。</p>
+    <p>DNS は www.example.com のような名前から IP アドレスを引くしくみ。登場するのは、調べものを引き受けるリゾルバーと、担当の範囲の正しい答えを持つ権威ネームサーバーの 2 種類。名前の担当は、右から順に、ルート、.com、example.com と分かれている。</p>
+    <figure class="diagram">
+      <ol class="seq" data-actors="端末|リゾルバー|ルートと .com|example.com の担当" data-icons="|||data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tUm91dGUtNTNfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLVJvdXRlLTUzXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvTmV0d29ya2luZy1Db250ZW50LURlbGl2ZXJ5IiBmaWxsPSIjOEM0RkZGIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0zOC43NjEsMzIuNTI2NTA3MyBDMzkuMzM2LDMzLjA1Nzc2NjkgMzkuNjIzLDMzLjc3MDExNDkgMzkuNjIzLDM0LjY2MzU1MTUgQzM5LjYyMywzNS42MzcwMjcyIDM5LjI3NCwzNi40MTM0MDY2IDM4LjU3NCwzNi45OTM2OTAxIEMzNy44NzUsMzcuNTc0OTc0MSAzNi45MzUsMzcuODY1MTE1OSAzNS43NTQsMzcuODY1MTE1OSBDMzQuODIyLDM3Ljg2NTExNTkgMzMuODk5LDM3LjY2NjAxODYgMzIuOTg2LDM3LjI2OTgyNSBMMzIuOTg2LDM2LjA3ODI0MjggQzM0LjA2NywzNi40MzU0MTczIDM0Ljk5LDM2LjYxMzUwNDMgMzUuNzU0LDM2LjYxMzUwNDMgQzM2LjUwOCwzNi42MTM1MDQzIDM3LjA4OCwzNi40NDU0MjIyIDM3LjQ5NSwzNi4xMDgyNTc0IEMzNy45MDMsMzUuNzcxMDkyNyAzOC4xMDYsMzUuMjg4ODU3MSAzOC4xMDYsMzQuNjYzNTUxNSBDMzguMTA2LDMzLjQ2Mjk2NDkgMzcuMzQ3LDMyLjg2MTY3MSAzNS44MjgsMzIuODYxNjcxIEMzNS4zNTIsMzIuODYxNjcxIDM0Ljg4MSwzMi44ODY2ODMzIDM0LjQxNCwzMi45MzU3MDcyIEwzNC40MTQsMzEuOTUzMjI3MSBMMzcuNTQsMjguNTQzNTYxMSBMMzMuMTM0LDI4LjU0MzU2MTEgTDMzLjEzNCwyNy4zMjE5NjQxIEwzOS4xOTMsMjcuMzIxOTY0MSBMMzkuMTkzLDI4LjQ5ODUzOTEgTDM2LjEyNiwzMS43NDUxMjU1IEMzNi4xNzYsMzEuNzM1MTIwNiAzNi4yMjUsMzEuNzMwMTE4MSAzNi4yNzUsMzEuNzMwMTE4MSBMMzYuNDI0LDMxLjczMDExODEgQzM3LjQwNywzMS43MzAxMTgxIDM4LjE4NSwzMS45OTYyNDgyIDM4Ljc2MSwzMi41MjY1MDczIE0zMC4xMTQsMzIuMjY2MzgwMiBDMzAuNzE4LDMyLjgzMjY1NjkgMzEuMDIxLDMzLjYxMTAzNzIgMzEuMDIxLDM0LjYwMzUyMjIgQzMxLjAyMSwzNS41NzY5OTc5IDMwLjY2OCwzNi4zNjMzODIxIDI5Ljk2NCwzNi45NjQ2NzU5IEMyOS4yNTksMzcuNTY0OTY5MiAyOC4zMzEsMzcuODY1MTE1OSAyNy4xODEsMzcuODY1MTE1OSBDMjYuMTY5LDM3Ljg2NTExNTkgMjUuMjIxLDM3LjY2NjAxODYgMjQuMzM4LDM3LjI2OTgyNSBMMjQuMzM4LDM2LjA3ODI0MjggQzI1LjQ0LDM2LjQzNTQxNzMgMjYuMzgyLDM2LjYxMzUwNDMgMjcuMTY2LDM2LjYxMzUwNDMgQzI3LjkyLDM2LjYxMzUwNDMgMjguNDk4LDM2LjQ0MzQyMTIgMjguOSwzNi4xMDEyNTQgQzI5LjMwMiwzNS43NTgwODYzIDI5LjUwMiwzNS4yNjQ4NDUzIDI5LjUwMiwzNC42MTg1Mjk1IEMyOS41MDIsMzMuOTE0MTg1MyAyOS4zMTUsMzMuNDAyOTM1NSAyOC45MzcsMzMuMDg0NzgwMSBDMjguNTYsMzIuNzY3NjI1MSAyNy45NDUsMzIuNjA4NTQ3NCAyNy4wOTEsMzIuNjA4NTQ3NCBDMjYuNDc2LDMyLjYwODU0NzQgMjUuNzA3LDMyLjY1ODU3MTggMjQuNzg0LDMyLjc1NzYyMDIgTDI0Ljc4NCwzMS43NzUxNDAxIEwyNS4wNjgsMjcuMzIxOTY0MSBMMzAuNSwyNy4zMjE5NjQxIEwzMC41LDI4LjU0MzU2MTEgTDI2LjMxOCwyOC41NDM1NjExIEwyNi4xMjMsMzEuNTY3MDM4NCBDMjYuNjY5LDMxLjQ2Njk4OTYgMjcuMTYsMzEuNDE2OTY1MSAyNy41OTcsMzEuNDE2OTY1MSBDMjguNjY5LDMxLjQxNjk2NTEgMjkuNTA4LDMxLjcwMDEwMzUgMzAuMTE0LDMyLjI2NjM4MDIgTTQxLjI2MSw0Mi45NjM2MDcyIEMzNy41MTYsNDMuNjM1OTM1NyAzNC4yMzMsNDUuMTQ1NjczNSAzMiw0Ni4zOTUyODQxIEMyOS43NjgsNDUuMTQ1NjczNSAyNi40ODUsNDMuNjM1OTM1NyAyMi43NCw0Mi45NjM2MDcyIEMyMS43MDgsNDIuNzc4NTE2OCAxNi41NjYsNDEuNzA3OTkzNyAxNi41NjYsMzguODI0NTg0NyBDMTYuNTY2LDM3LjQ2MjkxOTQgMTcuMDYzLDM2LjU0MjQ2OTYgMTguMDE3LDM0Ljg5OTY2NjkgQzE5LjEzMywzMi45NzM3MjU4IDIwLjY2MywzMC4zMzY0MzcxIDIwLjY2MywyNi42NzM2NDc0IEMyMC42NjMsMjQuMTEwMzk0OSAyMC4wMDQsMjEuNjUxMTkzMiAxOC43MDMsMTkuMzUzMDcwMyBDMTguNzkyLDE5LjI0NDAxNyAxOC44ODIsMTkuMTMyOTYyNyAxOC45NzIsMTkuMDIyOTA4OSBDMjAuOTI3LDE5Ljk3MjM3MjkgMjIuOTU5LDIwLjQ1MjYwNzUgMjUuMDI1LDIwLjQ1MjYwNzUgQzI3LjU3MSwyMC40NTI2MDc1IDI5LjkxNCwxOS43OTYyODY4IDMyLDE4LjUwMTY1NDIgQzM0LjA4NiwxOS43OTYyODY4IDM2LjQzLDIwLjQ1MjYwNzUgMzguOTc2LDIwLjQ1MjYwNzUgQzQxLjA0MSwyMC40NTI2MDc1IDQzLjA3MywxOS45NzIzNzI5IDQ1LjAyOSwxOS4wMjI5MDg5IEM0NS4xMTgsMTkuMTMyOTYyNyA0NS4yMDgsMTkuMjQ0MDE3IDQ1LjI5NywxOS4zNTMwNzAzIEM0My45OTYsMjEuNjUxMTkzMiA0My4zMzcsMjQuMTEwMzk0OSA0My4zMzcsMjYuNjczNjQ3NCBDNDMuMzM3LDMwLjMzNjQzNzEgNDQuODY3LDMyLjk3MzcyNTggNDUuOTg0LDM0Ljg5OTY2NjkgQzQ2LjkzOCwzNi41NDI0Njk2IDQ3LjQzNSwzNy40NjI5MTk0IDQ3LjQzNSwzOC44MjQ1ODQ3IEM0Ny40MzUsNDEuNzA3OTkzNyA0Mi4yOTIsNDIuNzc4NTE2OCA0MS4yNjEsNDIuOTYzNjA3MiBNNDUuMzM3LDI2LjY3MzY0NzQgQzQ1LjMzNywyNC4yNTk0Njc3IDQ2LjAxOSwyMS45NDQzMzY0IDQ3LjM2MiwxOS43OTIyODQ5IEM0Ny41ODksMTkuNDI5MTA3NCA0Ny41NTksMTguOTYwODc4NiA0Ny4yODgsMTguNjI5NzE2OCBDNDYuODkzLDE4LjE0NTQ4MDIgNDYuNDc5LDE3LjYzNjIzMTMgNDYuMDcsMTcuMTI5OTg0IEM0NS43NjYsMTYuNzUyNzk5NyA0NS4yMzQsMTYuNjQ5NzQ5MyA0NC44MDksMTYuODgzODYzNyBDNDIuOTI2LDE3LjkyNDM3MjEgNDAuOTYzLDE4LjQ1MTYyOTggMzguOTc2LDE4LjQ1MTYyOTggQzM2LjU3NiwxOC40NTE2Mjk4IDM0LjQ4MiwxNy44MDgzMTU0IDMyLjU3LDE2LjQ4MjY2NzcgQzMyLjIyOCwxNi4yNDQ1NTEzIDMxLjc3MywxNi4yNDQ1NTEzIDMxLjQzMSwxNi40ODI2Njc3IEMyOS41MTksMTcuODA4MzE1NCAyNy40MjQsMTguNDUxNjI5OCAyNS4wMjUsMTguNDUxNjI5OCBDMjMuMDM3LDE4LjQ1MTYyOTggMjEuMDc0LDE3LjkyNDM3MjEgMTkuMTkyLDE2Ljg4Mzg2MzcgQzE4Ljc2NiwxNi42NDk3NDkzIDE4LjIzNiwxNi43NTI3OTk3IDE3LjkzMSwxNy4xMjk5ODQgQzE3LjUyMiwxNy42MzYyMzEzIDE3LjEwOCwxOC4xNDU0ODAyIDE2LjcxMiwxOC42Mjk3MTY4IEMxNi40NDIsMTguOTYwODc4NiAxNi40MTEsMTkuNDI5MTA3NCAxNi42MzksMTkuNzkyMjg0OSBDMTcuOTgyLDIxLjk0NDMzNjQgMTguNjYzLDI0LjI1OTQ2NzcgMTguNjYzLDI2LjY3MzY0NzQgQzE4LjY2MywyOS43OTgxNzQxIDE3LjQwMSwzMS45NzQyMzc0IDE2LjI4NiwzMy44OTUxNzYxIEMxNS4yMiwzNS43MzQwNzQ2IDE0LjU2NiwzNi45NTU2NzE1IDE0LjU2NiwzOC44MjQ1ODQ3IEMxNC41NjYsNDMuMTg3NzE2NyAyMC41NTEsNDQuNjAzNDA4NSAyMi4zODYsNDQuOTMyNTY5MyBDMjYuMTM2LDQ1LjYwNjg5ODggMjkuNDEsNDcuMTk3Njc2MSAzMS40OTcsNDguNDEyMjY5NiBDMzEuNjUzLDQ4LjUwMjMxMzYgMzEuODI2LDQ4LjU0ODMzNjEgMzIsNDguNTQ4MzM2MSBDMzIuMTc0LDQ4LjU0ODMzNjEgMzIuMzQ4LDQ4LjUwMjMxMzYgMzIuNTAzLDQ4LjQxMjI2OTYgQzM0LjU5LDQ3LjE5NzY3NjEgMzcuODY1LDQ1LjYwNjg5ODggNDEuNjE1LDQ0LjkzMjU2OTMgQzQzLjQ0OSw0NC42MDM0MDg1IDQ5LjQzNSw0My4xODc3MTY3IDQ5LjQzNSwzOC44MjQ1ODQ3IEM0OS40MzUsMzYuOTU1NjcxNSA0OC43ODEsMzUuNzM0MDc0NiA0Ny43MTQsMzMuODk1MTc2MSBDNDYuNiwzMS45NzQyMzc0IDQ1LjMzNywyOS43OTgxNzQxIDQ1LjMzNywyNi42NzM2NDc0IE00Mi4wNjgsNDcuNDU4ODAzNyBDMzcuNDAyLDQ4LjI5NzIxMzQgMzMuNDY4LDUwLjc1NTQxNDYgMzIsNTEuNzY3OTA5MyBDMzAuNTMyLDUwLjc1NTQxNDYgMjYuNTk5LDQ4LjI5NzIxMzQgMjEuOTMzLDQ3LjQ1ODgwMzcgQzE5LjYwMyw0Ny4wMzk1OTg5IDEyLDQ1LjE3ODY4OTYgMTIsMzguODI0NTg0NyBDMTIsMzYuMTcwMjg3OCAxMy4wMDQsMzQuNDM4NDQxNSAxNC4wNjgsMzIuNjA1NTQ1OSBDMTUuMDY2LDMwLjg4NTcwNTUgMTYuMDk4LDI5LjEwNjgzNjMgMTYuMDk4LDI2LjY3MzY0NzQgQzE2LjA5OCwyMy4wMDY4NTU2IDE0LjA3MSwyMC4zNzE1Njc5IDEyLjk0MSwxOS4xODY5ODkxIEMxNC4wOTUsMTcuNzgyMzAyNyAxNi42MzYsMTQuNjgwNzg3MiAxOC4wMjksMTIuODk2OTE1NSBDMjAuMTUxLDE0LjgzMTg2MSAyMi42LDE1Ljg4NTM3NTggMjUuMDI1LDE1Ljg4NTM3NTggQzI3LjcyNiwxNS44ODUzNzU4IDI5Ljk2NywxNC44MTk4NTUyIDMyLDEyLjU0ODc0NTQgQzM0LjAzMywxNC44MTk4NTUyIDM2LjI3NSwxNS44ODUzNzU4IDM4Ljk3NiwxNS44ODUzNzU4IEM0MS40MDEsMTUuODg1Mzc1OCA0My44NSwxNC44MzE4NjEgNDUuOTcyLDEyLjg5NjkxNTUgQzQ3LjM2NSwxNC42ODA3ODcyIDQ5LjkwNiwxNy43ODIzMDI3IDUxLjA2LDE5LjE4Njk4OTEgQzQ5LjkzLDIwLjM3MTU2NzkgNDcuOTAzLDIzLjAwNjg1NTYgNDcuOTAzLDI2LjY3MzY0NzQgQzQ3LjkwMywyOS4xMDY4MzYzIDQ4LjkzNSwzMC44ODU3MDU1IDQ5LjkzMywzMi42MDU1NDU5IEM1MC45OTYsMzQuNDM4NDQxNSA1MiwzNi4xNzAyODc4IDUyLDM4LjgyNDU4NDcgQzUyLDQ1LjE3ODY4OTYgNDQuMzk4LDQ3LjAzOTU5ODkgNDIuMDY4LDQ3LjQ1ODgwMzcgTTUxLjY2MiwzMS42MDEwNTUxIEM1MC43MTgsMjkuOTc0MjYwMSA0OS45MDMsMjguNTY3NTcyOCA0OS45MDMsMjYuNjczNjQ3NCBDNDkuOTAzLDIyLjY3MTY5MTggNTMuMDI0LDIwLjA3MTQyMTMgNTMuMDUzLDIwLjA0NzQwOTUgQzUzLjI2LDE5Ljg3OTMyNzQgNTMuMzkyLDE5LjYzNjIwODYgNTMuNDE5LDE5LjM3MDA3ODYgQzUzLjQ0NiwxOS4xMDM5NDg1IDUzLjM2NSwxOC44Mzg4MTkgNTMuMTk2LDE4LjYzMjcxODMgQzUzLjE0NCwxOC41NzA2ODc5IDQ4LjA0OSwxMi4zOTM2Njk2IDQ2Ljg4NSwxMC43OTc4ODk5IEM0Ni43MDksMTAuNTU2NzcyMSA0Ni40MzYsMTAuNDA2Njk4NyA0Ni4xMzgsMTAuMzg4Njg5OSBDNDUuODQ1LDEwLjM2OTY4MDYgNDUuNTUsMTAuNDg2NzM3OCA0NS4zNDcsMTAuNzAzODQzOSBDNDMuNDMsMTIuNzU0ODQ2MSA0MS4xNjcsMTMuODg0Mzk4MSAzOC45NzYsMTMuODg0Mzk4MSBDMzYuNTYsMTMuODg0Mzk4MSAzNC42NTQsMTIuODAwODY4NiAzMi43OTQsMTAuMzcwNjgxMSBDMzIuNDE1LDkuODc2NDM5NjIgMzEuNTg1LDkuODc2NDM5NjIgMzEuMjA2LDEwLjM3MDY4MTEgQzI5LjM0NywxMi44MDA4Njg2IDI3LjQ0MSwxMy44ODQzOTgxIDI1LjAyNSwxMy44ODQzOTgxIEMyMi44MzMsMTMuODg0Mzk4MSAyMC41NzEsMTIuNzU0ODQ2MSAxOC42NTQsMTAuNzAzODQzOSBDMTguNDUsMTAuNDg1NzM3MyAxOC4xNTQsMTAuMzY0Njc4MiAxNy44NjMsMTAuMzg4Njg5OSBDMTcuNTY1LDEwLjQwNjY5ODcgMTcuMjkxLDEwLjU1Njc3MjEgMTcuMTE1LDEwLjc5Nzg4OTkgQzE1Ljk1MSwxMi4zOTM2Njk2IDEwLjg1NywxOC41NzA2ODc5IDEwLjgwNSwxOC42MzI3MTgzIEMxMC42MzUsMTguODM4ODE5IDEwLjU1NSwxOS4xMDM5NDg1IDEwLjU4MSwxOS4zNzAwNzg2IEMxMC42MDksMTkuNjM2MjA4NiAxMC43NCwxOS44NzkzMjc0IDEwLjk0OCwyMC4wNDc0MDk1IEMxMC45OCwyMC4wNzM0MjIyIDE0LjA5OCwyMi42NDE2NzcyIDE0LjA5OCwyNi42NzM2NDc0IEMxNC4wOTgsMjguNTY3NTcyOCAxMy4yODIsMjkuOTc0MjYwMSAxMi4zMzgsMzEuNjAxMDU1MSBDMTEuMjQyLDMzLjQ4OTk3ODEgMTAsMzUuNjMxMDI0MyAxMCwzOC44MjQ1ODQ3IEMxMCw0NC4xNjExOTI0IDE0LjMyOCw0OC4xMjUxMjkzIDIxLjU3OSw0OS40Mjg3NjYzIEMyNi44OTUsNTAuMzgzMjMyNyAzMS4zNDcsNTMuNzU5ODgyNyAzMS4zOTIsNTMuNzkzODk5MyBDMzEuNTcyLDUzLjkzMTk2NjggMzEuNzg1LDU0IDMyLDU0IEMzMi4yMTUsNTQgMzIuNDMsNTMuOTMwOTY2MyAzMi42MSw1My43OTI4OTg4IEMzMi42NTQsNTMuNzU4ODgyMiAzNy4wODgsNTAuMzg3MjM0NyA0Mi40MjEsNDkuNDI4NzY2MyBDNDkuNjcyLDQ4LjEyNTEyOTMgNTQsNDQuMTYxMTkyNCA1NCwzOC44MjQ1ODQ3IEM1NCwzNS42MzEwMjQzIDUyLjc1OCwzMy40ODk5NzgxIDUxLjY2MiwzMS42MDEwNTUxIiBpZD0iQW1hem9uLVJvdXRlLTUzLUljb25fNDhfU3F1aWQiIGZpbGw9IiNGRkZGRkYiPjwvcGF0aD4KICAgIDwvZz4KPC9zdmc+">
+        <li data-from="1" data-to="2">www.example.com を最後まで調べてと頼む（再帰）</li>
+        <li data-from="2" data-to="3">ルートに聞く（反復）</li>
+        <li data-from="3" data-to="2" data-kind="reply">.com のネームサーバーを教える</li>
+        <li data-from="2" data-to="3">.com に聞く（反復）</li>
+        <li data-from="3" data-to="2" data-kind="reply">example.com のネームサーバーを教える</li>
+        <li data-from="2" data-to="4">www.example.com の IP アドレスを聞く（反復）</li>
+        <li data-from="4" data-to="2" data-kind="reply">198.51.100.10 と TTL を返す</li>
+        <li data-from="2" data-to="1" data-kind="reply">198.51.100.10 を返す</li>
+      </ol>
+      <figcaption>リゾルバーに何もキャッシュが無いときの流れ。ルートと .com は、www.example.com の IP アドレスの代わりに「次に聞く相手」を教える。</figcaption>
+    </figure>
+    <p>リゾルバーは答えを TTL（キャッシュしてよい秒数）の間だけ覚えておき、その間は聞き直さない。example.com のネームサーバーがどれかも覚えておくので、そのキャッシュが残っている間は、ルートと .com への問い合わせを省ける。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>AWS の部品</th><th>DNS での役割</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Amazon Route 53（パブリックホストゾーン）</th><td>権威ネームサーバー。example.com の答えを持つ</td></tr>
+      <tr><th scope="row">Route 53 VPC Resolver</th><td>リゾルバー。VPC の中の端末の代わりに調べる</td></tr>
+      </tbody>
+    </table></div>
+    <p>VPC の中のインスタンスは既定で Route 53 VPC Resolver を使う。Resolver のアドレスは、VPC のプライマリの IPv4 CIDR の先頭に 2 を足したもの。10.0.0.0/16 なら 10.0.0.2 になる。169.254.169.253 でも届く。</p>
+    <p>よく使うレコードは、名前を IPv4 アドレスに結び付ける A レコードと、IPv6 アドレスに結び付ける AAAA レコード。</p>
+    <p>AWS で出会う場所は、Route 53 のホストゾーンと、VPC の名前解決。</p>
+    <div class="point"><p>「レコードを直したのに、一部の利用者だけ古い接続先のまま」なら、TTL の間のキャッシュを疑う。切り替えの予定があるなら、前もって TTL を短くしておく。</p></div>
+    <div class="trap"><p>Route 53 VPC Resolver との通信は、セキュリティグループとネットワーク ACL では止められない。「DNS を止める」つもりで 53 番を拒否しても、止まらない。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html">Amazon Route 53 concepts</a>、<a href="https://aws.amazon.com/route53/faqs/">Amazon Route 53 FAQs</a>、<a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-dns-service.html">How internet traffic is routed to your website or web application</a>、<a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html">What is Route 53 VPC Resolver?</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/AmazonDNS-concepts.html">Understanding Amazon DNS</a>（確認 2026-12-30）</p>
+  </section>
+
+  <section class="topic" id="t-0-2-tls-certificate" data-skills="0.2.3" data-note="ans0-tls-certificates">
+    <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtQ2VydGlmaWNhdGUtTWFuYWdlcl80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtQ2VydGlmaWNhdGUtTWFuYWdlcl80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L1NlY3VyaXR5LUlkZW50aXR5LUNvbXBsaWFuY2UiIGZpbGw9IiNERDM0NEMiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTI4LjcyMiwzMC45ODEgQzI4Ljk0NiwzMS4yMTQgMjkuMDQyLDMxLjU0MSAyOC45ODMsMzEuODU4IEwyOC4zOTQsMzQuOTk4IEwzMS40ODYsMzMuMTQzIEMzMS42NDQsMzMuMDQ3IDMxLjgyMywzMyAzMiwzMyBDMzIuMTc4LDMzIDMyLjM1NywzMy4wNDcgMzIuNTE1LDMzLjE0MyBMMzUuNjA4LDM0Ljk5OCBMMzUuMDE4LDMxLjg1MiBDMzQuOTU4LDMxLjUzNSAzNS4wNTUsMzEuMjA5IDM1LjI3OSwzMC45NzYgTDM3Ljk0LDI4LjE5NyBMMzQuMzU1LDI3LjY2NSBDMzQuMDQxLDI3LjYxOCAzMy43NjksMjcuNDI2IDMzLjYxOSwyNy4xNDcgTDMxLjk5MiwyNC4xMDQgTDMwLjMyNSwyNy4xNTggQzMwLjE3NSwyNy40MzIgMjkuOTA2LDI3LjYyMSAyOS41OTYsMjcuNjY4IEwyNi4wNTcsMjguMjA0IEwyOC43MjIsMzAuOTgxIFogTTI2LjAxOCwzNi44MTUgTDI2LjkyMiwzMS45OTUgTDIzLjI3OSwyOC4xOTcgQzIzLjAyLDI3LjkyNyAyMi45MzMsMjcuNTM2IDIzLjA1NCwyNy4xODMgQzIzLjE3NCwyNi44MjkgMjMuNDgxLDI2LjU3MiAyMy44NTEsMjYuNTE2IEwyOC44MDYsMjUuNzY0IEwzMS4xMjIsMjEuNTIxIEMzMS4yOTgsMjEuMiAzMS42MzUsMjEgMzIsMjEgTDMyLjAwNCwyMSBDMzIuMzcxLDIxLjAwMiAzMi43MDgsMjEuMjA1IDMyLjg4MiwyMS41MjggTDM1LjE0NiwyNS43NiBMNDAuMTQ3LDI2LjUwMyBDNDAuNTE3LDI2LjU1OCA0MC44MjYsMjYuODE0IDQwLjk0NywyNy4xNjggQzQxLjA2OCwyNy41MjMgNDAuOTgxLDI3LjkxNCA0MC43MjIsMjguMTg0IEwzNy4wNzcsMzEuOTg4IEwzNy45ODMsMzYuODE2IEMzOC4wNTYsMzcuMjAzIDM3Ljg5NSwzNy41OTYgMzcuNTcyLDM3LjgyMSBDMzcuMjQ5LDM4LjA0NSAzNi44MjUsMzguMDYgMzYuNDg2LDM3Ljg1NyBMMzIsMzUuMTY2IEwyNy41MTUsMzcuODU3IEMyNy4zNTYsMzcuOTUzIDI3LjE3OCwzOCAyNywzOCBDMjYuOCwzOCAyNi42LDM3Ljk0IDI2LjQyOSwzNy44MjEgQzI2LjEwNiwzNy41OTYgMjUuOTQ1LDM3LjIwMyAyNi4wMTgsMzYuODE1IEwyNi4wMTgsMzYuODE1IFogTTEyLDE3LjAxNyBMNTEuOTk3LDE3LjAxNyBMNTEuOTk3LDEzIEwxMiwxMyBMMTIsMTcuMDE3IFogTTU0LDUyIEM1NCw1Mi4yNjUgNTMuODk1LDUyLjUyIDUzLjcwNyw1Mi43MDcgQzUzLjUyLDUyLjg5NSA1My4yNjYsNTMgNTMsNTMgTDQ4LDUzIEw0OCw1MSBMNTIsNTEgTDUxLjk5OCwxOS4wMTcgTDEyLDE5LjAxNyBMMTIsNTEgTDQxLDUxIEw0MSw1MyBMMTEsNTMgQzEwLjQ0OCw1MyAxMCw1Mi41NTIgMTAsNTIgTDEwLDEyIEMxMCwxMS40NDggMTAuNDQ4LDExIDExLDExIEw1Mi45OTcsMTEgQzUzLjU1LDExIDUzLjk5NywxMS40NDggNTMuOTk3LDEyIEw1NCw1MiBaIE0xOSw0NyBMMjQsNDcgTDI0LDQ1IEwxOSw0NSBMMTksNDcgWiBNMjcsNDcgTDM4LDQ3IEwzOCw0NSBMMjcsNDUgTDI3LDQ3IFogTTE5LDQyLjk5NyBMMjQsNDIuOTk3IEwyNCw0MC45OTcgTDE5LDQwLjk5NyBMMTksNDIuOTk3IFogTTI3LDQzIEw0NSw0MyBMNDUsNDEgTDI3LDQxIEwyNyw0MyBaIiBpZD0iQVdTLUNlcnRpZmljYXRlLU1hbmFnZXJfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">TLS は、証明書で相手を確かめてから、共通の鍵で暗号化する</h3>
+    <p><span class="tag">0.2.3</span></p>
+    <p class="gist">どこで暗号を解くか（終端）で、途中の機器が中身を見られるかと、証明書を置く場所が決まる。</p>
+    <p>HTTP の通信はそのままでは平文で流れる。HTTPS は TLS で相手の確認と暗号化を済ませてから HTTP を流す。相手の確認に使うのがサーバー証明書で、ドメイン名、公開鍵、有効期限、認証局（CA）の署名が入っている。</p>
+    <figure class="diagram">
+      <ol class="seq" data-actors="クライアント|サーバー" data-icons="|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==">
+        <li data-from="1" data-to="2">TCP の接続を作る</li>
+        <li data-from="1" data-to="2">TLS を始める。つなぎたいホスト名も伝える（SNI）</li>
+        <li data-from="2" data-to="1" data-kind="reply">サーバー証明書を送る</li>
+        <li data-from="1" data-to="1">認証局の署名、ドメイン名、期限を確かめる</li>
+        <li data-from="1" data-to="2">セッション鍵で暗号化した HTTP を送る</li>
+        <li data-from="2" data-to="1" data-kind="reply">セッション鍵で暗号化した応答を返す</li>
+      </ol>
+      <figcaption>証明書を使うのは最初の確認。データの暗号化には、両端が用意したセッション鍵を使う。</figcaption>
+    </figure>
+    <p>両端はこのやり取りの中で鍵を交換し、HTTP を送る前にセッション鍵を用意する。鍵を交換する細かい順番は図では省いた。</p>
+    <p>クライアントが証明書を信じるのは、クライアントが信頼している認証局が署名しているから。暗号化に別のセッション鍵を使うのは、公開鍵暗号の計算が重いため。</p>
+    <p>SNI はつなぎたいホスト名をクライアントが伝えるしくみ。1 つのロードバランサーに複数の証明書を置いても、名前に合うものを選べる。</p>
+    <p>暗号を解く場所を<b>終端</b>という。ロードバランサーを使うときは、終端の場所を選べる。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>選び方</th><th>証明書を置く場所</th><th>ロードバランサーは HTTP を読めるか</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">ALB の HTTPS リスナー</th><td>ALB</td><td><span class="yes">読める</span>（パスやホスト名で振り分ける）</td></tr>
+      <tr><th scope="row">NLB の TLS リスナー</th><td>NLB</td><td><span class="no">読まない</span>（復号はするが、振り分けはレイヤー 4）</td></tr>
+      <tr><th scope="row">NLB の TCP リスナー（443）</th><td>ターゲットのサーバー</td><td><span class="no">読めない</span>（暗号化されたまま渡す）</td></tr>
+      </tbody>
+    </table></div>
+    <p>AWS で出会う場所は、AWS Certificate Manager の証明書と、Elastic Load Balancing のリスナー。</p>
+    <div class="point"><p>「クライアントからサーバーまで一度も復号しない」なら、NLB の TCP リスナー。「証明書を 1 か所で管理したい」「復号の負荷をサーバーから外したい」なら、ロードバランサーで終端する。ただし、ロードバランサーからサーバーまでを改めて暗号化すると、サーバーにも TLS の処理が残る。</p></div>
+    <p class="src"><a href="https://aws.amazon.com/what-is/ssl-certificate/">What is an SSL/TLS Certificate?</a>、<a href="https://aws.amazon.com/blogs/aws/new-tls-termination-for-network-load-balancers/">New – TLS Termination for Network Load Balancers</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html">Listeners for your Network Load Balancers</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/https-listener-certificates.html">SSL certificates for your Application Load Balancer</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/network/tls-listener-certificates.html">Server certificates for your Network Load Balancer</a>、<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/application-load-balancer-type-target-group-for-network-load-balancer/">Application Load Balancer-type Target Group for Network Load Balancer</a>（確認 2026-12-30）</p>
+  </section>
+
+  <section class="topic" id="t-0-2-mtu-mss" data-skills="0.2.4" data-note="ans0-mtu-mss">
+    <h3>経路の途中に小さい MTU があると、大きなパケットは分割されるか、落とされる</h3>
+    <p><span class="tag">0.2.4</span></p>
+    <p class="gist">MTU は IP パケット全体の上限、MSS はその中に入る TCP のデータの上限。IPv4 では、IP と TCP の基本のヘッダー 40 バイトを引いて求める。</p>
+    <p>1 回に送れる IP パケットの大きさには上限があり、これを MTU という。上限は区間ごとに違い、通せるのは経路の中で最も小さい MTU まで。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>区間</th><th>MTU</th><th>IPv4 の MSS（MTU − 40）</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">VPC の中（ジャンボフレーム）</th><td>9001</td><td>8961</td></tr>
+      <tr><th scope="row">Transit Gateway（VPC どうしなど）、NAT ゲートウェイ</th><td>8500</td><td>8460</td></tr>
+      <tr><th scope="row">インターネットゲートウェイ</th><td>1500</td><td>1460</td></tr>
+      <tr><th scope="row">Site-to-Site VPN のトンネル</th><td>最大 1446</td><td>最大 1406</td></tr>
+      </tbody>
+    </table></div>
+    <p>VPN で小さくなるのは、暗号化と包み直しのためのヘッダーが加わるから。1500 バイトから、その分を引いた残りしか元のパケットに使えない。実際の値は暗号のアルゴリズムで変わり、AES-CBC と SHA2-256 の組み合わせで、NAT トラバーサル（IPsec のパケットを UDP で包む方法）を使わなければ、MTU 1438、MSS 1398 になる。</p>
+    <p>大きすぎるパケットが途中の機器に届くと、分割（断片化）されるか、落とされる。IP ヘッダーに「分割しない」印（DF フラグ）が付いていれば落とされる。IPv6 では、途中の機器は分割しない。落とした機器が送信元に ICMP で知らせ、送信元がパケットを小さくして送り直す。このしくみを<b>パス MTU 検出</b>という。</p>
+    <figure class="diagram">
+      <ol class="seq" data-actors="送信元|途中の機器（MTU 1500）|宛先" data-icons="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==||data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==">
+        <li data-from="1" data-to="2" data-kind="fail">9001 バイトのパケット（分割しない印つき）</li>
+        <li data-from="2" data-to="2">1500 より大きいので落とす</li>
+        <li data-from="2" data-to="1" data-kind="reply">ICMP「Fragmentation Needed」（タイプ 3、コード 4）</li>
+        <li data-from="1" data-to="2">1500 バイトに小さくして送り直す</li>
+        <li data-from="2" data-to="3">MTU に収まるので、宛先へ渡す</li>
+      </ol>
+      <figcaption>知らせの ICMP が途中で拒否されると、送信元は小さくすべきことに気づけない。</figcaption>
+    </figure>
+    <p>IPv6 では、ICMPv6 の「Packet Too Big」（タイプ 2）が同じ役目をする。</p>
+    <p>ICMP に頼らない方法もある。TCP の両端は接続を作るときに MSS を取り決めるので、途中の機器がその値を小さく書き換えておけば、両端は 1 つのパケットに入れるデータを減らす。これを MSS クランプという。MSS は TCP の値なので、MSS クランプは UDP の通信には働かない。NAT ゲートウェイと Transit Gateway は、この処理をしている。</p>
+    <p>AWS で出会う場所は、Site-to-Site VPN、Transit Gateway、Direct Connect、インスタンスのネットワークインターフェイス。Site-to-Site VPN はジャンボフレームにもパス MTU 検出にも対応しない。</p>
+    <div class="point"><p>「接続はできて小さな応答は返るが、大きなファイルの転送で止まる」は、MTU の問題の典型。DF フラグを付け、大きさを変えた ping で、どこまで通るかを測る。</p></div>
+    <div class="trap"><p>ネットワーク ACL で ICMP をすべて拒否すると、パス MTU 検出の知らせまで落ちる。セキュリティグループで許していても、届かない。</p></div>
+    <p class="src"><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/network_mtu.html">Network maximum transmission unit (MTU) for your EC2 instance</a>、<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/aws-site-to-site-vpn-choosing-the-right-options-to-optimize-performance/">AWS Site-to-Site VPN, choosing the right options to optimize performance</a>、<a href="https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html">AWS Site-to-Site VPN quotas</a>、<a href="https://docs.aws.amazon.com/vpn/latest/s2svpn/cgw-best-practice.html">Best practices for an AWS Site-to-Site VPN customer gateway device</a>、<a href="https://docs.aws.amazon.com/vpc/latest/tgw/transit-gateway-quotas.html">AWS Transit Gateway Quotas</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html">NAT gateway basics</a>、<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/improving-performance-on-aws-and-hybrid-networks/">Improving Performance on AWS and Hybrid Networks</a>、<a href="https://docs.aws.amazon.com/vpn/latest/s2svpn/Cisco_Troubleshooting.html">Troubleshoot AWS Site-to-Site VPN connectivity with a Cisco IOS customer gateway device</a>（確認 2026-12-30）</p>
+  </section>
+
+  <section class="quiz" id="quiz-0-2">
+    <h3>確認問題</h3>
+
+    <article class="q" id="q-0-2-01" data-answer="b" data-skills="0.2.1">
+      <p class="q-stem">パブリックサブネットのウェブサーバー（ポート 443）に、インターネットのいろいろな OS のクライアントが IPv4 で接続する。クライアントは 1024〜65535 の中から選んだ送信元ポートを使う。サーバーにはパブリック IPv4 アドレスがあり、ルートも正しい。セキュリティグループはインバウンドの TCP 443 を許可している。サブネットのネットワーク ACL は、インバウンドの TCP 443 だけを許可している。アウトバウンドに番号の付いたルールは無く、最後の「すべて拒否」だけがある。接続できるようにするには、何を足せばよいか。</p>
+      <ol class="q-choices">
+        <li data-key="a">セキュリティグループのアウトバウンドに、TCP 1024〜65535 の許可</li>
+        <li data-key="b">ネットワーク ACL のアウトバウンドに、TCP 1024〜65535 の許可</li>
+        <li data-key="c">ネットワーク ACL のアウトバウンドに、TCP 443 の許可</li>
+        <li data-key="d">ネットワーク ACL のインバウンドに、TCP 1024〜65535 の許可</li>
+      </ol>
+      <div class="q-explain">
+        <p>帰りのパケットは、送信元が 443、宛先がクライアントのエフェメラルポートになる。クライアントが使う範囲に合わせて、1024〜65535 を許す。</p>
+        <ul class="q-why">
+          <li data-key="a">セキュリティグループはステートフル。許可した通信の応答はアウトバウンドのルールに関係なく通る。止めているのはネットワーク ACL。</li>
+          <li data-key="b">正解。ネットワーク ACL はステートレスなので、応答にも許可が要る。応答の宛先ポートは、クライアントのエフェメラルポート。</li>
+          <li data-key="c">応答の送信元ポートは 443 だが、宛先ポートはクライアントの送信元ポートになる。ルールで見るのは宛先ポート。</li>
+          <li data-key="d">クライアントから入ってくるパケットの宛先ポートは 443 で、すでに許可している。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html">Custom network ACLs for your VPC</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html">Control subnet traffic with network access control lists</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html">Amazon EC2 security group connection tracking</a>（確認 2026-12-30）</p>
+      </div>
+    </article>
+
+    <article class="q" id="q-0-2-02" data-answer="c" data-skills="0.2.1">
+      <p class="q-stem">自社の拠点からインターネットを通って、パブリックサブネットの EC2 インスタンスのパブリック IPv4 アドレスに SSH でつなぐと「Connection timed out」になる。セキュリティグループとネットワーク ACL は、どちらもインバウンドの TCP 22 を拠点の IP アドレスから許可している。インスタンスは正常に動き、SSH のサービスも待ち受けている。サブネットのルートテーブルにも、インターネットゲートウェイへのデフォルトルートがある。次に確かめることとして適切なものはどれか。</p>
+      <ol class="q-choices">
+        <li data-key="a">セキュリティグループのアウトバウンドに、拠点あての TCP 22 の許可があるか</li>
+        <li data-key="b">インスタンスの OS に、パブリック IP アドレスが設定されているか</li>
+        <li data-key="c">ネットワーク ACL のアウトバウンドに、拠点あてのエフェメラルポートの許可があるか</li>
+        <li data-key="d">インターネットゲートウェイのセキュリティグループに、拠点からの TCP 22 の許可があるか</li>
+      </ol>
+      <div class="q-explain">
+        <p>タイムアウトは、返事が届いていない印。行きのルールは確かめてあるので、次は帰りを見る。候補はネットワーク ACL のアウトバウンドと、サブネットのルートテーブル。ルートはもう確かめてあるので、残るのはネットワーク ACL になる。</p>
+        <ul class="q-why">
+          <li data-key="a">セキュリティグループはステートフルなので、応答にアウトバウンドのルールは要らない。</li>
+          <li data-key="b">インスタンスはプライベート IP アドレスしか知らない。パブリック IP アドレスとの変換はインターネットゲートウェイがする。</li>
+          <li data-key="c">正解。SYN は届いていても、SYN-ACK がネットワーク ACL で落ちれば、クライアントからはタイムアウトに見える。</li>
+          <li data-key="d">セキュリティグループはネットワークインターフェイスに付けるもので、インターネットゲートウェイには付かない。</li>
+        </ul>
+        <p class="src"><a href="https://repost.aws/knowledge-center/ec2-linux-resolve-ssh-connection-errors">How do I troubleshoot "Connection refused" or "Connection timed out" errors when I use SSH to connect to my Amazon EC2 instance?</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html">Custom network ACLs for your VPC</a>、<a href="https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html">Enable internet access for a VPC using an internet gateway</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/security-group-connection-tracking.html">Amazon EC2 security group connection tracking</a>（確認 2026-12-30）</p>
+      </div>
+    </article>
+
+    <article class="q" id="q-0-2-03" data-answer="d" data-skills="0.2.2">
+      <p class="q-stem">www.example.com の A レコード（TTL 86,400 秒）の値を、Route 53 で新しいサーバーの IP アドレスに変えた。変更は Route 53 のネームサーバーに反映されているが、数時間たっても、一部の利用者は古いサーバーにつながる。理由として最も適切なものはどれか。</p>
+      <ol class="q-choices">
+        <li data-key="a">ルートネームサーバーが古い IP アドレスを持っている</li>
+        <li data-key="b">.com のネームサーバーが古い IP アドレスを返している</li>
+        <li data-key="c">端末が毎回 Route 53 のネームサーバーに直接聞いている</li>
+        <li data-key="d">利用者のリゾルバーが古い値を TTL の間キャッシュしている</li>
+      </ol>
+      <div class="q-explain">
+        <p>リゾルバーは、TTL が切れるまで聞き直さない。切り替えの前に TTL を短くしておくと、古い値が残る時間を短くできる。</p>
+        <ul class="q-why">
+          <li data-key="a">ルートネームサーバーは .com の担当を教えるだけ。www.example.com の IP アドレスは持たない。</li>
+          <li data-key="b">.com のネームサーバーが返すのは、example.com のネームサーバーの名前。IP アドレスのレコードは持たない。</li>
+          <li data-key="c">端末が権威ネームサーバーと直接やり取りすることは、ほとんど無い。もし直接聞いているなら、新しい値が返る。</li>
+          <li data-key="d">正解。86,400 秒は 24 時間。変更の直前に答えを得たリゾルバーは、最長で 24 時間、古い値を返す。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html">Amazon Route 53 concepts</a>、<a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-dns-service.html">How internet traffic is routed to your website or web application</a>、<a href="https://aws.amazon.com/route53/faqs/">Amazon Route 53 FAQs</a>（確認 2026-12-30）</p>
+      </div>
+    </article>
+
+    <article class="q" id="q-0-2-04" data-answer="a,e" data-skills="0.2.2">
+      <p class="q-stem">VPC の IPv4 CIDR は 10.20.0.0/16 だけで、Route 53 VPC Resolver を既定のまま使っている。プライベートホストゾーンも、ほかの DNS サーバーへ転送するルールも無い。この VPC の中のインスタンスの名前解決について、正しいものはどれか。（2 つ選ぶ）</p>
+      <ol class="q-choices">
+        <li data-key="a">インスタンスは 10.20.0.2 に問い合わせられる</li>
+        <li data-key="b">インスタンスはルートネームサーバーから順に、自分で問い合わせる</li>
+        <li data-key="c">Route 53 VPC Resolver はインターネットの公開のドメイン名には答えられない</li>
+        <li data-key="d">セキュリティグループのアウトバウンドで 53 番を許していないと、Route 53 VPC Resolver に届かない</li>
+        <li data-key="e">Route 53 VPC Resolver は、公開のドメイン名の答えがキャッシュに無ければ、インスタンスの代わりに公開のネームサーバーに問い合わせ、結果を返す</li>
+      </ol>
+      <div class="q-explain">
+        <p>端末は「最後まで調べて」と頼むだけ。順に聞いて回るのは、Route 53 VPC Resolver の役目になる。</p>
+        <ul class="q-why">
+          <li data-key="a">正解。VPC のプライマリの IPv4 CIDR の先頭に 2 を足したアドレスで届く。</li>
+          <li data-key="b">順に当たるのはリゾルバーの仕事。インスタンスはリゾルバーに 1 回頼む。</li>
+          <li data-key="c">公開のドメイン名にも、公開のネームサーバーに問い合わせて答える。</li>
+          <li data-key="d">Route 53 VPC Resolver との通信は、セキュリティグループとネットワーク ACL では止められない。</li>
+          <li data-key="e">正解。インスタンスからは再帰の問い合わせを受け、必要な公開のネームサーバーに聞いて答えを出す。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/vpc/latest/userguide/AmazonDNS-concepts.html">Understanding Amazon DNS</a>、<a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html">What is Route 53 VPC Resolver?</a>、<a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html">Amazon Route 53 concepts</a>（確認 2026-12-30）</p>
+      </div>
+    </article>
+
+    <article class="q" id="q-0-2-05" data-answer="a" data-skills="0.2.3">
+      <p class="q-stem">ある会社の規程では、クライアントから届いた HTTPS の通信を、アプリケーションのサーバーに届くまで一度も復号してはならない。通信は複数のサーバーに分散させる。どの構成にすればよいか。</p>
+      <ol class="q-choices">
+        <li data-key="a">Network Load Balancer にポート 443 の TCP リスナーを作り、証明書を各サーバーに置く</li>
+        <li data-key="b">Network Load Balancer に TLS リスナーを作り、証明書を Network Load Balancer に置く</li>
+        <li data-key="c">Application Load Balancer に HTTPS リスナーを作り、証明書を Application Load Balancer に置く</li>
+        <li data-key="d">Application Load Balancer に HTTPS リスナーを作り、サーバーへの通信も HTTPS にする</li>
+      </ol>
+      <div class="q-explain">
+        <p>決め手は「一度も復号しない」。終端がサーバーになる構成を選ぶ。その代わり、ロードバランサーはパスやホスト名で振り分けられない。</p>
+        <ul class="q-why">
+          <li data-key="a">正解。TCP リスナーは暗号化されたパケットをそのまま渡す。TLS の終端はサーバーがする。</li>
+          <li data-key="b">TLS リスナーでは、Network Load Balancer が接続を終端して復号する。</li>
+          <li data-key="c">HTTPS リスナーでは、Application Load Balancer が復号し、HTTP の中身を見て振り分ける。</li>
+          <li data-key="d">サーバーまでの区間を暗号化し直しても、Application Load Balancer の中で一度は復号する。</li>
+        </ul>
+        <p class="src"><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/network/load-balancer-listeners.html">Listeners for your Network Load Balancers</a>、<a href="https://aws.amazon.com/blogs/aws/new-tls-termination-for-network-load-balancers/">New – TLS Termination for Network Load Balancers</a>、<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/application-load-balancer-type-target-group-for-network-load-balancer/">Application Load Balancer-type Target Group for Network Load Balancer</a>（確認 2026-12-30）</p>
+      </div>
+    </article>
+
+    <article class="q" id="q-0-2-06" data-answer="c" data-skills="0.2.4">
+      <p class="q-stem">Site-to-Site VPN でつないだオンプレミスのサーバーから、VPC のデータベースに接続する。ログインと、結果が数行の問い合わせは成功する。結果が大きい問い合わせだけは、途中で止まって返ってこない。パケットキャプチャを取ると、データベースが同じ 1500 バイトのパケット（DF フラグ付き）を何度も送り直していた。原因として最も可能性が高いものはどれか。</p>
+      <ol class="q-choices">
+        <li data-key="a">VPC のルートテーブルに、オンプレミスへのルートが無い</li>
+        <li data-key="b">セキュリティグループがデータベースのポートを許可していない</li>
+        <li data-key="c">大きなパケットがトンネルの MTU を超え、落とされている</li>
+        <li data-key="d">VPN のトンネルで、IPsec の取り決めが終わっていない</li>
+      </ol>
+      <div class="q-explain">
+        <p>決め手は、大きなパケットだけが何度も送り直されていること。結果が大きくても、1 つずつのパケットが上限に収まっていれば届く。Site-to-Site VPN はパス MTU 検出に対応しないので、MSS を小さくして、トンネルの MTU に収める。トンネルの MTU は最大 1446 バイトで、暗号のアルゴリズムと NAT トラバーサルの有無によってさらに小さくなる。</p>
+        <ul class="q-why">
+          <li data-key="a">ルートが無ければ応答が 1 つも戻らず、ログインもできない。</li>
+          <li data-key="b">ポートが閉じていれば、接続そのものができない。</li>
+          <li data-key="c">正解。上限に収まる小さなパケットは通り、1500 バイトのパケットは届かないので、送り直しが続く。</li>
+          <li data-key="d">ログインと小さな問い合わせが通っているので、使えるトンネルはある。取り決めの終わっていないトンネルがほかにあっても、大きなパケットだけが止まる理由にはならない。</li>
+        </ul>
+        <p class="src"><a href="https://aws.amazon.com/blogs/networking-and-content-delivery/aws-site-to-site-vpn-choosing-the-right-options-to-optimize-performance/">AWS Site-to-Site VPN, choosing the right options to optimize performance</a>、<a href="https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html">AWS Site-to-Site VPN quotas</a>、<a href="https://docs.aws.amazon.com/vpn/latest/s2svpn/cgw-best-practice.html">Best practices for an AWS Site-to-Site VPN customer gateway device</a>、<a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/network_mtu.html">Network maximum transmission unit (MTU) for your EC2 instance</a>（確認 2026-12-30）</p>
+      </div>
+    </article>
+
+  </section>
+</section>
+
+
+</main>
+<p class="crumb"><a href="../d0-network-basics.html">この分野の目次</a> · <a href="task-0-1.html">前: タスク 0.1: アドレスと経路を読む</a> · <a href="task-0-3.html">次: タスク 0.3: 拠点とクラウドをつなぐしくみを知る</a></p>
+</div>
+<script>
+/* 学習ページ共通のスクリプト。
+ * - 解答・理解度・「わからない」メモをブラウザ（localStorage）に保存する
+ * - つまずきを JSON に書き出す（feedback/inbox/ に置いて reflect-feedback スキルに渡す）
+ * ページ側は HTML の構造（templates/domain.html）を守るだけでよい。
+ */
+(function () {
+  'use strict';
+  var body = document.body;
+  var exam = body.dataset.exam;
+  if (!exam) return;
+  document.documentElement.classList.add('js');
+
+  var SCHEMA = 'awscert-feedback/1';
+  function key(page) { return 'awscert:' + exam + ':' + page; }
+  function load(page) {
+    try { return JSON.parse(localStorage.getItem(key(page))) || {}; } catch (e) { return {}; }
+  }
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function pill(label, value, cls) {
+    var p = el('span', { 'class': 'pill' + (cls ? ' ' + cls : '') });
+    p.append(label + ' ');
+    p.append(el('b', {}, value));
+    return p;
+  }
+  function pills(target, summary) {
+    target.textContent = '';
+    if (!summary) { target.append(el('span', { 'class': 'todo' }, 'まだ記録がありません')); return; }
+    target.append(pill('理解したトピック', summary.topics_ok + ' / ' + summary.topics_total));
+    target.append(pill('正解した問題', summary.questions_correct + ' / ' + summary.questions_total));
+    if (summary.unclear > 0) target.append(pill('わからない', String(summary.unclear), 'ask'));
+  }
+
+  /* ---------- 配色の切り替え（自動 / ライト / ダーク）。選んだ値は全ページ共通で覚える ---------- */
+  (function () {
+    var THEME_KEY = 'awscert:theme';
+    var root = document.documentElement;
+    function read() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+    function apply(value) {
+      if (value === 'light' || value === 'dark') root.setAttribute('data-theme', value);
+      else root.removeAttribute('data-theme');
+    }
+    var current = read();
+    apply(current);
+    var head = document.querySelector('.page-head');
+    if (!head) return;
+    var box = el('div', { 'class': 'theme-toggle', role: 'group', 'aria-label': '配色' });
+    var buttons = [['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(function (pair) {
+      var b = el('button', { type: 'button' }, pair[1]);
+      b.addEventListener('click', function () {
+        current = pair[0];
+        try { localStorage.setItem(THEME_KEY, current); } catch (e) { /* 保存できなくても、このページでは切り替わる */ }
+        apply(current);
+        paint();
+      });
+      box.append(b);
+      return [pair[0], b];
+    });
+    function paint() {
+      buttons.forEach(function (pair) { pair[1].setAttribute('aria-pressed', pair[0] === current ? 'true' : 'false'); });
+    }
+    paint();
+    head.append(box);
+  })();
+
+  /* ---------- 試験のトップページ ---------- */
+  if (body.dataset.kind === 'exam-index') {
+    document.querySelectorAll('[data-progress-for]').forEach(function (node) {
+      pills(node, load(node.dataset.progressFor).summary);
+    });
+    return;
+  }
+
+  /* ---------- 分野のページ ---------- */
+  var page = body.dataset.page;
+  if (!page) return;
+  var state = load(page);
+  state.topics = state.topics || {};
+  state.questions = state.questions || {};
+  state.page_memo = state.page_memo || '';
+
+  var topics = Array.prototype.slice.call(document.querySelectorAll('section.topic'));
+  var questions = Array.prototype.slice.call(document.querySelectorAll('article.q'));
+
+  function answerOf(q) {
+    return (q.dataset.answer || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).sort();
+  }
+  function summarize() {
+    var unclear = 0, ok = 0, correct = 0, answered = 0, first = 0;
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status === 'ok') ok++;
+      if (s.status === 'unclear') unclear++;
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      if (s.attempts) answered++;
+      if (s.correct) correct++;
+      if (s.first_correct) first++;
+      if (s.unclear) unclear++;
+    });
+    return {
+      topics_ok: ok, topics_total: topics.length,
+      questions_correct: correct, questions_first_correct: first,
+      questions_answered: answered, questions_total: questions.length,
+      unclear: unclear
+    };
+  }
+  function save() {
+    state.summary = summarize();
+    state.updated_at = new Date().toISOString();
+    try { localStorage.setItem(key(page), JSON.stringify(state)); } catch (e) { /* 保存できなくても学習は続けられる */ }
+    renderProgress();
+    renderPanel();
+    renderTocMarks();
+  }
+
+  /* 目次 */
+  var toc = document.getElementById('toc');
+  function buildToc() {
+    if (!toc) return;
+    var top = el('ol');
+    document.querySelectorAll('section.task').forEach(function (task) {
+      var h2 = task.querySelector('h2');
+      var li = el('li');
+      li.append(el('a', { href: '#' + task.id }, h2 ? h2.textContent : task.id));
+      var sub = el('ol');
+      task.querySelectorAll('section.topic').forEach(function (t) {
+        var h3 = t.querySelector('h3');
+        var item = el('li');
+        item.append(el('a', { href: '#' + t.id }, h3 ? h3.textContent : t.id));
+        item.append(el('span', { 'class': 'mark', 'data-mark-for': t.id }));
+        sub.append(item);
+      });
+      var quiz = task.querySelector('section.quiz');
+      if (quiz && quiz.id) {
+        var qi = el('li');
+        qi.append(el('a', { href: '#' + quiz.id }, '確認問題（' + quiz.querySelectorAll('article.q').length + ' 問）'));
+        sub.append(qi);
+      }
+      li.append(sub);
+      top.append(li);
+    });
+    toc.append(top);
+  }
+  function renderTocMarks() {
+    document.querySelectorAll('[data-mark-for]').forEach(function (m) {
+      var s = (state.topics[m.dataset.markFor] || {}).status;
+      m.textContent = s === 'ok' ? '✓' : s === 'unclear' ? '？' : '';
+    });
+  }
+
+  /* 進み具合 */
+  var progress = document.getElementById('progress');
+  function renderProgress() { if (progress) pills(progress, summarize()); }
+
+  /* メモ欄 */
+  function memoBox(placeholder, value, onChange) {
+    var ta = el('textarea', { placeholder: placeholder });
+    ta.value = value || '';
+    ta.addEventListener('input', function () { onChange(ta.value); });
+    return ta;
+  }
+
+  /* トピック: 理解した / わからない */
+  function setupTopic(t) {
+    var s = state.topics[t.id] = state.topics[t.id] || {};
+    var bar = el('div', { 'class': 'bar' });
+    var okBtn = el('button', { type: 'button' }, '理解した');
+    var askBtn = el('button', { type: 'button' }, 'わからない');
+    var memo = memoBox('どこがわからないか（1 行でよい）。例: 集約とロールアップの違いが区別できない', s.memo, function (v) {
+      s.memo = v; save();
+    });
+    function paint() {
+      okBtn.className = s.status === 'ok' ? 'on-ok' : '';
+      askBtn.className = s.status === 'unclear' ? 'on-ask' : '';
+      t.classList.toggle('is-ok', s.status === 'ok');
+      t.classList.toggle('is-unclear', s.status === 'unclear');
+      memo.hidden = s.status !== 'unclear';
+    }
+    okBtn.addEventListener('click', function () { s.status = s.status === 'ok' ? '' : 'ok'; paint(); save(); });
+    askBtn.addEventListener('click', function () { s.status = s.status === 'unclear' ? '' : 'unclear'; paint(); save(); });
+    bar.append(okBtn, askBtn);
+    t.append(bar, memo);
+    paint();
+  }
+
+  /* 問題 */
+  function setupQuestion(q, index) {
+    var s = state.questions[q.id] = state.questions[q.id] || {};
+    var answer = answerOf(q);
+    var multi = answer.length > 1;
+    var items = Array.prototype.slice.call(q.querySelectorAll('.q-choices > li'));
+    var stem = q.querySelector('.q-stem');
+    var explain = q.querySelector('.q-explain');
+    var picked = [];
+
+    var head = el('div');
+    head.append(el('span', { 'class': 'q-no' }, '問 ' + (index + 1)));
+    head.append(el('span', { 'class': 'q-kind' }, multi ? answer.length + ' つ選ぶ' : '1 つ選ぶ'));
+    q.insertBefore(head, q.firstChild);
+
+    var bar = el('div', { 'class': 'bar' });
+    var submit = el('button', { type: 'button', 'class': 'primary' }, '回答する');
+    var retry = el('button', { type: 'button' }, 'やり直す');
+    var result = el('p', { 'class': 'q-result' });
+    bar.append(submit, retry);
+    q.insertBefore(bar, explain);
+    q.insertBefore(result, explain);
+
+    var askBar = el('div', { 'class': 'bar' });
+    var askBtn = el('button', { type: 'button' }, '解説を読んでもわからない');
+    var memo = memoBox('どこがわからないか。例: なぜ B ではだめなのかがわからない', s.memo, function (v) { s.memo = v; save(); });
+    askBar.append(askBtn);
+    if (explain) explain.append(askBar, memo);
+
+    function paintPicked() {
+      items.forEach(function (li) {
+        li.classList.toggle('picked', picked.indexOf(li.dataset.key) >= 0);
+        li.setAttribute('aria-pressed', picked.indexOf(li.dataset.key) >= 0 ? 'true' : 'false');
+      });
+      submit.disabled = picked.length !== answer.length;
+    }
+    function paintAsk() {
+      askBtn.className = s.unclear ? 'on-ask' : '';
+      memo.hidden = !s.unclear;
+    }
+    function showAnswered() {
+      q.classList.add('answered');
+      items.forEach(function (li) { li.classList.toggle('right', answer.indexOf(li.dataset.key) >= 0); });
+      result.textContent = s.correct ? '正解' : '不正解（正解は緑の選択肢）';
+      result.className = 'q-result ' + (s.correct ? 'ok' : 'ng');
+      submit.hidden = true;
+      retry.hidden = false;
+    }
+    function showOpen() {
+      q.classList.remove('answered');
+      items.forEach(function (li) { li.classList.remove('right'); });
+      result.textContent = '';
+      submit.hidden = false;
+      retry.hidden = true;
+      paintPicked();
+    }
+    function choose(k) {
+      if (q.classList.contains('answered')) return;
+      if (multi) {
+        var at = picked.indexOf(k);
+        if (at >= 0) picked.splice(at, 1); else picked.push(k);
+      } else {
+        picked = [k];
+      }
+      paintPicked();
+    }
+    items.forEach(function (li) {
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+      li.addEventListener('click', function () { choose(li.dataset.key); });
+      li.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(li.dataset.key); }
+      });
+    });
+    submit.addEventListener('click', function () {
+      var chosen = picked.slice().sort();
+      var correct = chosen.join(',') === answer.join(',');
+      s.attempts = (s.attempts || 0) + 1;
+      if (s.attempts === 1) { s.first_chosen = chosen; s.first_correct = correct; }
+      s.chosen = chosen;
+      s.correct = correct;
+      s.at = new Date().toISOString();
+      showAnswered();
+      save();
+    });
+    retry.addEventListener('click', function () { picked = []; showOpen(); });
+    askBtn.addEventListener('click', function () { s.unclear = !s.unclear; paintAsk(); save(); });
+
+    if (s.attempts) { picked = (s.chosen || []).slice(); paintPicked(); showAnswered(); } else { showOpen(); }
+    paintAsk();
+    q.dataset.stem = stem ? stem.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  }
+
+  /* つまずきの一覧と書き出し */
+  function titleOf(node, sel) {
+    var h = node.querySelector(sel);
+    return h ? h.textContent.replace(/\s+/g, ' ').trim() : node.id;
+  }
+  function collect() {
+    var items = [];
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status !== 'unclear') return;
+      items.push({
+        kind: 'topic', id: t.id, title: titleOf(t, 'h3'),
+        skills: t.dataset.skills || '', note: t.dataset.note || '', memo: s.memo || ''
+      });
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      var missed = s.attempts && s.first_correct === false;
+      if (!s.unclear && !missed) return;
+      items.push({
+        kind: 'question', id: q.id, stem: q.dataset.stem || '',
+        skills: q.dataset.skills || '', answer: answerOf(q),
+        first_chosen: s.first_chosen || [], chosen: s.chosen || [],
+        first_correct: s.first_correct === true, correct: s.correct === true,
+        attempts: s.attempts || 0, unclear: !!s.unclear, memo: s.memo || ''
+      });
+    });
+    return items;
+  }
+  function payload() {
+    return {
+      schema: SCHEMA, exam: exam, page: page, title: document.title,
+      exported_at: new Date().toISOString(),
+      summary: summarize(), page_memo: state.page_memo || '', items: collect()
+    };
+  }
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  var panel = document.getElementById('feedback-panel');
+  var list, toast;
+  function buildPanel() {
+    if (!panel) return;
+    panel.append(el('h2', {}, 'つまずきを書き出す'));
+    panel.append(el('p', { 'class': 'hint' },
+      '「わからない」を付けたトピックと、1 回目で間違えた問題がここに並びます。書き出した JSON を feedback/inbox/ に置き、Claude Code で「つまずきを反映して」と頼むと、資料に取り込まれます。'));
+    list = el('ul');
+    panel.append(list);
+    panel.append(memoBox('このページ全体への質問・要望（任意）。例: 図がほしい、Security Lake の問題をもっと解きたい', state.page_memo, function (v) {
+      state.page_memo = v; save();
+    }));
+    var bar = el('div', { 'class': 'bar' });
+    var dl = el('button', { type: 'button', 'class': 'primary' }, 'JSON を書き出す');
+    var cp = el('button', { type: 'button' }, 'クリップボードにコピー');
+    var reset = el('button', { type: 'button' }, 'このページの記録を消す');
+    toast = el('span', { 'class': 'toast' });
+    dl.addEventListener('click', function () {
+      var blob = new Blob([JSON.stringify(payload(), null, 2) + '\n'], { type: 'application/json' });
+      var a = el('a', { href: URL.createObjectURL(blob), download: 'feedback_' + exam + '_' + page + '_' + stamp() + '.json' });
+      document.body.append(a); a.click(); a.remove();
+      toast.textContent = '書き出しました。ダウンロードフォルダから feedback/inbox/ に移してください。';
+    });
+    cp.addEventListener('click', function () {
+      var text = JSON.stringify(payload(), null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { toast.textContent = 'コピーしました。Claude Code にそのまま貼り付けられます。'; },
+          function () { toast.textContent = 'コピーできませんでした。「JSON を書き出す」を使ってください。'; });
+      } else {
+        toast.textContent = 'この環境ではコピーできません。「JSON を書き出す」を使ってください。';
+      }
+    });
+    reset.addEventListener('click', function () {
+      if (!window.confirm('このページの解答・理解度・メモをすべて消します。よろしいですか？')) return;
+      try { localStorage.removeItem(key(page)); } catch (e) { /* 何もしない */ }
+      window.location.reload();
+    });
+    bar.append(dl, cp, reset, toast);
+    panel.append(bar);
+  }
+  function renderPanel() {
+    if (!list) return;
+    list.textContent = '';
+    var items = collect();
+    if (!items.length) { list.append(el('li', {}, 'いまのところ、つまずきはありません。')); return; }
+    items.forEach(function (it) {
+      var label = it.kind === 'topic' ? 'トピック: ' + it.title
+        : '問題 ' + it.id + (it.first_correct ? '' : '（1 回目は不正解）') + (it.unclear ? '（解説がわからない）' : '');
+      var li = el('li');
+      li.append(el('a', { href: '#' + it.id }, label));
+      if (it.memo) li.append(' — ' + it.memo);
+      list.append(li);
+    });
+  }
+
+  /* シーケンス図: <ol class="seq" data-actors="A|B|C" data-icons="a.svg||c.svg"> を格子に描き直す */
+  function drawSequence(ol) {
+    var actors = (ol.dataset.actors || '').split('|');
+    var icons = (ol.dataset.icons || '').split('|');
+    var steps = Array.prototype.slice.call(ol.children).filter(function (li) { return li.tagName === 'LI'; });
+    if (actors.length < 2 || !steps.length) return;
+    var grid = el('div', { 'class': 'seq-grid' });
+    grid.style.setProperty('--n', actors.length);
+    actors.forEach(function (name, i) {
+      var cell = el('div', { 'class': 'seq-actor' });
+      cell.style.gridColumn = String(i + 1);
+      cell.style.gridRow = '1';
+      if (icons[i]) cell.append(el('img', { src: icons[i], alt: '' }));
+      cell.append(el('span', {}, name));
+      grid.append(cell);
+      var life = el('div', { 'class': 'seq-life' });
+      life.style.gridColumn = String(i + 1);
+      life.style.gridRow = '2 / ' + (steps.length + 2);
+      grid.append(life);
+    });
+    steps.forEach(function (li, r) {
+      var from = parseInt(li.dataset.from, 10), to = parseInt(li.dataset.to || li.dataset.from, 10);
+      var label = el('span', { 'class': from === to ? '' : 'seq-label' });
+      label.append(el('span', { 'class': 'seq-no' }, String(r + 1)));
+      Array.prototype.slice.call(li.childNodes).forEach(function (n) { label.append(n.cloneNode(true)); });
+      var box;
+      if (from === to) {
+        box = el('div', { 'class': 'seq-self' });
+        box.style.gridColumn = String(from);
+        box.append(label);
+      } else {
+        var lo = Math.min(from, to), hi = Math.max(from, to);
+        box = el('div', { 'class': 'seq-msg' + (to < from ? ' rtl' : '') + (li.dataset.kind ? ' ' + li.dataset.kind : '') });
+        box.style.gridColumn = lo + ' / ' + (hi + 1);
+        box.style.setProperty('--span', hi - lo + 1);
+        box.append(label, el('span', { 'class': 'seq-line' }));
+      }
+      box.style.gridRow = String(r + 2);
+      grid.append(box);
+    });
+    ol.hidden = true;
+    ol.parentNode.insertBefore(grid, ol.nextSibling);
+  }
+  document.querySelectorAll('ol.seq').forEach(drawSequence);
+
+  buildToc();
+  topics.forEach(setupTopic);
+  questions.forEach(setupQuestion);
+  buildPanel();
+  renderProgress();
+  renderPanel();
+  renderTocMarks();
+})();
+</script>
+</body>
+</html>

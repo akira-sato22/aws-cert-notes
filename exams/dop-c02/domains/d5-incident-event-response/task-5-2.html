@@ -593,10 +593,10 @@ textarea {
   </tbody>
 </table></div>
 <p>Run Command の対象はノードの ID のほか、タグやリソースグループで選ぶ。同時に実行する数と、送信を止めるエラーの数を決めておくと、悪い変更が全台に広がるのを防げる。</p>
-<p>どれも、対象は SSM Agent が動き、権限を持つマネージドノードに限る。一覧に出ないノードは、SSM Agent とインスタンスプロファイルから確かめる。</p>
+<p>ノードの中で処理を動かす対象は、SSM Agent が動き、権限を持つマネージドノードに限る。State Manager は Automation のランブックも指定でき、セキュリティグループのルールのような、ノード以外の AWS リソースのずれも直せる。一覧に出ないノードは、SSM Agent とインスタンスプロファイルから確かめる。</p>
 <div class="trap"><p>Run Command の結果が Success でも、スクリプトの途中は失敗していることがある。既定では、最後のコマンドの終了コードだけで決まる。途中で失敗したら 0 以外を返して終わるように書く。</p></div>
 <div class="point"><p>「Auto Scaling で起動したインスタンスにも自動で」「設定がずれたら戻す」とあれば State Manager。</p></div>
-<p class="src"><a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html">AWS Systems Manager Run Command</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html">Run commands at scale</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/troubleshooting-remote-commands.html">Troubleshooting Systems Manager Run Command</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-about.html">State Manager の関連付け</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-vs-maintenance-windows.html">Choosing between State Manager and Maintenance Windows</a>（確認 2026-12-28）</p>
+<p class="src"><a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html">AWS Systems Manager Run Command</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-multiple.html">Run commands at scale</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/troubleshooting-remote-commands.html">Troubleshooting Systems Manager Run Command</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-about.html">State Manager の関連付け</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/state-manager-vs-maintenance-windows.html">Choosing between State Manager and Maintenance Windows</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-state.html">AWS Systems Manager State Manager</a>（確認 2026-12-28）</p>
 </section>
 
 <section class="topic" id="t-5-2-lifecycle-hooks" data-skills="5.2.2" data-note="asg-lifecycle-hooks-and-launch-failures">
@@ -611,7 +611,7 @@ textarea {
   <li data-from="3" data-to="4">ログを S3 へコピーさせる</li>
   <li data-from="3" data-to="1">complete-lifecycle-action を送る</li>
 </ol>
-<figcaption>待たせている間に処理を動かし、終わったら自分で合図を送る。</figcaption>
+<figcaption>待たせている間に処理を動かし、終わったら自分で合図を送る。イベントの配信はベストエフォートで、合図が無ければ時間切れで終了に進む（失敗したインスタンスを残す設定が無い場合）。</figcaption>
 </figure>
 <div class="table-wrap"><table>
   <thead><tr><th>結果</th><th>起動のフック</th><th>終了のフック</th></tr></thead>
@@ -641,6 +641,7 @@ textarea {
 </div>
 <figcaption>イベントに入っているインスタンスの ID を、入力トランスフォーマーでランブックの引数にする。</figcaption>
 </figure>
+<p>対象にするのは、EBS ベースのインスタンスのリタイアの予告（<code>AWS_EC2_PERSISTENT_INSTANCE_RETIREMENT_SCHEDULED</code>）。インスタンスの ID はイベントの <code>resources</code> に入っている。インスタンスは Systems Manager のマネージドノードにしておく。</p>
 <p>EBS ベースのインスタンスは、停止して起動すると正常なハードウェアに移る。このランブックは停止と起動を続けて行う。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>ターゲット</th><th>選ぶとき</th></tr></thead>
@@ -653,8 +654,8 @@ textarea {
   </tbody>
 </table></div>
 <p>EventBridge のターゲットに選べる Systems Manager のツールは、Automation、Run Command、OpsItem の作成の 3 つ。</p>
-<div class="trap"><p>イベントは 2 回届くことがある。2 回動いても困らないランブックにするか、始めに状態を確かめる手順を入れる。</p></div>
-<p class="src"><a href="https://docs.aws.amazon.com/health/latest/ug/automating-instance-actions.html">AWS Health のイベントで EC2 の操作を自動にする</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-eventbridge-events.html">Systems Manager と EventBridge</a>、<a href="https://docs.aws.amazon.com/health/latest/ug/cloudwatch-events-health.html">Monitoring events in AWS Health with EventBridge</a>（確認 2026-12-28）</p>
+<div class="trap"><p>イベントは 2 回届くことがある。停止と起動が済んだインスタンスは実行中に戻っているので、状態を確かめるだけでは 2 回目を防げない。防ぐなら、Lambda 関数などで、影響を受けるアカウントの ID と <code>detail.communicationId</code> の組を記録し、処理済みなら飛ばす。</p></div>
+<p class="src"><a href="https://docs.aws.amazon.com/health/latest/ug/automating-instance-actions.html">AWS Health のイベントで EC2 の操作を自動にする</a>、<a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-eventbridge-events.html">Systems Manager と EventBridge</a>、<a href="https://docs.aws.amazon.com/health/latest/ug/cloudwatch-events-health.html">Monitoring events in AWS Health with EventBridge</a>、<a href="https://docs.aws.amazon.com/health/latest/ug/aws-health-events-eventbridge-schema.html">AWS Health のイベントの項目</a>（確認 2026-12-28）</p>
 </section>
 
 <section class="topic" id="t-5-2-config-remediation" data-skills="5.2.3" data-note="config-ssm-remediation">
@@ -678,7 +679,7 @@ textarea {
   <tbody>
   <tr><th scope="row">Config ルールと自動修復</th><td>準拠の状況の記録も残したい、設定のずれが対象</td></tr>
   <tr><th scope="row">EventBridge から Lambda や Automation</th><td>API が呼ばれた直後に反応したい、設定以外のイベントも扱う</td></tr>
-  <tr><th scope="row">State Manager</th><td>OS の中の設定を、定期的に当て直す</td></tr>
+  <tr><th scope="row">State Manager</th><td>OS の中の設定を、定期的に当て直す。Automation を指定すれば、AWS リソースの設定も当て直せる</td></tr>
   </tbody>
 </table></div>
 <div class="trap"><p>CloudFormation で作ったリソースを Config が直すと、テンプレートとずれる。テンプレートも同じ設定に直しておかないと、次のデプロイで元に戻ることがある。</p></div>
@@ -710,7 +711,7 @@ textarea {
 <h3>確認問題</h3>
 
 <article class="q" id="q-5-2-01" data-answer="c" data-skills="5.2.1">
-<p class="q-stem">Auto Scaling グループで動く数百台の Linux サーバーがある。監視エージェントの設定ファイルを手で書き換える人がいて、設定がばらついている。スケールアウトしたサーバーも含めて決まった設定に保ち、準拠していないサーバーを一覧で見たい。運用の手間を最小にする方法はどれか。</p>
+<p class="q-stem">Auto Scaling グループで動く数百台の Linux サーバーがある。全台が Systems Manager のマネージドノードで、グループのタグは起動したインスタンスにも付く。監視エージェントの設定ファイルを手で書き換える人がいて、設定がばらついている。スケールアウトしたサーバーも含めて決まった設定に保ち、準拠していないサーバーを一覧で見たい。運用の手間を最小にする方法はどれか。</p>
 <ol class="q-choices">
   <li data-key="a">Run Command で、Auto Scaling グループのタグを対象に、設定を書き込むドキュメントを実行する。</li>
   <li data-key="b">起動テンプレートのユーザーデータで設定を書き込み、インスタンスの更新で全台を入れ替える。</li>
@@ -730,7 +731,7 @@ textarea {
 </article>
 
 <article class="q" id="q-5-2-02" data-answer="d" data-skills="5.2.2">
-<p class="q-stem">Auto Scaling グループの Web サーバーは、障害の調査に必要なログをローカルディスクに置いている。スケールインで終了したサーバーのログが見つからず、原因を調べられなかった。終了の前に、最大で 20 分かかるログの圧縮と S3 へのコピーを必ず試みるようにしたい。どうするか。</p>
+<p class="q-stem">Auto Scaling グループの Web サーバーは、障害の調査に必要なログをローカルディスクに置いている。スケールインで終了したサーバーのログが見つからず、原因を調べられなかった。スケールインは自動のまま続け、終了の前に、最大で 20 分かかるログの圧縮と S3 へのコピーを済ませられるようにしたい。どうするか。</p>
 <ol class="q-choices">
   <li data-key="a">終了のライフサイクルフックを付け、S3 へのコピーを OS のシャットダウンスクリプトに書く。</li>
   <li data-key="b">スケールイン保護を全台で有効にし、ログのコピーを毎晩まとめて行い、終わったものから担当者が保護を外す。</li>
@@ -750,7 +751,7 @@ textarea {
 </article>
 
 <article class="q" id="q-5-2-03" data-answer="a" data-skills="5.2.2">
-<p class="q-stem">EBS ベースの EC2 インスタンスについて、AWS Health から「基盤のハードウェアの劣化によるリタイア」の予告がときどき届く。いまは担当者がメールを見て、インスタンスを停止して起動している。インスタンスは停止と起動に耐えられる。この作業を、コードを書かずに自動にしたい。どうするか。</p>
+<p class="q-stem">EBS ベースの EC2 インスタンスについて、AWS Health から「基盤のハードウェアの劣化によるリタイア」の予告がときどき届く。いまは担当者がメールを見て、インスタンスを停止して起動している。インスタンスは停止と起動に耐えられ、Systems Manager のマネージドノードになっている。この作業を、コードを書かずに自動にしたい。どうするか。</p>
 <ol class="q-choices">
   <li data-key="a">AWS Health のイベントを受ける EventBridge のルールを作り、ターゲットに Automation の AWS-RestartEC2Instance を指定する。</li>
   <li data-key="b">StatusCheckFailed_System のアラームを作り、アクションに復旧（recover）を指定する。</li>
@@ -770,7 +771,7 @@ textarea {
 </article>
 
 <article class="q" id="q-5-2-04" data-answer="b" data-skills="5.2.3">
-<p class="q-stem">社内の規則で、すべての S3 バケットのバージョニングを有効にしなければならない。無効のバケットを見つけたら自動で直し、最初の修復が失敗したら数分の間に何回か試す。監査のために、準拠の状況の移り変わりも残す。独自のコードは避けたい。どうするか。</p>
+<p class="q-stem">社内の規則で、すべての S3 の汎用バケットでバージョニングを有効にしなければならない。無効のバケットを見つけたら自動で直し、最初の修復が失敗したら数分の間に何回か試す。監査のために、準拠の状況の移り変わりも残す。独自のコードは避けたい。どうするか。</p>
 <ol class="q-choices">
   <li data-key="a">EventBridge のルールで PutBucketVersioning の呼び出しを受け、Lambda 関数で有効に戻す。</li>
   <li data-key="b">Config のマネージドルールに、Automation のランブックを使う自動修復を関連付け、再試行の回数と秒数を決める。</li>
@@ -778,19 +779,19 @@ textarea {
   <li data-key="d">Trusted Advisor のチェックの結果を EventBridge で受け、Run Command でバケットの設定を直す。</li>
 </ol>
 <div class="q-explain">
-  <p>準拠の評価と記録は Config、修復は Automation のランブックが受け持つ。自動修復では再試行の回数と秒数を決められる。</p>
+  <p>準拠の評価と記録は Config、修復は Automation のランブックが受け持つ。自動修復では再試行の回数と秒数を決められる。評価にはマネージドルールの s3-bucket-versioning-enabled、修復には AWS-ConfigureS3BucketVersioning が使える。</p>
   <ul class="q-why">
-    <li data-key="a">コードが要る。初めから無効のまま作られたバケットは、この API が呼ばれないので見つからない。準拠の記録も残らない。</li>
+    <li data-key="a">コードが要る。初めから無効のまま作られたバケットは、この API が呼ばれないので見つからない。準拠の状況を評価して記録するしくみも無い。</li>
     <li data-key="b">正解。</li>
     <li data-key="c">有効にする操作まで拒否してしまう。すでに無効のバケットも直らない。</li>
-    <li data-key="d">Run Command はノードの中でコマンドを動かすもの。準拠の移り変わりの記録も残らない。</li>
+    <li data-key="d">Run Command はノードの中でコマンドを動かすもの。この構成には準拠の移り変わりを記録するしくみも無い。</li>
   </ul>
-  <p class="src"><a href="https://docs.aws.amazon.com/config/latest/developerguide/setup-autoremediation.html">Setting up automatic remediation for AWS Config</a>、<a href="https://docs.aws.amazon.com/config/latest/developerguide/remediation.html">Remediating noncompliant resources with AWS Config</a>（確認 2026-12-28）</p>
+  <p class="src"><a href="https://docs.aws.amazon.com/config/latest/developerguide/setup-autoremediation.html">Setting up automatic remediation for AWS Config</a>、<a href="https://docs.aws.amazon.com/config/latest/developerguide/remediation.html">Remediating noncompliant resources with AWS Config</a>、<a href="https://docs.aws.amazon.com/config/latest/developerguide/s3-bucket-versioning-enabled.html">s3-bucket-versioning-enabled</a>、<a href="https://docs.aws.amazon.com/systems-manager-automation-runbooks/latest/userguide/automation-aws-configures3bucketversioning.html">AWS-ConfigureS3BucketVersioning</a>（確認 2026-12-28）</p>
 </div>
 </article>
 
 <article class="q" id="q-5-2-05" data-answer="c" data-skills="5.2.3">
-<p class="q-stem">本番のスタックで、障害対応のときに、だれかがコンソールからセキュリティグループのルールと ALB の設定を変えた。テンプレートは正しいので、実際のリソースをテンプレートの定義に戻したい。戻す前に、何が変わるのかを確かめる必要がある。どうするか。</p>
+<p class="q-stem">本番のスタックで、障害対応のときに、だれかがコンソールから、セキュリティグループのルール（テンプレートではグループのリソースの中に定義）と、テンプレートに書いてある ALB のアイドルタイムアウトを変えた。テンプレートは正しいので、実際のリソースをテンプレートの定義に戻したい。戻す前に、何が変わるのかを確かめる必要がある。どうするか。</p>
 <ol class="q-choices">
   <li data-key="a">前回と同じテンプレートでスタックの更新を実行し、更新のイベントで変更の内容を確かめる。</li>
   <li data-key="b">前回と同じテンプレートで従来の変更セットを作り、変更の内容を確かめてから実行する。</li>
@@ -802,7 +803,7 @@ textarea {
   <ul class="q-why">
     <li data-key="a">テンプレートに変更が無いので、更新するものが無いというエラーになる。手で変えた分は戻らない。</li>
     <li data-key="b">前のテンプレートと新しいテンプレートを比べるだけで、手で変えた分は出てこない。</li>
-    <li data-key="c">正解。</li>
+    <li data-key="c">正解。どちらの設定もリソースを置き換えずに戻せる。</li>
     <li data-key="d">ドリフト検出はずれを見つけて表示するだけ。戻す操作は無い。</li>
   </ul>
   <p class="src"><a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/drift-aware-change-sets.html">Using drift-aware change sets</a>、<a href="https://repost.aws/knowledge-center/cloudformation-change-set-errors">変更セットのエラーの対処</a>（確認 2026-12-28）</p>
@@ -810,7 +811,7 @@ textarea {
 </article>
 
 <article class="q" id="q-5-2-06" data-answer="a,d" data-skills="5.2.1">
-<p class="q-stem">脆弱性への対応で、500 台のマネージドノードの設定を、タグを指定した Run Command で変える。前回は、設定ファイルの書き換えに失敗したサーバーが多かったのに、結果はすべて Success で、誤った設定のまま最後の 1 台まで送られた。失敗を正しく見つけ、失敗が続いたら途中で止めるには、どうするか。2 つ選べ。</p>
+<p class="q-stem">脆弱性への対応で、500 台のマネージドノードの設定を、タグを指定した Run Command で変える。いまはエラーが何件出ても全台に送る設定にしている。前回は、設定ファイルの書き換えに失敗したサーバーが多かったのに、結果はすべて Success で、誤った設定のまま最後の 1 台まで送られた。失敗を正しく見つけ、失敗が続いたら人が見ていなくても途中で止まるようにするには、どうするか。2 つ選べ。</p>
 <ol class="q-choices">
   <li data-key="a">スクリプトで、書き換えに失敗したら 0 以外の終了コードを返して終わるようにする。</li>
   <li data-key="b">コマンドの出力を S3 バケットに保存し、終わったあとで担当者が中身を確かめる。</li>
@@ -823,7 +824,7 @@ textarea {
   <ul class="q-why">
     <li data-key="a">正解。</li>
     <li data-key="b">あとで調べることはできるが、途中で止められない。</li>
-    <li data-key="c">失敗が Success と見えるなら、分けても止める判断ができない。手間も増える。</li>
+    <li data-key="c">分けるだけでは、失敗が続いても自動では止まらない。次を送るかどうかを、担当者が結果を見て決めることになる。</li>
     <li data-key="d">正解。</li>
     <li data-key="e">スクリプトの失敗が見えないまま、繰り返し配ることになる。</li>
   </ul>

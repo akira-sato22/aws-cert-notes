@@ -574,7 +574,7 @@ textarea {
   <h2>解説と確認問題</h2>
   <p class="gist">1 つの要求が通ったサービスを追い、遅い場所と失敗した場所を見せる。</p>
   <div class="point"><p>「どのサービスで時間がかかっているか」。「利用者の ID などでトレースを探す」はアノテーション。</p></div>
-  <div class="trap"><p>Lambda と API Gateway は設定を有効にするだけだが、ECS ではトレースを受けて送るコンテナを用意する。</p></div>
+  <div class="trap"><p>Lambda と API Gateway の REST API は設定を有効にすればよいが（Lambda では実行ロールの権限も要る）、ECS ではトレースを受けて送るコンテナを用意する。</p></div>
 
   <section class="topic guide" id="guide-x-ray" data-note="x-ray-basics">
     <h3>AWS X-Ray を理解する</h3>
@@ -609,7 +609,7 @@ textarea {
         <li data-from="3" data-to="4">自分のセグメントを送る</li>
         <li data-from="4" data-to="4">同じ ID の記録を 1 つのトレースに束ねる</li>
       </ol>
-      <figcaption>トレース ID がヘッダーで次へ渡されるので、別々に送られた記録を 1 つのリクエストとして束ねられる。</figcaption>
+      <figcaption>REST API に届き、記録の対象になったリクエストの例。トレース ID がヘッダーで次へ渡されるので、別々に送られた記録を 1 つのリクエストとして束ねられる。</figcaption>
     </figure>
     <p>それぞれのサービスは自分の処理の記録だけを X-Ray に送る。X-Ray は同じトレース ID のものを集めて 1 本の時間軸に並べる。全体で 3 秒かかったうち、2.5 秒はデータベースの応答待ちだった、というように遅い場所がわかる。多くのトレースを重ねたものがトレースマップになる。</p>
     <p>記録するかどうかは最初に受けたサービスが決め、後ろのサービスはそれに従う。既定で記録するのは、毎秒 1 件と残りの 5%。費用を抑えられる代わりに、調べたい 1 件が残っていないこともある。</p>
@@ -618,11 +618,11 @@ textarea {
     <div class="table-wrap"><table>
       <thead><tr><th>機能</th><th>できること</th></tr></thead>
       <tbody>
-      <tr><th scope="row">サンプリングルール</th><td>パスやサービスごとに記録する割合を変える。決済は全部、ヘルスチェックはわずか、といった分け方ができる。デプロイし直さずに変えられる</td></tr>
+      <tr><th scope="row">サンプリングルール</th><td>パスやサービスごとに記録する割合を変える。決済は全部、ヘルスチェックはわずか、といった分け方ができる。X-Ray の側で管理するルールなので、デプロイし直さずに変えられる。ADOT などから使うには、リモートサンプリングの設定が要る</td></tr>
       <tr><th scope="row">フィルター式とグループ</th><td>条件に合うトレースを探す。よく使う条件はグループにすると、専用のマップとメトリクスができる</td></tr>
       <tr><th scope="row">インサイト</th><td>障害の割合がふだんの範囲を外れたことを見つけ、原因のサービスと影響をまとめる。グループごとに有効にする。EventBridge に知らせることもできる</td></tr>
-      <tr><th scope="row">Transaction Search</th><td>すべての処理の記録（スパン）を CloudWatch Logs に入れ、注文番号のような属性で探す</td></tr>
-      <tr><th scope="row">複数アカウントのトレース</th><td>監視用のアカウントに、ほかのアカウントのトレースを集めて見る</td></tr>
+      <tr><th scope="row">Transaction Search</th><td>送られてきた処理の記録（スパン）をすべて CloudWatch Logs に入れ、注文番号のような属性で探す。サンプリングで外れて送られなかった分は残らない</td></tr>
+      <tr><th scope="row">複数アカウントのトレース</th><td>監視用のアカウントにほかのアカウントをリンクし、同じリージョンにあるトレースをまとめて見る</td></tr>
       </tbody>
     </table></div>
   
@@ -632,7 +632,7 @@ textarea {
       <tbody>
       <tr><th scope="row">単位</th><td>複数のアカウントをまたぐリクエストは、アカウントごとに別のトレースとして記録され、ID は共通になる。Transaction Search はアカウント全体の設定</td></tr>
       <tr><th scope="row">計装の選び方</th><td>X-Ray の SDK とデーモンは 2026 年 2 月からメンテナンスモード。新しく入れるなら OpenTelemetry を使い、CloudWatch エージェントなどから X-Ray に送る</td></tr>
-      <tr><th scope="row">対応サービス</th><td>Lambda や API Gateway では、アクティブトレースを有効にすると記録が始まる</td></tr>
+      <tr><th scope="row">対応サービス</th><td>Lambda 関数と、API Gateway の REST API のステージでは、アクティブトレースを有効にすると記録が始まる。HTTP API は対応していない</td></tr>
       <tr><th scope="row">権限</th><td>Lambda 関数の実行ロールや ECS のタスクロールなど、アプリを動かすロールに X-Ray への書き込みを許可する</td></tr>
       <tr><th scope="row">保存期間</th><td>30 日</td></tr>
       <tr><th scope="row">料金の考え方</th><td>主に送ったトレースの量で決まる。グループを使うと、条件に合ったトレースの数にもかかる。サンプリングの割合が費用に直結する</td></tr>
@@ -646,13 +646,13 @@ textarea {
       <li>計装していないアプリの内側は見えない。呼び出した側から見た時間だけがわかる。</li>
     </ul>
   
-    <p class="src"><a href="https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html">What is AWS X-Ray?</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html">AWS X-Ray concepts</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-instrumenting-your-app.html">Instrumenting your application</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-console-sampling.html">Configuring sampling rules</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-console-insights.html">Using X-Ray insights</a>、<a href="https://aws.amazon.com/blogs/mt/discover-application-issues-get-notifications-aws-x-ray-insights/">AWS X-Ray Insights</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-console-crossaccount.html">Cross-account tracing</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-console-encryption.html">Data protection in AWS X-Ray</a>、<a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Transaction-Search.html">Transaction Search</a>、<a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Enable-TransactionSearch.html">Enable transaction search</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html">Lambda と X-Ray</a>、<a href="https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-observability.html">Observability cost optimization</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/xray/latest/devguide/aws-xray.html">What is AWS X-Ray?</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html">AWS X-Ray concepts</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-instrumenting-your-app.html">Instrumenting your application</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-console-sampling.html">Configuring sampling rules</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-console-insights.html">Using X-Ray insights</a>、<a href="https://aws.amazon.com/blogs/mt/discover-application-issues-get-notifications-aws-x-ray-insights/">AWS X-Ray Insights</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-console-crossaccount.html">Cross-account tracing</a>、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-console-encryption.html">Data protection in AWS X-Ray</a>、<a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Transaction-Search.html">Transaction Search</a>、<a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Enable-TransactionSearch.html">Enable transaction search</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/services-xray.html">Lambda と X-Ray</a>、<a href="https://docs.aws.amazon.com/eks/latest/best-practices/cost-opt-observability.html">Observability cost optimization</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-services-apigateway.html">API Gateway と X-Ray</a>（確認 2026-12-29）</p>
   </section>
 
   <section class="topic" id="t-4-2-xray-setup" data-skills="4.2.3" data-note="xray-tracing-setup">
     <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtWC1SYXlfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLVgtUmF5XzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvRGV2ZWxvcGVyLVRvb2xzIiBmaWxsPSIjQzkyNUQxIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0zNy4wNTc0NzEzLDMzLjk2MzI2ODIgTDM1LjAzNDQ4MjgsMzMuOTYzMjY4MiBMMzUuMDM0NDgyOCw0My45ODI2MDA3IEwzMy4wMTE0OTQzLDQzLjk4MjYwMDcgTDMzLjAxMTQ5NDMsMzUuOTY3MTM0NyBMMzAuOTg4NTA1NywzNS45NjcxMzQ3IEwzMC45ODg1MDU3LDQzLjk4MjYwMDcgTDI4Ljk2NTUxNzIsNDMuOTgyNjAwNyBMMjguOTY1NTE3MiwzOC45NzI5MzQ1IEwyNi45NDI1Mjg3LDM4Ljk3MjkzNDUgTDI2Ljk0MjUyODcsNDMuOTgyNjAwNyBMMjQuOTE5NTQwMiw0My45ODI2MDA3IEwyNC45MTk1NDAyLDQ1Ljk4NjQ2NzIgTDM5LjA4MDQ1OTgsNDUuOTg2NDY3MiBMMzkuMDgwNDU5OCw0My45ODI2MDA3IEwzNy4wNTc0NzEzLDQzLjk4MjYwMDcgTDM3LjA1NzQ3MTMsMzMuOTYzMjY4MiBaIE00My4xMjY0MzY4LDM5Ljk3NDg2NzcgQzQzLjEyNjQzNjgsMzMuODk4MTQyNSAzOC4xMzQ3MTI2LDI4Ljk1MzYwMTkgMzIsMjguOTUzNjAxOSBDMjUuODY1Mjg3NCwyOC45NTM2MDE5IDIwLjg3MzU2MzIsMzMuODk4MTQyNSAyMC44NzM1NjMyLDM5Ljk3NDg2NzcgQzIwLjg3MzU2MzIsNDYuMDUxNTkyOSAyNS44NjUyODc0LDUwLjk5NjEzMzUgMzIsNTAuOTk2MTMzNSBDMzguMTM0NzEyNiw1MC45OTYxMzM1IDQzLjEyNjQzNjgsNDYuMDUxNTkyOSA0My4xMjY0MzY4LDM5Ljk3NDg2NzcgTDQzLjEyNjQzNjgsMzkuOTc0ODY3NyBaIE00NS4xNDk0MjUzLDM5Ljk3NDg2NzcgQzQ1LjE0OTQyNTMsNDcuMTU2NzI1MyAzOS4yNTAzOTA4LDUzIDMyLDUzIEMyNC43NDk2MDkyLDUzIDE4Ljg1MDU3NDcsNDcuMTU2NzI1MyAxOC44NTA1NzQ3LDM5Ljk3NDg2NzcgQzE4Ljg1MDU3NDcsMzIuNzkzMDEwMiAyNC43NDk2MDkyLDI2Ljk0OTczNTQgMzIsMjYuOTQ5NzM1NCBDMzkuMjUwMzkwOCwyNi45NDk3MzU0IDQ1LjE0OTQyNTMsMzIuNzkzMDEwMiA0NS4xNDk0MjUzLDM5Ljk3NDg2NzcgTDQ1LjE0OTQyNTMsMzkuOTc0ODY3NyBaIE01NCwzMC43NjEwODk1IEM1NCwzNS4zNTU5NTU0IDUxLjQ1MTAzNDUsMzguMzQ0NzIyMyA0Ny4wMDc1NDAyLDM4Ljk1OTkwOTMgTDQ2LjcyNzM1NjMsMzYuOTc2MDgxNSBDNDkuMTIyNTc0NywzNi42NDQ0NDE2IDUxLjk3NzAxMTUsMzUuMjk2ODQxNCA1MS45NzcwMTE1LDMwLjc2MTA4OTUgQzUxLjk3NzAxMTUsMjcuMzQyNDkzMyA0OS45NTUwMzQ1LDI1LjIwNzM3MzUgNDUuOTY3NzI0MSwyNC40MTQ4NDQzIEM0NS41MTU1ODYyLDI0LjMyNDY3MDMgNDUuMTgyODA0NiwyMy45NDM5MzU3IDQ1LjE1NzUxNzIsMjMuNDg4MDU2IEM0NC45NjkzNzkzLDIwLjE5NjcwNTMgNDMuMDU0NjIwNywxOS4wMjg0NTExIDQxLjQ3MDYyMDcsMTkuMDI4NDUxMSBDNDAuNDAyNDgyOCwxOS4wMjg0NTExIDM5LjQwNDEzNzksMTkuNTI4NDE1OCAzOC43MzQ1Mjg3LDIwLjQwMTA5OTcgQzM4LjUxMDk4ODUsMjAuNjkxNjYwMyAzOC4xNDg4NzM2LDIwLjgzODk0NDUgMzcuNzgwNjg5NywyMC43ODQ4NDAxIEMzNy40MTU1NDAyLDIwLjczMDczNTcgMzcuMTEwMDY5LDIwLjQ4NDI2MDEgMzYuOTgxNjA5MiwyMC4xNDI2MDA5IEMzNi4zNTA0MzY4LDE4LjQ1NTM0NTMgMzUuNDE4ODUwNiwxNi45ODc1MTMxIDM0LjI4NTk3NywxNS44OTU0MDU4IEMzMi44NTY3MzU2LDE0LjUxMzczOTkgMjguOTM3MTk1NCwxMS41NDkwMTk0IDIzLjM5NTIxODQsMTMuODA3Mzc2OSBDMjAuMjExMDM0NSwxNS4xMDE4NzQ3IDE3LjcxNjY4OTcsMTguODI3MDYyNSAxNy43MTY2ODk3LDIyLjI4ODc0MTkgQzE3LjcxNjY4OTcsMjIuNjgxNDk5OCAxNy43Mzk5NTQsMjMuMDY4MjQ2IDE3Ljc4NjQ4MjgsMjMuNDM4OTYxMyBDMTcuODUwMjA2OSwyMy45NDE5MzE4IDE3LjUyMzQ5NDMsMjQuNDEyODQwNCAxNy4wMjU4MzkxLDI0LjUzNTA3NjMgQzE1LjE1NzYwOTIsMjQuOTkyOTU5OCAxMi4wMjI5ODg1LDI2LjQwMzY4MTggMTIuMDIyOTg4NSwzMC42OTk5NzE2IEMxMi4wMjI5ODg1LDMwLjg1NjI3MzIgMTIuMDMxMDgwNSwzMC45OTg1NDc3IDEyLjAzODE2MDksMzEuMTQ1ODMxOSBDMTIuMTc4NzU4NiwzMy42Nzc3MTcyIDE0LjM4MDc4MTYsMzUuOTg4MTc1MyAxNy4zOTQwMjMsMzYuNzgyNzA4NCBMMTYuODcyMDkyLDM4LjcxOTQ0NTMgQzEzLjAyNDM2NzgsMzcuNzAzNDg1IDEwLjIwNjM0NDgsMzQuNjQyNTc4OSAxMC4wMjAyMjk5LDMxLjI3NTA4MTMgQzEwLjAwOTEwMzQsMzEuMDY1Njc3MiAxMCwzMC44OTIzNDI4IDEwLDMwLjY5OTk3MTYgQzEwLDI1LjU1MjAzODUgMTMuNTE0OTQyNSwyMy41NjgyMTA3IDE1LjcwNjg1MDYsMjIuODMxNzg5NyBDMTUuNjk3NzQ3MSwyMi42NTE0NDE4IDE1LjY5MzcwMTEsMjIuNDcxMDkzOCAxNS42OTM3MDExLDIyLjI4ODc0MTkgQzE1LjY5MzcwMTEsMTguMDAzNDczNCAxOC42NzM1NjMyLDEzLjU2MDkwMTQgMjIuNjI1NDcxMywxMS45NTM4MDA0IEMyNy4yMzg4OTY2LDEwLjA3MjE2OTggMzIuMTI3NDQ4MywxMS4wMDg5Nzc0IDM1LjY5NzAxMTUsMTQuNDU5NjM1NSBDMzYuNzE2NTk3NywxNS40NDI1MzIgMzcuNTk0NTc0NywxNi42Njk5MDAyIDM4LjI4MDM2NzgsMTguMDU5NTgxNyBDMzkuMjAwODI3NiwxNy4zOTEyOTIyIDQwLjMwNzQwMjMsMTcuMDI0NTg0NiA0MS40NzA2MjA3LDE3LjAyNDU4NDYgQzQzLjg5MDExNDksMTcuMDI0NTg0NiA0Ni41ODI3MTI2LDE4Ljc4MDk3MzYgNDcuMTA0NjQzNywyMi42MTUzNzIyIEM1MS41NTkyNjQ0LDIzLjczNDUzMTYgNTQsMjYuNjA0MDY4NCA1NCwzMC43NjEwODk1IEw1NCwzMC43NjEwODk1IFoiIGlkPSJBV1MtWC1SYXlfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">X-Ray を Lambda・API Gateway・ECS で有効にする</h3>
     <p><span class="tag">4.2.3</span></p>
-    <p class="gist">Lambda と API Gateway は設定を有効にするだけ。ECS では、トレースを受けて送るコンテナを自分で用意する。</p>
+    <p class="gist">Lambda と API Gateway では設定を有効にする。Lambda では、実行ロールにトレースを送る権限も要る。ECS では、トレースを受けて送るコンテナを自分で用意する。</p>
 
     <div class="table-wrap"><table>
       <thead><tr><th>動かす場所</th><th>有効にする方法</th><th>権限を付ける場所</th></tr></thead>
@@ -701,8 +701,8 @@ textarea {
 <p><span class="tag">5.3.1</span><span class="tag">5.3.2</span></p>
 <p class="gist">CloudWatch のメトリクスで時刻を、X-Ray で場所を、ログで理由を、Config と CloudTrail で変更を見る。</p>
 <ol class="checks">
-  <li>AWS 側の障害ではないかを確かめる。<span class="then">AWS Health に該当するイベントがあれば、自分の側の原因探しに時間をかけない。</span></li>
-  <li>メトリクスで、いつから、どの範囲で起きたかを見る。<span class="then">始まりの時刻がデプロイと重なるなら、先にロールバックして復旧する。</span></li>
+  <li>AWS 側の障害ではないかを確かめる。<span class="then">AWS Health にイベントがあれば、対象のサービス・リージョン・リソースが起きている障害と合うかを照らし合わせる。</span></li>
+  <li>メトリクスで、いつから、どの範囲で起きたかを見る。<span class="then">デプロイの直後からカナリアが失敗し続けているなら、先にロールバックする。</span></li>
   <li>トレースで、どのサービスが遅いか、どこがエラーを返しているかを見る。<span class="then">呼び出し先が原因なら、その先を調べる。</span></li>
   <li>ログで、エラーの中身を見る。<span class="then">Logs Insights の比較で、前の期間には無かったパターンを探す。</span></li>
   <li>何が変わったかを見る。<span class="then">設定の移り変わりは Config、だれが変えたかは CloudTrail。</span></li>
@@ -763,7 +763,7 @@ textarea {
           <li data-key="a">タスク実行ロールは、イメージの取得や <code>awslogs</code> のために ECS 側が使う。デーモンのコンテナからは使われない。</li>
           <li data-key="b">正解。X-Ray へ送る権限は、コンテナが使うタスクロールに付ける。</li>
           <li data-key="c"><code>awsvpc</code> では同じタスクのコンテナどうしがローカルで通信するので、この設定は要らない。要るのは <code>bridge</code> のとき。</li>
-          <li data-key="d">同じタスクの中の通信に、セキュリティグループの受信の許可は要らない。届いているからデーモンが送ろうとしている。</li>
+          <li data-key="d">同じタスクの中の通信に、セキュリティグループの受信の許可は要らない。権限のエラーは、デーモンが X-Ray へ送るところで出ている。</li>
         </ul>
         <p class="src"><a href="https://docs.aws.amazon.com/xray/latest/devguide/xray-daemon-ecs.html">X-Ray daemon on ECS</a>、<a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html">Task execution IAM role</a>（確認 2026-12-28）</p>
       </div>
@@ -781,7 +781,7 @@ textarea {
   <p>索引が付いてフィルター式で探せるのは注釈だけ。メタデータは記録されるが、探すのには使えない。</p>
   <ul class="q-why">
     <li data-key="a">記録が増えるだけで、種類では探せないまま。</li>
-    <li data-key="b">問い合わせは遅さについてで、500 番台のエラーではない。顧客の種類でも分けられない。</li>
+    <li data-key="b">Fault は 500 番台のエラー。その割合でノードを絞っても、顧客の種類では分けられない。</li>
     <li data-key="c">正解。</li>
     <li data-key="d">メタデータを検索できるようにする設定は無い。</li>
   </ul>

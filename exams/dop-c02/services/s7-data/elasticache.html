@@ -591,8 +591,8 @@ textarea {
       <tr><th scope="row">エンジン</th><td>キャッシュのソフトウェア。Valkey、Redis OSS、Memcached から選ぶ</td></tr>
       <tr><th scope="row">サーバーレスキャッシュ</th><td>大きさを決めずに使う形。使った量に合わせて容量が変わる</td></tr>
       <tr><th scope="row">ノード</th><td>ノードベースで使うときの、メモリを持つ最小の部品。種類と数を自分で選ぶ</td></tr>
-      <tr><th scope="row">シャード</th><td>書き込みを受けるプライマリ 1 台と、その写しのレプリカ 0〜5 台の組</td></tr>
-      <tr><th scope="row">クラスターモード</th><td>データを複数のシャードに分けて持つ設定。1 台に収まらない量を扱える</td></tr>
+      <tr><th scope="row">シャード</th><td>Valkey と Redis OSS で、書き込みを受けるプライマリ 1 台と、その写しのレプリカ 0〜5 台の組。ノードベースの Memcached には複製が無く、クラスターはノードの集まりになる</td></tr>
+      <tr><th scope="row">クラスターモード</th><td>Valkey と Redis OSS で、データを複数のシャードに分けて持つ設定。1 台に収まらない量を扱える</td></tr>
       <tr><th scope="row">TTL</th><td>値を残しておく時間。過ぎるとキャッシュから消える</td></tr>
       </tbody>
     </table></div>
@@ -606,7 +606,7 @@ textarea {
         <li data-from="3" data-to="1" data-kind="reply">商品の情報を返す</li>
         <li data-from="1" data-to="2">読んだ結果を TTL 付きで書き込む</li>
       </ol>
-      <figcaption>遅延読み込みの流れ。キャッシュに無いときだけデータベースまで行き、次からはキャッシュで済む。</figcaption>
+      <figcaption>遅延読み込みで、キャッシュに無かったときの流れ。書き込んだ値が残っている間は、データベースまで行かずにキャッシュから返る。</figcaption>
     </figure>
     <p>ここで動いているのはアプリケーションである。ElastiCache が自分からデータベースを読むことはない。何を入れ、いつ消すかもアプリケーションのコードで決める。</p>
     <p>この方式では、データベースを書き換えてもキャッシュには古い値が残る。どのくらいの古さなら困らないかを決めて、TTL を付ける。すぐに合わせたいなら、データベースに書くときにキャッシュにも書く（ライトスルー）。ただし、読まれない値までメモリに入る。</p>
@@ -616,7 +616,7 @@ textarea {
       <thead><tr><th>機能</th><th>できること</th></tr></thead>
       <tbody>
       <tr><th scope="row">ElastiCache Serverless</th><td>接続先が 1 つで、複製と容量の調整を AWS が行う。転送中と保管時の暗号化は常に有効</td></tr>
-      <tr><th scope="row">自動フェイルオーバーとマルチ AZ</th><td>プライマリがこわれると、レプリカを昇格させる。Valkey と Redis OSS で使え、別の AZ にレプリカを置いておく</td></tr>
+      <tr><th scope="row">自動フェイルオーバーとマルチ AZ</th><td>マルチ AZ を有効にしておくと、プライマリがこわれたときにレプリカを自動で昇格させる。ノードベースの Valkey と Redis OSS で使え、各シャードのレプリカを 1 台以上、別の AZ に置いておく</td></tr>
       <tr><th scope="row">バックアップ</th><td>中身を S3 に保存し、新しいキャッシュに復元する。ノードベースの Memcached では使えない</td></tr>
       <tr><th scope="row">Global Datastore</th><td>別のリージョンに、読み取り用の写しを持つ。ノードベースだけ</td></tr>
       <tr><th scope="row">値を置く以外の機能</th><td>Valkey と Redis OSS は、順位表に使えるソート済みセットや、Pub/Sub を持つ</td></tr>
@@ -629,7 +629,7 @@ textarea {
       <tbody>
       <tr><th scope="row">サーバーレスかノードベースか</th><td>公式は多くの用途でサーバーレスを勧めている。ノードの種類や置く AZ、パラメータを細かく決めたいときにノードベースを選ぶ</td></tr>
       <tr><th scope="row">エンジンの選び方</th><td>Memcached は単純な値を置くだけの用途に向く。ノードベースで複製やフェイルオーバーが要るなら、Valkey か Redis OSS を選ぶ。サーバーレスなら、どのエンジンでも複数の AZ に複製される</td></tr>
-      <tr><th scope="row">消えることへの備え</th><td>既定の複製は非同期なので、障害のときに直前の書き込みを失うことがある。Valkey 9.0 以降のノードベースには確定したデータを残す耐久性の設定がある。元のデータはデータベースに置き、キャッシュが空でも動くように作る</td></tr>
+      <tr><th scope="row">消えることへの備え</th><td>既定の複製は非同期なので、障害のときに直前の書き込みを失うことがある。Valkey 9.0 以降のノードベースにはデータを別に残す耐久性の設定があり、同期の書き込みなら失わず、非同期なら最大 10 秒ぶんを失うことがある。元のデータはデータベースに置き、キャッシュが空でも動くように作る</td></tr>
       <tr><th scope="row">ノードベースの暗号化</th><td>保管時の暗号化は、Valkey と Redis OSS で、作るときにだけ有効にできる。Memcached のノードベースでは使えない</td></tr>
       <tr><th scope="row">古いエンジン</th><td>Redis OSS 4 と 5 は、2026 年 1 月 31 日に標準サポートが終わった。その後は、有料の延長サポートになる</td></tr>
       <tr><th scope="row">料金の考え方</th><td>サーバーレスは、保存した量と処理の量（ECPU）。ノードベースは、ノードの種類と時間</td></tr>
@@ -643,7 +643,7 @@ textarea {
       <li>ブラウザに返す画像や静的なファイルを、利用者の近くに置くことはしない。それには Amazon CloudFront を使う。</li>
     </ul>
   
-    <p class="src"><a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html">What is Amazon ElastiCache?</a>、<a href="https://aws.amazon.com/caching/">What is Caching and How it Works</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html">Choosing from deployment options</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.Components.html">ElastiCache components and features</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html">Comparing engines</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html">Caching strategies</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html">Multi-AZ with automatic failover</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/backups.html">Snapshot and restore</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/at-rest-encryption.html">At-Rest Encryption</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/extended-support.html">ElastiCache Extended Support</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/disaster-recovery-resiliency.html">Resilience in Amazon ElastiCache</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html">What is Amazon ElastiCache?</a>、<a href="https://aws.amazon.com/caching/">What is Caching and How it Works</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.deployment.html">Choosing from deployment options</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.Components.html">ElastiCache components and features</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SelectEngine.html">Comparing engines</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html">Caching strategies</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoFailover.html">Multi-AZ with automatic failover</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/backups.html">Snapshot and restore</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/at-rest-encryption.html">At-Rest Encryption</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/extended-support.html">ElastiCache Extended Support</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/disaster-recovery-resiliency.html">Resilience in Amazon ElastiCache</a>、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html">Durability</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Replication.Redis-RedisCluster.html">Replication: Valkey and Redis OSS Cluster Mode Disabled vs. Enabled</a>（確認 2026-12-29）</p>
   </section>
 
   <section class="topic" id="t-3-1-elasticache-efs-ha" data-skills="3.1.2 3.1.5" data-note="elasticache-efs-failover">

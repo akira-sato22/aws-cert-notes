@@ -710,9 +710,9 @@ textarea {
       </tbody>
     </table></div>
     <p>Control Tower のリージョン拒否には 2 種類ある。ランディングゾーン全体に同じリージョンをかける <code>AWS-GR_REGION_DENY</code> と、OU ごとに許可するリージョンと例外を決められる <code>CT.MULTISERVICE.PV.1</code>。国ごとの事業部が別の OU なら、後者を使う。どちらでも、ホームリージョンは拒否できない。</p>
-    <p>自分で SCP を書くときは、IAM、Organizations、Route 53、CloudFront などのグローバルサービスを <code>NotAction</code> で除く。これらのエンドポイントは米国東部（バージニア北部）にあるので、バージニア北部を許可していない場合に除かないと、対象のメンバーアカウントの管理が止まる。</p>
+    <p>自分で SCP を書くときは、IAM、Organizations、Route 53、CloudFront などのグローバルサービスを <code>NotAction</code> で除く。これらのエンドポイントは米国東部（バージニア北部）にあるので、バージニア北部を許可していない場合に除かないと、対象のメンバーアカウントから、これらのサービスを操作できなくなる。</p>
     <p><code>aws:RequestedRegion</code> が見るのは、どのリージョンのエンドポイントを呼んだかである。許可したリージョンのバケットに、別のリージョンへのレプリケーションを設定する操作は、この条件では止まらない。</p>
-    <p>リージョン拒否を有効にすると、拒否したリージョンに残っているリソースにもアクセスできなくなる。対象のリージョンにリソースが残っていないことを確かめてから適用する。AWS Config のアグリゲータで調べるなら、そのリージョンでも Config の記録が有効になっていることが前提になる。</p>
+    <p>リージョン拒否を有効にすると、例外にした操作を除いて、対象のアカウントから、拒否したリージョンに残っているリソースも操作できなくなる。対象のリージョンにリソースが残っていないことを確かめてから適用する。AWS Config のアグリゲータで調べるなら、対象のアカウントとリージョンが集める範囲に入っていて、そこで Config が調べたい種類のリソースを記録していることが前提になる。記録していないリソースや、記録が遅れているリソースは一覧に出ないので、各サービスの側で確かめる。</p>
     <div class="point"><p>「OU ごとに許可するリージョンが違う」は <code>CT.MULTISERVICE.PV.1</code>。「プロンプトが EU の外で処理されない」は EU の地理的なプロファイル。「日本国内で処理」なら、日本の地理的なプロファイル（対応するモデルのとき。Claude Sonnet 4.5 なら東京と大阪の中で振り分ける）。「1 つのリージョンだけで処理」なら、クロスリージョン推論を使わない。</p></div>
     <div class="trap"><p>リージョンを列挙した拒否の SCP があっても、グローバルのクロスリージョン推論では、送信先の評価の <code>aws:RequestedRegion</code> が <code>unspecified</code> になる。止めたいなら、この値を指定して拒否する。</p></div>
     <p class="src"><a href="https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ai-opt-out.html">AI services opt-out policies</a>（確認 2026-12-26）、<a href="https://docs.aws.amazon.com/controltower/latest/userguide/region-deny.html">Configure the Region deny control</a>、<a href="https://docs.aws.amazon.com/controltower/latest/controlreference/ou-region-deny.html">Region deny control applied to the OU</a>、<a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_examples_aws_deny-requested-region.html">AWS: Denies access to AWS based on the requested Region</a>、<a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html">AWS global condition context keys</a>、<a href="https://docs.aws.amazon.com/controltower/latest/controlreference/data-residency-preventive-controls.html">Data residency controls with preventive behavior</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html">Increase throughput with cross-Region inference</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html">Geographic cross-Region inference</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html">Global cross-Region inference</a>、<a href="https://aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-cross-region-inference-for-claude-sonnet-4-5-and-haiku-4-5-in-japan-and-australia/">Introducing Amazon Bedrock cross-Region inference for Claude Sonnet 4.5 and Haiku 4.5 in Japan and Australia</a>（確認 2026-12-28）</p>
@@ -881,7 +881,7 @@ textarea {
       <p class="q-stem">ある国の通信会社が、加入者のデータを使う顧客管理のシステムを AWS で作る。その国の法律で、加入者のデータは国内で保存し、処理しなければならない。その国に AWS リージョンは無いが、会社は、AWS Outposts のラックを置ける国内のデータセンターを 2 つ持っている。アプリケーションのチームは、Amazon EC2 と Amazon EBS を、リージョンと同じ API で使いたい。どの構成がよいか。</p>
       <ol class="q-choices">
         <li data-key="a">最も近い国の AWS リージョンにシステムを置き、国内のデータセンターの HSM の鍵で、KMS の外部キーストアを使って暗号化する。</li>
-        <li data-key="b">国内の 2 つのデータセンターに AWS Outposts を置き、加入者のデータはスナップショットも含めて Outposts の中に置く。</li>
+        <li data-key="b">国内の 2 つのデータセンターに、S3 on Outposts を使える構成の AWS Outposts を置き、加入者のデータはスナップショットも含めて Outposts の中に置く。</li>
         <li data-key="c">国内の 2 つのデータセンターの今のサーバーを、Amazon ECS Anywhere で外部インスタンスとして登録し、コンテナで動かす。</li>
         <li data-key="d">最も近い国の AWS リージョンを Control Tower のホームリージョンにして、ほかのリージョンをリージョン拒否で止める。</li>
       </ol>

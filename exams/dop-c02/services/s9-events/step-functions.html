@@ -603,10 +603,10 @@ textarea {
         <li data-from="2" data-to="1" data-kind="reply">受け付けたと返す（まだ作成中）</li>
         <li data-from="1" data-to="2">間を置いて状態を調べ、完了を確かめる</li>
         <li data-from="1" data-to="3">トークンを渡して承認を頼み、待つ</li>
-        <li data-from="3" data-to="1" data-kind="reply">担当者が承認したら、トークンを返す</li>
+        <li data-from="3" data-to="1">担当者が承認したら、API を呼んでトークンを返す</li>
         <li data-from="1" data-to="2">隔離用のセキュリティグループに替え、新しい通信を止める</li>
       </ol>
-      <figcaption>待っている間も、進み具合は Step Functions が管理している。決めた期限の中なら、承認が 1 日後でも続きから進む。</figcaption>
+      <figcaption>待っている間も、進み具合は Step Functions が管理している。決めた期限の中なら、承認が 1 日後でも続きから進む。このように承認を待てるのは、種類が Standard のときだけ。</figcaption>
     </figure>
     <p>手順の終わりの待ち方は 3 つある。応答が返ればすぐ次へ進む、頼んだジョブが終わるまで待つ（.sync）、トークンが返るまで待つ（.waitForTaskToken）。.sync が使えるのは対応するサービスだけなので、スナップショットの作成のように対応していないものは、図のように状態を調べて待つ。人の承認には 3 つめを使い、担当者の返事を受けたアプリケーションが、同じアカウントの権限でトークンを返す。</p>
     <p>図の最後の手順で止まるのは、新しい通信である。すでにつながっていて追跡されている接続は、セキュリティグループを替えてもすぐには切れない。すぐに切るなら、サブネットのネットワーク ACL で止める手順も加える。</p>
@@ -630,7 +630,7 @@ textarea {
       <thead><tr><th>観点</th><th>Standard</th><th>Express</th></tr></thead>
       <tbody>
       <tr><th scope="row">最長の時間</th><td>1 年</td><td>5 分</td></tr>
-      <tr><th scope="row">ワークフローの実行の保証</th><td>ちょうど 1 回（exactly-once）</td><td>非同期では 1 回以上で、重複しうる（at-least-once）。同期では最大 1 回（at-most-once）</td></tr>
+      <tr><th scope="row">ワークフローの実行の保証</th><td>ちょうど 1 回（exactly-once）。ただし、Retry を書いた手順は失敗すると再び動く</td><td>非同期では 1 回以上で、重複しうる（at-least-once）。同期では最大 1 回（at-most-once）</td></tr>
       <tr><th scope="row">ジョブの完了待ち・承認待ち</th><td><span class="yes">使える</span></td><td><span class="no">使えない</span></td></tr>
       <tr><th scope="row">実行の履歴</th><td>終わってから 90 日見られる</td><td>CloudWatch Logs に出す設定が要る</td></tr>
       <tr><th scope="row">料金の考え方</th><td>手順が移った数（状態遷移）</td><td>実行の数、時間、メモリ</td></tr>
@@ -674,10 +674,10 @@ textarea {
     <tr><th scope="row">短い処理を大量に</th><td>Express ワークフロー。最長 5 分</td></tr>
     </tbody>
     </table></div>
-    <p>Standard ワークフローは最長 1 年動き、実行の履歴を Step Functions で追える。ジョブの終わりを待つ統合とコールバックは、Standard で使う。多くの AWS サービスの API は、Lambda を書かずに直接呼べる。Distributed Map が同時に動かす子の実行は、最大 10,000。</p>
-    <div class="point"><p>「Lambda が時間切れになる」「途中から再開したい」「承認を挟む」とあれば、Standard ワークフロー。「ノードへのコマンドや、用意された運用のランブックを使う」なら、Systems Manager Automation のほうが早い。</p></div>
+    <p>Standard ワークフローは最長 1 年動き、実行の履歴を Step Functions で追える。ジョブの終わりを待つ統合とコールバックは、Standard で使う。失敗した実行は終わってから 14 日以内なら、失敗したステップから再開できる（redrive）。使うのは元の実行と同じ定義なので、定義を直したときは新しい実行を始める。多くの AWS サービスの API は、Lambda を書かずに直接呼べる。Distributed Map が同時に動かす子の実行は、最大 10,000。</p>
+    <div class="point"><p>「Lambda が時間切れになる」「失敗したステップから再開したい」「承認を挟む」とあれば、Standard ワークフロー。「ノードへのコマンドや、用意された運用のランブックを使う」なら、Systems Manager Automation のほうが早い。</p></div>
     <div class="trap"><p>Express は承認待ちのような長い待ちに使えない。</p></div>
-    <p class="src"><a href="https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html">Using Map state in Distributed mode</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html">Choosing workflow type in Step Functions</a>、<a href="https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html">Service integration patterns in Step Functions</a>（確認 2026-12-27）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html">Using Map state in Distributed mode</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html">Choosing workflow type in Step Functions</a>、<a href="https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html">Service integration patterns in Step Functions</a>（確認 2026-12-27）、<a href="https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html">Restarting state machine executions with redrive in Step Functions</a>（確認 2026-12-28）</p>
     <p class="origin"><a href="../../domains/d2-configuration-management-iac/task-2-3.html#t-2-3-step-functions">分野 2 のページで見る</a></p>
   </section>
 
@@ -720,7 +720,7 @@ textarea {
         <li data-key="a">関数のメモリを最大に増やし、SDK の再試行を無効にして、1 件あたりの時間を縮める。</li>
         <li data-key="b">Step Functions の Distributed Map で一覧を読み、同時実行数に上限を付けて、1 件ずつ小さな関数で処理する。</li>
         <li data-key="c">Step Functions の Express ワークフローを 1 つ作り、その中で同じ関数を呼んで、失敗したら始めからやり直す。</li>
-        <li data-key="d">一覧を 4 万件の SNS メッセージにして発行し、1 件ずつ処理する関数を一斉に起動する。</li>
+        <li data-key="d">一覧を 4 万件の SNS メッセージにして発行し、1 件ずつ処理する関数を起動する。</li>
       </ol>
       <div class="q-explain">
         <p>決め手は「処理を分ける」「同時に動く数を抑える」「件ごとの成否」。大量の対象を子の実行に分けるのが、Distributed Map。</p>
@@ -728,7 +728,7 @@ textarea {
           <li data-key="a">スロットリングされた呼び出しがそのまま失敗になる。1 回の実行で全件を処理する作りも変わらない。</li>
           <li data-key="b">正解。件ごとに子の実行に分かれ、結果を別々に追える。上限を付ければ、EC2 の API への負荷も抑えられる。</li>
           <li data-key="c">Express は最長 5 分。いまの関数を呼ぶだけでは、時間の問題も途中経過の問題も解決しない。</li>
-          <li data-key="d">同時に動く数が一気に増え、スロットリングが悪くなる。</li>
+          <li data-key="d">処理は分かれるが、同時に動く数を抑える設定が無いので、要件を満たさない。EC2 の API のスロットリングも続くおそれがある。</li>
         </ul>
         <p class="src"><a href="https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html">Using Map state in Distributed mode</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>、<a href="https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html">Retry behavior</a>（確認 2026-12-28）</p>
       </div>
@@ -787,7 +787,7 @@ textarea {
           <ul class="q-why">
             <li data-key="a">エクスプレスでは、実行が始まった時点でアクションが成功になる。検査の失敗でパイプラインは止まらない。</li>
             <li data-key="b">正解。アクションは実行が終わるまで待ち、ステートマシンが失敗すれば、アクションも失敗する。</li>
-            <li data-key="c">Lambda の実行は通常は 30 分まで、Lambda Managed Instances でも最長 90 分。3 時間は待てない。</li>
+            <li data-key="c">Lambda の 1 回の実行は通常は 30 分まで。Lambda Managed Instances の一部の呼び出し方でも最長 90 分で、3 時間は待てない。</li>
             <li data-key="d">ビルドリストは並べて動かす。順序や、結果による分岐を表せない。</li>
           </ul>
           <p class="src"><a href="https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-StepFunctions.html">AWS Step Functions invoke action reference</a>、<a href="https://docs.aws.amazon.com/codebuild/latest/userguide/batch-build.html">Run builds in batches</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a>（確認 2026-12-28）</p>

@@ -615,7 +615,7 @@ textarea {
     <div class="table-wrap"><table>
       <thead><tr><th>観点</th><th>Next Generation ポリシー</th><th>Classic ポリシー</th></tr></thead>
       <tbody>
-      <tr><th scope="row">検査の順</th><td>ファイアウォールエンジン → IPS エンジン</td><td>ステートレスエンジン → ステートフルエンジン</td></tr>
+      <tr><th scope="row">検査の順</th><td>ファイアウォールエンジン → IPS エンジン</td><td>ステートレスエンジン → ステートフルエンジン（ステートレスの側が渡した通信だけ）</td></tr>
       <tr><th scope="row">分け方</th><td>役割で分ける。アクセス制御と、脅威の検出</td><td>見方で分ける。パケット 1 つずつと、通信の流れ全体</td></tr>
       <tr><th scope="row">一致しないときの既定</th><td>前段は止め、後段は通す</td><td>ステートフルエンジンは既定では通す</td></tr>
       <tr><th scope="row">位置づけ</th><td>新しいファイアウォールに推奨</td><td>既存のものは引き続き使える。1 つのファイアウォールで両方は使えない</td></tr>
@@ -632,7 +632,7 @@ textarea {
       <tr><th scope="row">TLS インスペクション</th><td>暗号化された通信をいったん復号し、検査してから暗号化し直す。ACM の証明書が要る</td><td>HTTPS の本文まで見るとき</td></tr>
       <tr><th scope="row">NAT/Proxy 型の構成</th><td>Network Firewall が NAT ゲートウェイとエンドポイントを組にして作る。クライアントにプロキシの名前を設定すれば、HTTP・HTTPS はルートを変えずに検査できる</td><td>外への出口と検査を一緒に用意するとき</td></tr>
       <tr><th scope="row">Transit Gateway への接続</th><td>検査用の VPC とエンドポイントを AWS が用意する。利用者は Transit Gateway のルートテーブルに、ファイアウォールへの静的ルートを書く</td><td>多数の VPC の通信をまとめて検査するとき</td></tr>
-      <tr><th scope="row">ログ</th><td>通信の流れ、アラート、TLS の検査の 3 種類を記録する。アラートのログには、アラートを出すルールに当たった通信などが残る。Next Generation のポリシーのファイアウォールエンジンでは、モードで残り方が違う。強制モードでは、drop や reject のルールに当たった通信は、ルールに <code>alert</code> を付けた場合だけ残る。どのルールにも当たらず既定の動作で止めた通信は、<code>alert</code> のルールが無くても残る。モニターモードでは、drop や reject のルールに当たった通信は、<code>alert</code> を付けなくても残る</td><td>止めた理由の調査、監査</td></tr>
+      <tr><th scope="row">ログ</th><td>通信の流れ、アラート、TLS の検査の 3 種類を記録する。アラートのログには、アラートを出すルールに当たった通信などが残る。Next Generation のポリシーのファイアウォールエンジンでは、モードで残り方が違う。強制モードでは、drop や reject のルールに当たった通信は、ルールに <code>alert</code> を付けた場合だけアラートのログに残る。どのルールにも当たらず既定の動作で止めた通信は、<code>alert</code> のルールが無くても残る。モニターモードでは、drop や reject のルールに当たった通信は、<code>alert</code> を付けなくても残る</td><td>止めた理由の調査、監査</td></tr>
       </tbody>
     </table></div>
   
@@ -707,16 +707,16 @@ textarea {
       <tr><th scope="row">インターネットゲートウェイ</th><td>サーバーのサブネットの CIDR</td><td>GWLB エンドポイント</td></tr>
       </tbody>
     </table></div>
-    <p>行きと戻りの両方が同じエンドポイントを通り、アプライアンスが正常なら、GWLB は同じフローのパケットを同じアプライアンスに送り続ける。通信の流れを覚えて判断する製品には、これが欠かせない。Transit Gateway を通して VPC どうしの通信を検査するときは、行きと戻りが別のゾーンに分かれることがあるので、検査用の VPC の Transit Gateway アタッチメントで、アプライアンスモードを有効にする。</p>
+    <p>行きと戻りの両方が同じエンドポイントを通り、アプライアンスが正常なら、GWLB は同じフローのパケットを同じアプライアンスに送り続ける。通信の流れを覚えて判断する製品には、これが欠かせない。Transit Gateway を通して VPC どうしの通信を検査するときは、行きと戻りが別のゾーンに分かれることがあるので、検査用の VPC の Transit Gateway アタッチメントで、アプライアンスモードを有効にする。これで同じアプライアンスに固定されるのは、検査用の VPC に Transit Gateway を 1 つだけつないだとき。</p>
   
     <h4>主な機能</h4>
     <div class="table-wrap"><table>
       <thead><tr><th>機能</th><th>できること</th><th>使う場面</th></tr></thead>
       <tbody>
       <tr><th scope="row">すべての IP の通信を受ける</th><td>ポートやプロトコルごとのリスナーを作らず、すべてのポートの通信をまとめて渡す</td><td>ウェブ以外の通信も検査するとき</td></tr>
-      <tr><th scope="row">ヘルスチェック</th><td>異常なアプライアンスに、新しいフローを送らない</td><td>新しい通信を、正常な台にだけ送りたいとき</td></tr>
+      <tr><th scope="row">ヘルスチェック</th><td>異常なアプライアンスに、新しいフローを送らない。正常な台が 1 つも無いと、無作為に選んだ台に送るので、その台が正常に戻るまで通信は落ちる</td><td>新しい通信を、正常な台にだけ送りたいとき</td></tr>
       <tr><th scope="row">既存のフローの扱い</th><td>既定では、すでに流れているフローを、異常になった台にも送り続ける。別の台に振り直すか、TCP の接続をリセットしてやり直させるか、どちらか 1 つを選んで有効にできる</td><td>長く続く接続が、故障のあとも止まったままになるのを防ぐとき</td></tr>
-      <tr><th scope="row">EC2 Auto Scaling との連携</th><td>Auto Scaling グループをターゲットにする</td><td>通信の量に合わせてアプライアンスを増減するとき</td></tr>
+      <tr><th scope="row">EC2 Auto Scaling との連携</th><td>Auto Scaling グループにターゲットグループを付け、起動したアプライアンスを送り先に加える</td><td>通信の量に合わせてアプライアンスを増減するとき</td></tr>
       </tbody>
     </table></div>
   
@@ -739,7 +739,7 @@ textarea {
       <li>エンドポイントに来ない通信は検査できない。行きと戻りの両方を、エンドポイントを通る経路にする。</li>
     </ul>
   
-    <p class="src"><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html">What is a Gateway Load Balancer?</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/gateway-load-balancers.html">Gateway Load Balancers</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/getting-started.html">Getting started with Gateway Load Balancers</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/edit-target-group-attributes.html">Edit target group attributes</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/autoscaling-load-balancer.html">Use Elastic Load Balancing with an Auto Scaling group</a>、<a href="https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-load-balancer-endpoints.html">Access an inspection system using a Gateway Load Balancer endpoint</a>、<a href="https://aws.amazon.com/elasticloadbalancing/pricing/">Elastic Load Balancing pricing</a>、<a href="https://aws.amazon.com/privatelink/pricing/">AWS PrivateLink pricing</a>、<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/best-practices-for-deploying-gateway-load-balancer/">Best practices for deploying Gateway Load Balancer</a>（確認 2026-12-28）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/introduction.html">What is a Gateway Load Balancer?</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/gateway-load-balancers.html">Gateway Load Balancers</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/getting-started.html">Getting started with Gateway Load Balancers</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/edit-target-group-attributes.html">Edit target group attributes</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/autoscaling-load-balancer.html">Use Elastic Load Balancing with an Auto Scaling group</a>、<a href="https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-load-balancer-endpoints.html">Access an inspection system using a Gateway Load Balancer endpoint</a>、<a href="https://aws.amazon.com/elasticloadbalancing/pricing/">Elastic Load Balancing pricing</a>、<a href="https://aws.amazon.com/privatelink/pricing/">AWS PrivateLink pricing</a>、<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/best-practices-for-deploying-gateway-load-balancer/">Best practices for deploying Gateway Load Balancer</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/health-checks.html">Health checks for Gateway Load Balancer target groups</a>（確認 2026-12-29）、<a href="https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html">How AWS Transit Gateway works</a>（確認 2026-12-27）</p>
   </section>
 
   <section class="topic" id="t-1-4-inspection" data-skills="1.4.3" data-note="network-inspection-gwlb">

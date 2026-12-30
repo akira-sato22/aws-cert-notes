@@ -582,7 +582,7 @@ textarea {
   
     <h4>何のためのサービスか</h4>
     <p>Web アプリケーションを EC2 の 2 台で動かしているとする。夜中に 1 台がこわれれば、だれかが気づいて作り直すまで残りの 1 台で処理することになる。昼に急に混めば、台数を増やすのも手作業になる。最初から多めに置いておけば、空いている時間の分まで料金がかかる。</p>
-    <p>EC2 Auto Scaling では「最小 2 台、最大 6 台、いまは 2 台」のように決めておく。すると、サービスがその台数を保つ。こわれたインスタンスは新しいものに入れ替え、負荷が増えれば最大の範囲で足し、減れば最小の範囲で減らす。</p>
+    <p>EC2 Auto Scaling では「最小 2 台、最大 6 台、いまは 2 台」のように決めておく。すると、サービスがその台数を保つ。こわれたインスタンスは新しいものに入れ替える。スケーリングポリシーも付ければ、負荷が増えたときは最大の範囲で足し、減ったときは最小の範囲で減らす。</p>
   
     <h4>部品と用語</h4>
     <div class="table-wrap"><table>
@@ -615,14 +615,14 @@ textarea {
       <figcaption>負荷でも時刻でも、変えるのは希望の台数である。グループは実際の台数をその数に合わせる。</figcaption>
     </figure>
     <p>中心にあるのは、希望の台数と実際の台数を比べて差を埋める動きである。インスタンスがこわれて減っても、ポリシーが希望の台数を増やしても、グループがすることは同じで、足りない分を起動テンプレートから起動する。起動先には台数の最も少ない AZ を選ぶ。その AZ で起動できなければ、既定では別の AZ で試す。</p>
-    <p>起動したインスタンスは、ロードバランサーへの登録を経て使える状態（InService）になる。終了するときは、先に登録を外して、続いている接続が終わるのを待つ。起動の途中でソフトウェアを入れたり、終了の前にログを退避させたりしたいときは、ライフサイクルフックで待たせる。</p>
+    <p>ロードバランサーを付けたグループでは、起動したインスタンスは登録を経て、使える状態（InService）になる。終了するときは先に登録を外し、続いている接続が終わるのを、登録解除の遅延として決めた時間まで待つ。起動の途中でソフトウェアを入れたり、終了の前にログを退避させたりしたいときは、ライフサイクルフックで待たせる。</p>
   
     <h4>主な機能</h4>
     <div class="table-wrap"><table>
       <thead><tr><th>機能</th><th>できること</th></tr></thead>
       <tbody>
       <tr><th scope="row">ターゲット追跡スケーリング</th><td>「平均 CPU 使用率を 50% に」のように目標を決めると、台数を自動で増減する。公式が強く勧める方式</td></tr>
-      <tr><th scope="row">スケジュールと予測</th><td>決めた時刻に台数を変える。または、過去の動きから先の負荷を見積もって増やしておく</td></tr>
+      <tr><th scope="row">スケジュールと予測</th><td>決めた時刻に台数を変える。または、過去の動きから先の負荷を見積もって増やしておく。予測は台数を減らさないので、減らすには動的スケーリングも使う</td></tr>
       <tr><th scope="row">インスタンスの更新</th><td>新しい AMI や設定に、正常な台数の割合を守りながら順に入れ替える</td></tr>
       <tr><th scope="row">購入方法の組み合わせ</th><td>1 つのグループで、複数のインスタンスタイプや、オンデマンドとスポットを混ぜる。起動テンプレートが要る</td></tr>
       <tr><th scope="row">ウォームプール</th><td>初期化を済ませたインスタンスを用意しておき、増やすときに使う。起動の遅いアプリケーションに向く</td></tr>
@@ -634,7 +634,7 @@ textarea {
     <div class="table-wrap"><table>
       <thead><tr><th>観点</th><th>内容</th></tr></thead>
       <tbody>
-      <tr><th scope="row">ヘルスチェックの既定</th><td>見るのは EC2 の状態だけ。ロードバランサーのヘルスチェックに落ちたインスタンスも置き換えたいなら、ELB のヘルスチェックを有効にする</td></tr>
+      <tr><th scope="row">ヘルスチェックの既定</th><td>見るのは EC2 のステータスチェックと予定イベントだけ。ロードバランサーのヘルスチェックに落ちたインスタンスも置き換えたいなら、ELB のヘルスチェックを有効にする</td></tr>
       <tr><th scope="row">設定の変更が及ぶ範囲</th><td>起動テンプレートを替えても、動いているインスタンスは前の設定のまま。そろえるにはインスタンスの更新を行う</td></tr>
       <tr><th scope="row">台数を減らす相手</th><td>既定では、台数の多い AZ の中から、古い設定で起動したものを先に終了する</td></tr>
       <tr><th scope="row">旧方式の起動設定</th><td>起動設定（launch configuration）は古い方式で、2024 年 10 月 1 日以降に作ったアカウントでは新しく作れない。起動テンプレートを使う</td></tr>
@@ -676,16 +676,17 @@ textarea {
     <p class="origin"><a href="../../domains/d3-resilient-cloud-solutions/task-3-2.html#t-3-2-asg-policy-metric">分野 3 のページで見る</a></p>
   </section>
 
-  <section class="topic" id="t-3-2-lifecycle-warm-pool" data-skills="3.2.1 3.1.5" data-note="ec2-auto-scaling-lifecycle-refresh">
+  <section class="topic" id="t-3-2-lifecycle-warm-pool" data-skills="3.2.1" data-note="ec2-auto-scaling-lifecycle-refresh">
 <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyLUF1dG8tU2NhbGluZ180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyLUF1dG8tU2NhbGluZ180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0NvbXB1dGUiIGZpbGw9IiNFRDcxMDAiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTU0LDMxLjQzMDgwNTkgTDQ2LjYwMDMyODksMzEuNDMwODA1OSBMNDkuOTEwMTc5MSwyOC4xMjAxNzQ5IEw0OC40ODg5NDM3LDI2LjY5ODYwNDIgTDQyLjc1Mjc0MTIsMzIuNDM2MTYgTDQ4LjQ4ODk0MzcsMzguMTczNzE1OCBMNDkuOTEwMTc5MSwzNi43NTIxNDUxIEw0Ni42MDAzMjg5LDMzLjQ0MTUxNDEgTDU0LDMzLjQ0MTUxNDEgTDU0LDMxLjQzMDgwNTkgWiBNMTQuMDg5ODIwOSwyOC4xMjAxNzQ5IEwxNy4zOTk2NzExLDMxLjQzMDgwNTkgTDEwLDMxLjQzMDgwNTkgTDEwLDMzLjQ0MTUxNDEgTDE3LjM5OTY3MTEsMzMuNDQxNTE0MSBMMTQuMDg5ODIwOSwzNi43NTIxNDUxIEwxNS41MTEwNTYzLDM4LjE3MzcxNTggTDIxLjI0NzI1ODgsMzIuNDM2MTYgTDE1LjUxMTA1NjMsMjYuNjk4NjA0MiBMMTQuMDg5ODIwOSwyOC4xMjAxNzQ5IFogTTI1Ljg1NjcyNTEsMzkuNDczNjM4NyBMMzcuOTE4MTI4NywzOS40NzM2Mzg3IEwzNy45MTgxMjg3LDI3LjQwOTM4OTUgTDI1Ljg1NjcyNTEsMjcuNDA5Mzg5NSBMMjUuODU2NzI1MSwzOS40NzM2Mzg3IFogTTM5LjkyODM2MjYsMjYuNDA0MDM1NCBMNDEuOTM4NTk2NSwyNi40MDQwMzU0IEw0MS45Mzg1OTY1LDI4LjQxNDc0MzYgTDM5LjkyODM2MjYsMjguNDE0NzQzNiBMMzkuOTI4MzYyNiwzMC40MjU0NTE4IEw0MS45Mzg1OTY1LDMwLjQyNTQ1MTggTDQxLjkzODU5NjUsMzIuNDM2MTYgTDM5LjkyODM2MjYsMzIuNDM2MTYgTDM5LjkyODM2MjYsMzQuNDQ2ODY4MiBMNDEuOTM4NTk2NSwzNC40NDY4NjgyIEw0MS45Mzg1OTY1LDM2LjQ1NzU3NjQgTDM5LjkyODM2MjYsMzYuNDU3NTc2NCBMMzkuOTI4MzYyNiwzOC40NjgyODQ2IEw0MS45Mzg1OTY1LDM4LjQ2ODI4NDYgTDQxLjkzODU5NjUsNDAuNDc4OTkyOCBMMzkuOTI4MzYyNiw0MC40Nzg5OTI4IEwzOS45MjgzNjI2LDM5Ljc4NDI5MzEgQzM5LjkyODM2MjYsNDAuNzIyMjg4NSAzOS4xNjU0Nzg4LDQxLjQ4NDM0NjkgMzguMjI5NzE0OSw0MS40ODQzNDY5IEwzOC45MjMyNDU2LDQxLjQ4NDM0NjkgTDM4LjkyMzI0NTYsNDMuNDk1MDU1MSBMMzYuOTEzMDExNyw0My40OTUwNTUxIEwzNi45MTMwMTE3LDQxLjQ4NDM0NjkgTDM0LjkwMjc3NzgsNDEuNDg0MzQ2OSBMMzQuOTAyNzc3OCw0My40OTUwNTUxIEwzMi44OTI1NDM5LDQzLjQ5NTA1NTEgTDMyLjg5MjU0MzksNDEuNDg0MzQ2OSBMMzAuODgyMzA5OSw0MS40ODQzNDY5IEwzMC44ODIzMDk5LDQzLjQ5NTA1NTEgTDI4Ljg3MjA3Niw0My40OTUwNTUxIEwyOC44NzIwNzYsNDEuNDg0MzQ2OSBMMjYuODYxODQyMSw0MS40ODQzNDY5IEwyNi44NjE4NDIxLDQzLjQ5NTA1NTEgTDI0Ljg1MTYwODIsNDMuNDk1MDU1MSBMMjQuODUxNjA4Miw0MS40ODQzNDY5IEwyNS41NDUxMzg5LDQxLjQ4NDM0NjkgQzI0LjYwOTM3NSw0MS40ODQzNDY5IDIzLjg0NjQ5MTIsNDAuNzIyMjg4NSAyMy44NDY0OTEyLDM5Ljc4NDI5MzEgTDIzLjg0NjQ5MTIsNDAuNDc4OTkyOCBMMjEuODM2MjU3Myw0MC40Nzg5OTI4IEwyMS44MzYyNTczLDM4LjQ2ODI4NDYgTDIzLjg0NjQ5MTIsMzguNDY4Mjg0NiBMMjMuODQ2NDkxMiwzNi40NTc1NzY0IEwyMS44MzYyNTczLDM2LjQ1NzU3NjQgTDIxLjgzNjI1NzMsMzQuNDQ2ODY4MiBMMjMuODQ2NDkxMiwzNC40NDY4NjgyIEwyMy44NDY0OTEyLDMyLjQzNjE2IEwyMS44MzYyNTczLDMyLjQzNjE2IEwyMS44MzYyNTczLDMwLjQyNTQ1MTggTDIzLjg0NjQ5MTIsMzAuNDI1NDUxOCBMMjMuODQ2NDkxMiwyOC40MTQ3NDM2IEwyMS44MzYyNTczLDI4LjQxNDc0MzYgTDIxLjgzNjI1NzMsMjYuNDA0MDM1NCBMMjMuODQ2NDkxMiwyNi40MDQwMzU0IEwyMy44NDY0OTEyLDI3LjA5ODczNTEgQzIzLjg0NjQ5MTIsMjYuMTYwNzM5OCAyNC42MDkzNzUsMjUuMzk4NjgxMyAyNS41NDUxMzg5LDI1LjM5ODY4MTMgTDI0Ljg1MTYwODIsMjUuMzk4NjgxMyBMMjQuODUxNjA4MiwyMy4zODc5NzMyIEwyNi44NjE4NDIxLDIzLjM4Nzk3MzIgTDI2Ljg2MTg0MjEsMjUuMzk4NjgxMyBMMjguODcyMDc2LDI1LjM5ODY4MTMgTDI4Ljg3MjA3NiwyMy4zODc5NzMyIEwzMC44ODIzMDk5LDIzLjM4Nzk3MzIgTDMwLjg4MjMwOTksMjUuMzk4NjgxMyBMMzIuODkyNTQzOSwyNS4zOTg2ODEzIEwzMi44OTI1NDM5LDIzLjM4Nzk3MzIgTDM0LjkwMjc3NzgsMjMuMzg3OTczMiBMMzQuOTAyNzc3OCwyNS4zOTg2ODEzIEwzNi45MTMwMTE3LDI1LjM5ODY4MTMgTDM2LjkxMzAxMTcsMjMuMzg3OTczMiBMMzguOTIzMjQ1NiwyMy4zODc5NzMyIEwzOC45MjMyNDU2LDI1LjM5ODY4MTMgTDM4LjIyOTcxNDksMjUuMzk4NjgxMyBDMzkuMTY1NDc4OCwyNS4zOTg2ODEzIDM5LjkyODM2MjYsMjYuMTYwNzM5OCAzOS45MjgzNjI2LDI3LjA5ODczNTEgTDM5LjkyODM2MjYsMjYuNDA0MDM1NCBaIE0zMi44OTI1NDM5LDUwLjE1MTUwNDUgTDMyLjg5MjU0MzksNDQuNTAwNDA5MiBMMzAuODgyMzA5OSw0NC41MDA0MDkyIEwzMC44ODIzMDk5LDUwLjE1MTUwNDUgTDI3LjI4MTk4MSw0Ni41NTAzMjYyIEwyNS44NjA3NDU2LDQ3Ljk3MTg5NjggTDMxLjg4NzQyNjksNTQgTDM3LjkxNDEwODIsNDcuOTcxODk2OCBMMzYuNDkyODcyOCw0Ni41NTAzMjYyIEwzMi44OTI1NDM5LDUwLjE1MTUwNDUgWiBNMjcuMjA0NTg3LDE3LjM4NzAxNDYgTDI1LjkzODEzOTYsMTUuODI0Njk0MyBMMzEuODg3NDI2OSwxMSBMMzcuODM2NzE0MiwxNS44MjQ2OTQzIEwzNi41NzAyNjY4LDE3LjM4NzAxNDYgTDMyLjg5MjU0MzksMTQuNDA0MTI5IEwzMi44OTI1NDM5LDIxLjM3NzI2NSBMMzAuODgyMzA5OSwyMS4zNzcyNjUgTDMwLjg4MjMwOTksMTQuNDA0MTI5IEwyNy4yMDQ1ODcsMTcuMzg3MDE0NiBaIiBpZD0iQW1hem9uLUVDMi1BdXRvLVNjYWxpbmdfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">起動と終了の途中に処理を挟み、起動の遅さを先に済ませる</h3>
-<p><span class="tag">3.2.1</span><span class="tag">3.1.5</span></p>
+<p><span class="tag">3.2.1</span></p>
 <p class="gist">準備が終わるまで要求を流さないのがライフサイクルフック。準備を先に済ませておくのがウォームプール。起動が遅いアプリケーションでは、2 つを一緒に使う。</p>
 <figure class="diagram">
   <ol class="seq" data-actors="Auto Scaling グループ|新しいインスタンス|ELB" data-icons="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyLUF1dG8tU2NhbGluZ180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyLUF1dG8tU2NhbGluZ180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0NvbXB1dGUiIGZpbGw9IiNFRDcxMDAiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTU0LDMxLjQzMDgwNTkgTDQ2LjYwMDMyODksMzEuNDMwODA1OSBMNDkuOTEwMTc5MSwyOC4xMjAxNzQ5IEw0OC40ODg5NDM3LDI2LjY5ODYwNDIgTDQyLjc1Mjc0MTIsMzIuNDM2MTYgTDQ4LjQ4ODk0MzcsMzguMTczNzE1OCBMNDkuOTEwMTc5MSwzNi43NTIxNDUxIEw0Ni42MDAzMjg5LDMzLjQ0MTUxNDEgTDU0LDMzLjQ0MTUxNDEgTDU0LDMxLjQzMDgwNTkgWiBNMTQuMDg5ODIwOSwyOC4xMjAxNzQ5IEwxNy4zOTk2NzExLDMxLjQzMDgwNTkgTDEwLDMxLjQzMDgwNTkgTDEwLDMzLjQ0MTUxNDEgTDE3LjM5OTY3MTEsMzMuNDQxNTE0MSBMMTQuMDg5ODIwOSwzNi43NTIxNDUxIEwxNS41MTEwNTYzLDM4LjE3MzcxNTggTDIxLjI0NzI1ODgsMzIuNDM2MTYgTDE1LjUxMTA1NjMsMjYuNjk4NjA0MiBMMTQuMDg5ODIwOSwyOC4xMjAxNzQ5IFogTTI1Ljg1NjcyNTEsMzkuNDczNjM4NyBMMzcuOTE4MTI4NywzOS40NzM2Mzg3IEwzNy45MTgxMjg3LDI3LjQwOTM4OTUgTDI1Ljg1NjcyNTEsMjcuNDA5Mzg5NSBMMjUuODU2NzI1MSwzOS40NzM2Mzg3IFogTTM5LjkyODM2MjYsMjYuNDA0MDM1NCBMNDEuOTM4NTk2NSwyNi40MDQwMzU0IEw0MS45Mzg1OTY1LDI4LjQxNDc0MzYgTDM5LjkyODM2MjYsMjguNDE0NzQzNiBMMzkuOTI4MzYyNiwzMC40MjU0NTE4IEw0MS45Mzg1OTY1LDMwLjQyNTQ1MTggTDQxLjkzODU5NjUsMzIuNDM2MTYgTDM5LjkyODM2MjYsMzIuNDM2MTYgTDM5LjkyODM2MjYsMzQuNDQ2ODY4MiBMNDEuOTM4NTk2NSwzNC40NDY4NjgyIEw0MS45Mzg1OTY1LDM2LjQ1NzU3NjQgTDM5LjkyODM2MjYsMzYuNDU3NTc2NCBMMzkuOTI4MzYyNiwzOC40NjgyODQ2IEw0MS45Mzg1OTY1LDM4LjQ2ODI4NDYgTDQxLjkzODU5NjUsNDAuNDc4OTkyOCBMMzkuOTI4MzYyNiw0MC40Nzg5OTI4IEwzOS45MjgzNjI2LDM5Ljc4NDI5MzEgQzM5LjkyODM2MjYsNDAuNzIyMjg4NSAzOS4xNjU0Nzg4LDQxLjQ4NDM0NjkgMzguMjI5NzE0OSw0MS40ODQzNDY5IEwzOC45MjMyNDU2LDQxLjQ4NDM0NjkgTDM4LjkyMzI0NTYsNDMuNDk1MDU1MSBMMzYuOTEzMDExNyw0My40OTUwNTUxIEwzNi45MTMwMTE3LDQxLjQ4NDM0NjkgTDM0LjkwMjc3NzgsNDEuNDg0MzQ2OSBMMzQuOTAyNzc3OCw0My40OTUwNTUxIEwzMi44OTI1NDM5LDQzLjQ5NTA1NTEgTDMyLjg5MjU0MzksNDEuNDg0MzQ2OSBMMzAuODgyMzA5OSw0MS40ODQzNDY5IEwzMC44ODIzMDk5LDQzLjQ5NTA1NTEgTDI4Ljg3MjA3Niw0My40OTUwNTUxIEwyOC44NzIwNzYsNDEuNDg0MzQ2OSBMMjYuODYxODQyMSw0MS40ODQzNDY5IEwyNi44NjE4NDIxLDQzLjQ5NTA1NTEgTDI0Ljg1MTYwODIsNDMuNDk1MDU1MSBMMjQuODUxNjA4Miw0MS40ODQzNDY5IEwyNS41NDUxMzg5LDQxLjQ4NDM0NjkgQzI0LjYwOTM3NSw0MS40ODQzNDY5IDIzLjg0NjQ5MTIsNDAuNzIyMjg4NSAyMy44NDY0OTEyLDM5Ljc4NDI5MzEgTDIzLjg0NjQ5MTIsNDAuNDc4OTkyOCBMMjEuODM2MjU3Myw0MC40Nzg5OTI4IEwyMS44MzYyNTczLDM4LjQ2ODI4NDYgTDIzLjg0NjQ5MTIsMzguNDY4Mjg0NiBMMjMuODQ2NDkxMiwzNi40NTc1NzY0IEwyMS44MzYyNTczLDM2LjQ1NzU3NjQgTDIxLjgzNjI1NzMsMzQuNDQ2ODY4MiBMMjMuODQ2NDkxMiwzNC40NDY4NjgyIEwyMy44NDY0OTEyLDMyLjQzNjE2IEwyMS44MzYyNTczLDMyLjQzNjE2IEwyMS44MzYyNTczLDMwLjQyNTQ1MTggTDIzLjg0NjQ5MTIsMzAuNDI1NDUxOCBMMjMuODQ2NDkxMiwyOC40MTQ3NDM2IEwyMS44MzYyNTczLDI4LjQxNDc0MzYgTDIxLjgzNjI1NzMsMjYuNDA0MDM1NCBMMjMuODQ2NDkxMiwyNi40MDQwMzU0IEwyMy44NDY0OTEyLDI3LjA5ODczNTEgQzIzLjg0NjQ5MTIsMjYuMTYwNzM5OCAyNC42MDkzNzUsMjUuMzk4NjgxMyAyNS41NDUxMzg5LDI1LjM5ODY4MTMgTDI0Ljg1MTYwODIsMjUuMzk4NjgxMyBMMjQuODUxNjA4MiwyMy4zODc5NzMyIEwyNi44NjE4NDIxLDIzLjM4Nzk3MzIgTDI2Ljg2MTg0MjEsMjUuMzk4NjgxMyBMMjguODcyMDc2LDI1LjM5ODY4MTMgTDI4Ljg3MjA3NiwyMy4zODc5NzMyIEwzMC44ODIzMDk5LDIzLjM4Nzk3MzIgTDMwLjg4MjMwOTksMjUuMzk4NjgxMyBMMzIuODkyNTQzOSwyNS4zOTg2ODEzIEwzMi44OTI1NDM5LDIzLjM4Nzk3MzIgTDM0LjkwMjc3NzgsMjMuMzg3OTczMiBMMzQuOTAyNzc3OCwyNS4zOTg2ODEzIEwzNi45MTMwMTE3LDI1LjM5ODY4MTMgTDM2LjkxMzAxMTcsMjMuMzg3OTczMiBMMzguOTIzMjQ1NiwyMy4zODc5NzMyIEwzOC45MjMyNDU2LDI1LjM5ODY4MTMgTDM4LjIyOTcxNDksMjUuMzk4NjgxMyBDMzkuMTY1NDc4OCwyNS4zOTg2ODEzIDM5LjkyODM2MjYsMjYuMTYwNzM5OCAzOS45MjgzNjI2LDI3LjA5ODczNTEgTDM5LjkyODM2MjYsMjYuNDA0MDM1NCBaIE0zMi44OTI1NDM5LDUwLjE1MTUwNDUgTDMyLjg5MjU0MzksNDQuNTAwNDA5MiBMMzAuODgyMzA5OSw0NC41MDA0MDkyIEwzMC44ODIzMDk5LDUwLjE1MTUwNDUgTDI3LjI4MTk4MSw0Ni41NTAzMjYyIEwyNS44NjA3NDU2LDQ3Ljk3MTg5NjggTDMxLjg4NzQyNjksNTQgTDM3LjkxNDEwODIsNDcuOTcxODk2OCBMMzYuNDkyODcyOCw0Ni41NTAzMjYyIEwzMi44OTI1NDM5LDUwLjE1MTUwNDUgWiBNMjcuMjA0NTg3LDE3LjM4NzAxNDYgTDI1LjkzODEzOTYsMTUuODI0Njk0MyBMMzEuODg3NDI2OSwxMSBMMzcuODM2NzE0MiwxNS44MjQ2OTQzIEwzNi41NzAyNjY4LDE3LjM4NzAxNDYgTDMyLjg5MjU0MzksMTQuNDA0MTI5IEwzMi44OTI1NDM5LDIxLjM3NzI2NSBMMzAuODgyMzA5OSwyMS4zNzcyNjUgTDMwLjg4MjMwOTksMTQuNDA0MTI5IEwyNy4yMDQ1ODcsMTcuMzg3MDE0NiBaIiBpZD0iQW1hem9uLUVDMi1BdXRvLVNjYWxpbmdfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDhweCIgaGVpZ2h0PSI0OHB4IiB2aWV3Qm94PSIwIDAgNDggNDgiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1SZXNvdXJjZS9Db21wdXRlL1Jlc19BbWF6b24tRUMyX0luc3RhbmNlXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLVJlc291cmNlL0NvbXB1dGUvUmVzX0FtYXpvbi1FQzJfSW5zdGFuY2VfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxwYXRoIGQ9Ik05LDM5IEwzOSwzOSBMMzksOSBMOSw5IEw5LDM5IFogTTQ2LDEzIEw0NiwxMSBMNDEsMTEgTDQxLDggQzQxLDcuNDQ4IDQwLjU1Miw3IDQwLDcgTDM3LDcgTDM3LDIgTDM1LDIgTDM1LDcgTDMxLDcgTDMxLDIgTDI5LDIgTDI5LDcgTDI1LDcgTDI1LDIgTDIzLDIgTDIzLDcgTDE5LDcgTDE5LDIgTDE3LDIgTDE3LDcgTDEzLDcgTDEzLDIgTDExLDIgTDExLDcgTDgsNyBDNy40NDcsNyA3LDcuNDQ4IDcsOCBMNywxMSBMMiwxMSBMMiwxMyBMNywxMyBMNywxNyBMMiwxNyBMMiwxOSBMNywxOSBMNywyMyBMMiwyMyBMMiwyNSBMNywyNSBMNywyOSBMMiwyOSBMMiwzMSBMNywzMSBMNywzNSBMMiwzNSBMMiwzNyBMNywzNyBMNyw0MCBDNyw0MC41NTMgNy40NDcsNDEgOCw0MSBMMTEsNDEgTDExLDQ2IEwxMyw0NiBMMTMsNDEgTDE3LDQxIEwxNyw0NiBMMTksNDYgTDE5LDQxIEwyMyw0MSBMMjMsNDYgTDI1LDQ2IEwyNSw0MSBMMjksNDEgTDI5LDQ2IEwzMSw0NiBMMzEsNDEgTDM1LDQxIEwzNSw0NiBMMzcsNDYgTDM3LDQxIEw0MCw0MSBDNDAuNTUyLDQxIDQxLDQwLjU1MyA0MSw0MCBMNDEsMzcgTDQ2LDM3IEw0NiwzNSBMNDEsMzUgTDQxLDMxIEw0NiwzMSBMNDYsMjkgTDQxLDI5IEw0MSwyNSBMNDYsMjUgTDQ2LDIzIEw0MSwyMyBMNDEsMTkgTDQ2LDE5IEw0NiwxNyBMNDEsMTcgTDQxLDEzIEw0NiwxMyBaIiBpZD0iQW1hem9uLUVDMi1JbnN0YW5jZV9SZXNvdXJjZS1JY29uX2xpZ2h0LWJnIiBmaWxsPSIjRUQ3MTAwIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==|data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9FbGFzdGljLUxvYWQtQmFsYW5jaW5nXzQ4PC90aXRsZT4KICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS80OC9BcmNoX0VsYXN0aWMtTG9hZC1CYWxhbmNpbmdfNDgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPgogICAgICAgIDxnIGlkPSJJY29uLUFyY2hpdGVjdHVyZS1CRy80OC9OZXR3b3JraW5nLUNvbnRlbnQtRGVsaXZlcnkiIGZpbGw9IiM4QzRGRkYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTIzLjUsNDIgQzE3LjcxLDQyIDEzLDM3LjI5IDEzLDMxLjUgQzEzLDI1LjcxIDE3LjcxLDIxIDIzLjUsMjEgQzI5LjI5LDIxIDM0LDI1LjcxIDM0LDMxLjUgQzM0LDM3LjI5IDI5LjI5LDQyIDIzLjUsNDIgTTQ4LDQ4IEM0OCw0OS42NTQgNDYuNjU0LDUxIDQ1LDUxIEM0My4zNDYsNTEgNDIsNDkuNjU0IDQyLDQ4IEM0Miw0Ni4zNDYgNDMuMzQ2LDQ1IDQ1LDQ1IEM0Ni42NTQsNDUgNDgsNDYuMzQ2IDQ4LDQ4IE00NSwxMyBDNDYuNjU0LDEzIDQ4LDE0LjM0NiA0OCwxNiBDNDgsMTcuNjU0IDQ2LjY1NCwxOSA0NSwxOSBDNDMuMzQ2LDE5IDQyLDE3LjY1NCA0MiwxNiBDNDIsMTQuMzQ2IDQzLjM0NiwxMyA0NSwxMyBNNDgsMjkgQzQ5LjY1NCwyOSA1MSwzMC4zNDYgNTEsMzIgQzUxLDMzLjY1NCA0OS42NTQsMzUgNDgsMzUgQzQ2LjM0NiwzNSA0NSwzMy42NTQgNDUsMzIgQzQ1LDMwLjM0NiA0Ni4zNDYsMjkgNDgsMjkgTTM1LjkwMSwzMyBMNDMuMTAyLDMzIEM0My41NjUsMzUuMjc5IDQ1LjU4NiwzNyA0OCwzNyBDNTAuNzU3LDM3IDUzLDM0Ljc1NyA1MywzMiBDNTMsMjkuMjQzIDUwLjc1NywyNyA0OCwyNyBDNDUuNTg2LDI3IDQzLjU2NSwyOC43MjEgNDMuMTAyLDMxIEwzNS45NzUsMzEgQzM1LjkxNiwyOS41NDEgMzUuNjE0LDI4LjE0NiAzNS4wOTYsMjYuODU2IEw0Mi43OTksMjAuNDY3IEM0My40NjYsMjAuNzk3IDQ0LjIwNiwyMSA0NSwyMSBDNDcuNzU3LDIxIDUwLDE4Ljc1NyA1MCwxNiBDNTAsMTMuMjQzIDQ3Ljc1NywxMSA0NSwxMSBDNDIuMjQzLDExIDQwLDEzLjI0MyA0MCwxNiBDNDAsMTcuMjI0IDQwLjQ1OSwxOC4zMzEgNDEuMTkxLDE5LjIwMSBMMzQuMTcyLDI1LjAyNCBDMzEuOTc3LDIxLjQyIDI4LjAyMSwxOSAyMy41LDE5IEMxNi42MDcsMTkgMTEsMjQuNjA3IDExLDMxLjUgQzExLDM4LjM5MyAxNi42MDcsNDQgMjMuNSw0NCBDMjcuNzQzLDQ0IDMxLjQ5Myw0MS44NzEgMzMuNzU0LDM4LjYyOSBMNDEuMTkxLDQ0Ljc5OSBDNDAuNDU5LDQ1LjY2OSA0MCw0Ni43NzYgNDAsNDggQzQwLDUwLjc1NyA0Mi4yNDMsNTMgNDUsNTMgQzQ3Ljc1Nyw1MyA1MCw1MC43NTcgNTAsNDggQzUwLDQ1LjI0MyA0Ny43NTcsNDMgNDUsNDMgQzQ0LjIwNiw0MyA0My40NjYsNDMuMjAzIDQyLjc5OSw0My41MzMgTDM0Ljc3LDM2Ljg3MyBDMzUuMzQ0LDM1LjY3MyAzNS43MzYsMzQuMzczIDM1LjkwMSwzMyIgaWQ9IkVsYXN0aWMtTG9hZC1CYWxhbmNpbmdfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=">
     <li data-from="1" data-to="2">起動し、待機の状態（Pending:Wait）にする</li>
     <li data-from="2" data-to="2">ソフトウェアを入れ、データを読み込む</li>
     <li data-from="2" data-to="1">complete-lifecycle-action で CONTINUE を返す</li>
-    <li data-from="1" data-to="3">InService にして登録する</li>
+    <li data-from="1" data-to="3">ELB に登録する</li>
+    <li data-from="1" data-to="2">使える状態（InService）にする</li>
   </ol>
   <figcaption>起動のフックは準備の完了を知らせるまで、ロードバランサーへの登録を待たせる。終了のフックなら、同じ流れでログを退避できる。</figcaption>
 </figure>
@@ -697,10 +698,10 @@ textarea {
   <tr><th scope="row">覚える数字</th><td>待つのは既定 1 時間</td><td>Stopped なら、EBS と Elastic IP の料金だけ</td></tr>
   </tbody>
 </table></div>
-<p>動いているグループを新しい AMI や起動テンプレートに入れ替えるには、インスタンスの更新（instance refresh）を使う。最小正常率を 100%、最大正常率をそれより大きくすると、先に起動してから古いものを終了できる。CloudWatch アラームと自動ロールバック（既定は無効）を組み合わせれば、問題のある構成を元に戻せる。</p>
+<p>動いているグループを新しい AMI や起動テンプレートに入れ替えるには、インスタンスの更新（instance refresh）を使う。最小正常率を 100%、最大正常率をそれより大きくすると、先に起動してから古いものを終了できる。望ましい構成を指定し、起動テンプレートのバージョンを番号で固定しておけば、CloudWatch アラームと自動ロールバック（既定は無効）で、問題のある構成を元に戻せる。バージョンが <code>$Latest</code> や <code>$Default</code> のときと、AMI を Systems Manager のパラメータで指定しているときは戻せない。</p>
 <div class="point"><p>ウォームプールにはフックを付ける。無いと、ユーザーデータの実行が終わる前に止められ、準備が済んでいないインスタンスが使われることがある。</p></div>
 <div class="trap"><p>ライフサイクルフックでスポットインスタンスの中断は防げない。通知から 2 分で止まる。</p></div>
-<p class="src"><a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html">Lifecycle hooks</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html">Warm pools</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-overview.html">Instance refresh</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/APIReference/API_RefreshPreferences.html">RefreshPreferences</a>（確認 2026-12-28）</p>
+<p class="src"><a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks.html">Lifecycle hooks</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-warm-pools.html">Warm pools</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-overview.html">Instance refresh</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/APIReference/API_RefreshPreferences.html">RefreshPreferences</a>（確認 2026-12-28）、<a href="https://docs.aws.amazon.com/cli/latest/reference/autoscaling/rollback-instance-refresh.html">rollback-instance-refresh</a>（確認 2026-12-29）</p>
     <p class="origin"><a href="../../domains/d3-resilient-cloud-solutions/task-3-2.html#t-3-2-lifecycle-warm-pool">分野 3 のページで見る</a></p>
   </section>
 
@@ -716,7 +717,7 @@ textarea {
   <li data-from="3" data-to="4">ログを S3 へコピーさせる</li>
   <li data-from="3" data-to="1">complete-lifecycle-action を送る</li>
 </ol>
-<figcaption>待たせている間に処理を動かし、終わったら自分で合図を送る。</figcaption>
+<figcaption>待たせている間に処理を動かし、終わったら自分で合図を送る。イベントの配信はベストエフォートで、合図が無ければ時間切れで終了に進む（失敗したインスタンスを残す設定が無い場合）。</figcaption>
 </figure>
 <div class="table-wrap"><table>
   <thead><tr><th>結果</th><th>起動のフック</th><th>終了のフック</th></tr></thead>
@@ -762,20 +763,20 @@ textarea {
   <section class="topic" id="t-1-4-mutable-immutable" data-skills="1.4.4" data-note="immutable-image-rollout">
     <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyLUF1dG8tU2NhbGluZ180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRUMyLUF1dG8tU2NhbGluZ180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L0NvbXB1dGUiIGZpbGw9IiNFRDcxMDAiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTU0LDMxLjQzMDgwNTkgTDQ2LjYwMDMyODksMzEuNDMwODA1OSBMNDkuOTEwMTc5MSwyOC4xMjAxNzQ5IEw0OC40ODg5NDM3LDI2LjY5ODYwNDIgTDQyLjc1Mjc0MTIsMzIuNDM2MTYgTDQ4LjQ4ODk0MzcsMzguMTczNzE1OCBMNDkuOTEwMTc5MSwzNi43NTIxNDUxIEw0Ni42MDAzMjg5LDMzLjQ0MTUxNDEgTDU0LDMzLjQ0MTUxNDEgTDU0LDMxLjQzMDgwNTkgWiBNMTQuMDg5ODIwOSwyOC4xMjAxNzQ5IEwxNy4zOTk2NzExLDMxLjQzMDgwNTkgTDEwLDMxLjQzMDgwNTkgTDEwLDMzLjQ0MTUxNDEgTDE3LjM5OTY3MTEsMzMuNDQxNTE0MSBMMTQuMDg5ODIwOSwzNi43NTIxNDUxIEwxNS41MTEwNTYzLDM4LjE3MzcxNTggTDIxLjI0NzI1ODgsMzIuNDM2MTYgTDE1LjUxMTA1NjMsMjYuNjk4NjA0MiBMMTQuMDg5ODIwOSwyOC4xMjAxNzQ5IFogTTI1Ljg1NjcyNTEsMzkuNDczNjM4NyBMMzcuOTE4MTI4NywzOS40NzM2Mzg3IEwzNy45MTgxMjg3LDI3LjQwOTM4OTUgTDI1Ljg1NjcyNTEsMjcuNDA5Mzg5NSBMMjUuODU2NzI1MSwzOS40NzM2Mzg3IFogTTM5LjkyODM2MjYsMjYuNDA0MDM1NCBMNDEuOTM4NTk2NSwyNi40MDQwMzU0IEw0MS45Mzg1OTY1LDI4LjQxNDc0MzYgTDM5LjkyODM2MjYsMjguNDE0NzQzNiBMMzkuOTI4MzYyNiwzMC40MjU0NTE4IEw0MS45Mzg1OTY1LDMwLjQyNTQ1MTggTDQxLjkzODU5NjUsMzIuNDM2MTYgTDM5LjkyODM2MjYsMzIuNDM2MTYgTDM5LjkyODM2MjYsMzQuNDQ2ODY4MiBMNDEuOTM4NTk2NSwzNC40NDY4NjgyIEw0MS45Mzg1OTY1LDM2LjQ1NzU3NjQgTDM5LjkyODM2MjYsMzYuNDU3NTc2NCBMMzkuOTI4MzYyNiwzOC40NjgyODQ2IEw0MS45Mzg1OTY1LDM4LjQ2ODI4NDYgTDQxLjkzODU5NjUsNDAuNDc4OTkyOCBMMzkuOTI4MzYyNiw0MC40Nzg5OTI4IEwzOS45MjgzNjI2LDM5Ljc4NDI5MzEgQzM5LjkyODM2MjYsNDAuNzIyMjg4NSAzOS4xNjU0Nzg4LDQxLjQ4NDM0NjkgMzguMjI5NzE0OSw0MS40ODQzNDY5IEwzOC45MjMyNDU2LDQxLjQ4NDM0NjkgTDM4LjkyMzI0NTYsNDMuNDk1MDU1MSBMMzYuOTEzMDExNyw0My40OTUwNTUxIEwzNi45MTMwMTE3LDQxLjQ4NDM0NjkgTDM0LjkwMjc3NzgsNDEuNDg0MzQ2OSBMMzQuOTAyNzc3OCw0My40OTUwNTUxIEwzMi44OTI1NDM5LDQzLjQ5NTA1NTEgTDMyLjg5MjU0MzksNDEuNDg0MzQ2OSBMMzAuODgyMzA5OSw0MS40ODQzNDY5IEwzMC44ODIzMDk5LDQzLjQ5NTA1NTEgTDI4Ljg3MjA3Niw0My40OTUwNTUxIEwyOC44NzIwNzYsNDEuNDg0MzQ2OSBMMjYuODYxODQyMSw0MS40ODQzNDY5IEwyNi44NjE4NDIxLDQzLjQ5NTA1NTEgTDI0Ljg1MTYwODIsNDMuNDk1MDU1MSBMMjQuODUxNjA4Miw0MS40ODQzNDY5IEwyNS41NDUxMzg5LDQxLjQ4NDM0NjkgQzI0LjYwOTM3NSw0MS40ODQzNDY5IDIzLjg0NjQ5MTIsNDAuNzIyMjg4NSAyMy44NDY0OTEyLDM5Ljc4NDI5MzEgTDIzLjg0NjQ5MTIsNDAuNDc4OTkyOCBMMjEuODM2MjU3Myw0MC40Nzg5OTI4IEwyMS44MzYyNTczLDM4LjQ2ODI4NDYgTDIzLjg0NjQ5MTIsMzguNDY4Mjg0NiBMMjMuODQ2NDkxMiwzNi40NTc1NzY0IEwyMS44MzYyNTczLDM2LjQ1NzU3NjQgTDIxLjgzNjI1NzMsMzQuNDQ2ODY4MiBMMjMuODQ2NDkxMiwzNC40NDY4NjgyIEwyMy44NDY0OTEyLDMyLjQzNjE2IEwyMS44MzYyNTczLDMyLjQzNjE2IEwyMS44MzYyNTczLDMwLjQyNTQ1MTggTDIzLjg0NjQ5MTIsMzAuNDI1NDUxOCBMMjMuODQ2NDkxMiwyOC40MTQ3NDM2IEwyMS44MzYyNTczLDI4LjQxNDc0MzYgTDIxLjgzNjI1NzMsMjYuNDA0MDM1NCBMMjMuODQ2NDkxMiwyNi40MDQwMzU0IEwyMy44NDY0OTEyLDI3LjA5ODczNTEgQzIzLjg0NjQ5MTIsMjYuMTYwNzM5OCAyNC42MDkzNzUsMjUuMzk4NjgxMyAyNS41NDUxMzg5LDI1LjM5ODY4MTMgTDI0Ljg1MTYwODIsMjUuMzk4NjgxMyBMMjQuODUxNjA4MiwyMy4zODc5NzMyIEwyNi44NjE4NDIxLDIzLjM4Nzk3MzIgTDI2Ljg2MTg0MjEsMjUuMzk4NjgxMyBMMjguODcyMDc2LDI1LjM5ODY4MTMgTDI4Ljg3MjA3NiwyMy4zODc5NzMyIEwzMC44ODIzMDk5LDIzLjM4Nzk3MzIgTDMwLjg4MjMwOTksMjUuMzk4NjgxMyBMMzIuODkyNTQzOSwyNS4zOTg2ODEzIEwzMi44OTI1NDM5LDIzLjM4Nzk3MzIgTDM0LjkwMjc3NzgsMjMuMzg3OTczMiBMMzQuOTAyNzc3OCwyNS4zOTg2ODEzIEwzNi45MTMwMTE3LDI1LjM5ODY4MTMgTDM2LjkxMzAxMTcsMjMuMzg3OTczMiBMMzguOTIzMjQ1NiwyMy4zODc5NzMyIEwzOC45MjMyNDU2LDI1LjM5ODY4MTMgTDM4LjIyOTcxNDksMjUuMzk4NjgxMyBDMzkuMTY1NDc4OCwyNS4zOTg2ODEzIDM5LjkyODM2MjYsMjYuMTYwNzM5OCAzOS45MjgzNjI2LDI3LjA5ODczNTEgTDM5LjkyODM2MjYsMjYuNDA0MDM1NCBaIE0zMi44OTI1NDM5LDUwLjE1MTUwNDUgTDMyLjg5MjU0MzksNDQuNTAwNDA5MiBMMzAuODgyMzA5OSw0NC41MDA0MDkyIEwzMC44ODIzMDk5LDUwLjE1MTUwNDUgTDI3LjI4MTk4MSw0Ni41NTAzMjYyIEwyNS44NjA3NDU2LDQ3Ljk3MTg5NjggTDMxLjg4NzQyNjksNTQgTDM3LjkxNDEwODIsNDcuOTcxODk2OCBMMzYuNDkyODcyOCw0Ni41NTAzMjYyIEwzMi44OTI1NDM5LDUwLjE1MTUwNDUgWiBNMjcuMjA0NTg3LDE3LjM4NzAxNDYgTDI1LjkzODEzOTYsMTUuODI0Njk0MyBMMzEuODg3NDI2OSwxMSBMMzcuODM2NzE0MiwxNS44MjQ2OTQzIEwzNi41NzAyNjY4LDE3LjM4NzAxNDYgTDMyLjg5MjU0MzksMTQuNDA0MTI5IEwzMi44OTI1NDM5LDIxLjM3NzI2NSBMMzAuODgyMzA5OSwyMS4zNzcyNjUgTDMwLjg4MjMwOTksMTQuNDA0MTI5IEwyNy4yMDQ1ODcsMTcuMzg3MDE0NiBaIiBpZD0iQW1hem9uLUVDMi1BdXRvLVNjYWxpbmdfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt="">可変と不変の比較: 直すか、入れ替えるか</h3>
     <p><span class="tag">1.4.4</span></p>
-    <p class="gist">設定のずれを無くし、速く戻したいなら、新しいイメージを作って入れ替える。</p>
+    <p class="gist">設定のずれを減らし、速く戻したいなら、新しいイメージを作って入れ替える。</p>
     <div class="table-wrap"><table>
       <thead><tr><th scope="col">比べる点</th><th scope="col">可変（インプレース）</th><th scope="col">不変（入れ替え）</th></tr></thead>
       <tbody>
         <tr><th scope="row">変え方</th><td>動いている台に新しいバージョンを入れる</td><td>新しい台を作り、古い台を終わらせる</td></tr>
-        <tr><th scope="row">設定のずれ</th><td>たまりやすい</td><td>たまらない</td></tr>
+        <tr><th scope="row">設定のずれ</th><td>たまりやすい</td><td>たまりにくい</td></tr>
         <tr><th scope="row">戻し方</th><td>前のバージョンを配り直す</td><td>前のイメージの台を使う</td></tr>
         <tr><th scope="row">一時的な費用</th><td>少ない</td><td>新旧の両方が動く間、増える</td></tr>
         <tr><th scope="row">主な道具</th><td>CodeDeploy のインプレース、Beanstalk の Rolling</td><td>Image Builder とインスタンスの更新、ブルー/グリーン</td></tr>
       </tbody>
     </table></div>
     <p>Auto Scaling グループの起動テンプレートを変えても、動いているインスタンスは変わらない。インスタンスの更新（instance refresh）を始めると、順に入れ替わる。チェックポイントで途中で止めて確かめることもできる。</p>
-    <p>インスタンスの更新は既定では自動でロールバックしない。<code>AutoRollback</code> を有効にし、CloudWatch アラームを指定する。</p>
-    <div class="trap"><p>AMI を SSM パラメータで指定しているときや、起動テンプレートのバージョンが <code>$Latest</code>・<code>$Default</code> のときは、インスタンスの更新のロールバックを使えない。</p></div>
+    <p>インスタンスの更新は既定では自動でロールバックしない。<code>AutoRollback</code> を有効にすると、更新が失敗したときに元の構成へ戻る。CloudWatch アラームも指定すると、アラームが鳴ったときも失敗として扱われる。</p>
+    <div class="trap"><p>AMI を SSM パラメータで指定しているときや、起動テンプレートのバージョンが <code>$Latest</code>・<code>$Default</code> のときは、インスタンスの更新のロールバックを使えない。望ましい構成（desired configuration）を指定せずに更新を始めたときも同じ。</p></div>
     <p class="src"><a href="https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_tracking_change_management_immutable_infrastructure.html">REL08-BP04 Deploy using immutable infrastructure</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/asg-instance-refresh.html">Use an instance refresh</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/instance-refresh-rollback.html">Undo changes with a rollback</a>（確認 2026-12-28）</p>
     <p class="origin"><a href="../../domains/d1-sdlc-automation/task-1-4.html#t-1-4-mutable-immutable">分野 1 のページで見る</a></p>
   </section>
@@ -784,7 +785,7 @@ textarea {
     <h3>確認問題</h3>
 
     <article class="q" id="q-3-2-01" data-answer="b" data-skills="3.2.1 3.2.2">
-  <p class="q-stem">帳票を作るワーカーが EC2 の Auto Scaling グループで動き、SQS のキューからジョブを取り出している。1 件の処理に 30 秒かかり、外部の API の応答を待つ時間がほとんどで、CPU 使用率は低い。利用者は依頼から 10 分以内に帳票を受け取りたい。スケーリングの設定として適切なものはどれか。</p>
+  <p class="q-stem">帳票を作るワーカーが EC2 の Auto Scaling グループで動き、SQS のキューからジョブを取り出している。1 台が 1 件ずつ処理し、1 件に 30 秒かかる。外部の API の応答を待つ時間がほとんどで、CPU 使用率は低い。ジョブがキューで処理を待つ時間は 10 分くらいまでに抑えたい。スケーリングの設定として適切なものはどれか。</p>
   <ol class="q-choices">
     <li data-key="a">CPU 使用率 50% のターゲット追跡を設定する。</li>
     <li data-key="b">1 台あたりのメッセージの数を metric math で求め、20 件を目標にターゲット追跡を設定する。</li>
@@ -792,7 +793,7 @@ textarea {
     <li data-key="d">予測スケーリングだけを設定し、過去 14 日の CPU 使用率から台数を決める。</li>
   </ol>
   <div class="q-explain">
-    <p>決め手は「CPU は低い」と「10 分以内」。目標の値は許される遅延 ÷ 1 件の処理時間で決める。</p>
+    <p>決め手は「CPU 使用率は低い」と「待つ時間は 10 分くらいまで」。目標の値は許される遅延 ÷ 1 件の処理時間で決める。</p>
     <ul class="q-why">
       <li data-key="a">待ち時間が中心の処理なので、キューが長くなっても CPU は上がらず、台数が増えない。</li>
       <li data-key="b">正しい。10 分（600 秒）÷ 30 秒 ＝ 20 件。台数を増やすと下がる値なので、ターゲット追跡に使える。</li>
@@ -803,7 +804,7 @@ textarea {
   </div>
 </article>
 
-    <article class="q" id="q-3-2-02" data-answer="a,e" data-skills="3.2.1 3.1.5">
+    <article class="q" id="q-3-2-02" data-answer="a,e" data-skills="3.2.1">
   <p class="q-stem">チケット販売のアプリケーションは発売の予告なしに要求が急増する。インスタンスは起動してから、辞書データを S3 から EBS ボリュームにダウンロードして展開するのに 8 分かかる。試しに Auto Scaling グループのウォームプール（Stopped）を作ったところ、使われたインスタンスの一部が展開を終えていない状態で要求を受けてエラーを返した。待機中の費用は抑えたい。行うべきことを 2 つ選べ。</p>
   <ol class="q-choices">
     <li data-key="a">ウォームプールの状態は Stopped のままにし、Running には変えない。</li>
@@ -831,7 +832,7 @@ textarea {
     <li data-key="a">ターゲット追跡をやめ、シンプルスケーリングでクールダウンを長くする。</li>
     <li data-key="b">ターゲットの値を 60% から 90% に上げる。</li>
     <li data-key="c">既定のインスタンスウォームアップを初期化にかかる時間に合わせて設定する。</li>
-    <li data-key="d">ヘルスチェックの猶予期間を 8 分から 15 分に延ばす。</li>
+    <li data-key="d">ヘルスチェックの猶予期間を 15 分に設定する。</li>
   </ol>
   <div class="q-explain">
     <p>決め手は初期化中の高い CPU が次のスケールアウトを呼んでいること。集計に入れない時間を決める。</p>
@@ -839,17 +840,17 @@ textarea {
       <li data-key="a">増えすぎは抑えられても、急な負荷に続けて反応できなくなる。アラームも自分で管理することになる。</li>
       <li data-key="b">初期化中の 100% は変わらず集計に入る。ふだんの余裕も減る。</li>
       <li data-key="c">正しい。起動したばかりのインスタンスの値を準備が終わるまで集計に入れない。既定のウォームアップを設定していないと、既定のクールダウンの 300 秒が使われ、8 分の初期化には足りない。</li>
-      <li data-key="d">異常とみなすまでの待ち時間が延びるだけ。スケーリングの集計には関係しない。</li>
+      <li data-key="d">起動したインスタンスを異常とみなすまでの待ち時間が変わるだけ。スケーリングの集計には関係しない。</li>
     </ul>
     <p class="src"><a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-default-instance-warmup.html">Default instance warmup</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-simple-step.html">Step and simple scaling policies</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html">Health checks for instances in an Auto Scaling group</a>（確認 2026-12-28）</p>
   </div>
 </article>
 
-    <article class="q" id="q-3-3-07" data-answer="d" data-skills="3.3.3 3.1.2">
-  <p class="q-stem">ALB の後ろの Auto Scaling グループ（最小 6、希望 6）で、アプリケーションのプロセスだけが止まったインスタンスが 3 台ある。ALB はその 3 台を異常と判断し、残りの 3 台だけに要求を送っている。1 時間たっても台数は戻らず、残りの CPU 使用率が上がり続けている。自動で復旧させるには、どうするか。</p>
+    <article class="q" id="q-3-3-07" data-answer="d" data-skills="3.3.3">
+  <p class="q-stem">ALB のターゲットグループを関連付けた Auto Scaling グループ（最小 6、希望 6）で、アプリケーションのプロセスだけが止まったインスタンスが 3 台ある。ALB はその 3 台を異常と判断し、残りの 3 台だけに要求を送っている。1 時間たっても台数は戻らず、残りの CPU 使用率が上がり続けている。自動で復旧させるには、どうするか。</p>
   <ol class="q-choices">
     <li data-key="a">希望の台数を 9 に増やし、正常なインスタンスを 6 台にする。</li>
-    <li data-key="b">ALB のヘルスチェックの成功のコードを 200 から 200〜599 に広げる。</li>
+    <li data-key="b">ALB のヘルスチェックの成功のコードを 200 から 200〜499 に広げる。</li>
     <li data-key="c">ターゲットグループの振り分けを最少未処理リクエストに変える。</li>
     <li data-key="d">Auto Scaling グループで、ELB のヘルスチェックを有効にする。</li>
   </ol>
@@ -857,16 +858,16 @@ textarea {
     <p>決め手は「ALB は異常と判断」しているのに「台数が戻らない」。判定を Auto Scaling グループに使わせていない。</p>
     <ul class="q-why">
       <li data-key="a">その場はしのげるが、異常な 3 台が残る。次に止まったときも、自動では戻らない。</li>
-      <li data-key="b">異常なインスタンスが正常とみなされ、利用者にエラーが返る。</li>
+      <li data-key="b">成功とみなす応答の範囲が変わるだけで、止まったプロセスは復旧せず、インスタンスも置き換わらない。</li>
       <li data-key="c">残りの 3 台の間の配り方が変わるだけで、台数は戻らない。</li>
-      <li data-key="d">正しい。既定では EC2 のステータスチェックしか見ないので、OS が動いていれば正常のまま。ELB の判定を使えば、置き換えられる。猶予期間は起動にかかる時間に合わせる。</li>
+      <li data-key="d">正しい。既定では EC2 のステータスチェックと予定イベントしか見ないので、プロセスが止まっただけでは正常のまま。ELB の判定を使えば、置き換えられる。猶予期間は起動にかかる時間に合わせる。</li>
     </ul>
     <p class="src"><a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/health-checks-overview.html">About the health checks for your Auto Scaling group</a>、<a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-health-checks.html">Health checks for instances in an Auto Scaling group</a>、<a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html">Health checks for ALB target groups</a>（確認 2026-12-28）</p>
   </div>
 </article>
 
     <article class="q" id="q-5-2-02" data-answer="d" data-skills="5.2.2">
-<p class="q-stem">Auto Scaling グループの Web サーバーは、障害の調査に必要なログをローカルディスクに置いている。スケールインで終了したサーバーのログが見つからず、原因を調べられなかった。終了の前に、最大で 20 分かかるログの圧縮と S3 へのコピーを必ず試みるようにしたい。どうするか。</p>
+<p class="q-stem">Auto Scaling グループの Web サーバーは、障害の調査に必要なログをローカルディスクに置いている。スケールインで終了したサーバーのログが見つからず、原因を調べられなかった。スケールインは自動のまま続け、終了の前に、最大で 20 分かかるログの圧縮と S3 へのコピーを済ませられるようにしたい。どうするか。</p>
 <ol class="q-choices">
   <li data-key="a">終了のライフサイクルフックを付け、S3 へのコピーを OS のシャットダウンスクリプトに書く。</li>
   <li data-key="b">スケールイン保護を全台で有効にし、ログのコピーを毎晩まとめて行い、終わったものから担当者が保護を外す。</li>
@@ -927,8 +928,8 @@ textarea {
 </div>
 </article>
 
-    <article class="q" id="q-1-3-04" data-answer="b" data-skills="1.3.3 1.4.4">
-        <p class="q-stem">EC2 Image Builder のパイプラインが、毎月、新しい AMI を作り、それを入れた起動テンプレートのバージョンを既定にしている。ところが、Auto Scaling グループのインスタンスを調べると、多くが 3 か月前の AMI のまま動いている。新しい AMI を、サービスを止めずに、すべてのインスタンスへ行き渡らせるにはどうすればよいか。</p>
+    <article class="q" id="q-1-3-04" data-answer="b" data-skills="1.4.4">
+        <p class="q-stem">EC2 Image Builder のパイプラインが、毎月、新しい AMI を作り、それを入れた起動テンプレートのバージョンを既定にしている。Auto Scaling グループは、起動テンプレートの既定のバージョンを使う設定になっている。ところが、インスタンスを調べると、多くが 3 か月前の AMI のまま動いている。新しい AMI を、サービスを止めずに、すべてのインスタンスへ行き渡らせるにはどうすればよいか。</p>
         <ol class="q-choices">
           <li data-key="a">Image Builder の配布設定で、<code>setDefaultVersion</code> を <code>true</code> にする。</li>
           <li data-key="b">起動テンプレートのバージョンが更新されたら、インスタンスの更新（instance refresh）を始める。</li>
@@ -939,7 +940,7 @@ textarea {
           <p>決め手は「起動テンプレートは新しい」「動いている台が古い」。起動テンプレートの変更は、これから起動する台にだけ反映される。</p>
           <ul class="q-why">
             <li data-key="a">すでに新しいバージョンが既定になっている。既定を変えても、動いている台は変わらない。</li>
-            <li data-key="b">正解。動いているインスタンスを、新しい起動テンプレートの台に順に入れ替える。</li>
+            <li data-key="b">正解。動いているインスタンスを、新しい起動テンプレートの台に順に入れ替える。最小正常率を 100% にし、最大正常率をそれより大きくすると、先に新しい台を起動するので、動いている台数を減らさずに進められる。</li>
             <li data-key="c">古い AMI からの起動はできなくなるが、動いている台は入れ替わらない。使っているグループがあるかも調べない。</li>
             <li data-key="d">これから起動する台の AMI は最新になるが、動いている台はそのまま。</li>
           </ul>

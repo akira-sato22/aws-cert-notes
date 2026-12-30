@@ -621,7 +621,7 @@ textarea {
       <tr><th scope="row">SNS FIFO トピック → SQS 標準キュー</th><td class="c"><span class="no">入れ替わりうる</span></td><td class="c"><span class="no">重複しうる</span></td></tr>
       <tr><th scope="row">EventBridge の Custom Event Bus - Classic</th><td class="c"><span class="no">保証しない</span></td><td class="c"><span class="no">除かない</span></td></tr>
       <tr><th scope="row">EventBridge の Custom Event Bus</th><td class="c"><span class="cond">FIFO のサブスクライバーなら、グループの中で守る</span></td><td class="c"><span class="yes">発行時に 5 分の範囲で除く</span></td></tr>
-      <tr><th scope="row">Kinesis Data Streams（キーを自分で指定）</th><td class="c"><span class="yes">パーティションキーごとに守る</span></td><td class="c"><span class="cond">受け手が冪等に扱う</span></td></tr>
+      <tr><th scope="row">Kinesis Data Streams（キーを自分で指定）</th><td class="c"><span class="yes">シャードを直接読むなら、パーティションキーごとに守る</span></td><td class="c"><span class="cond">受け手が冪等に扱う</span></td></tr>
       </tbody>
     </table></div>
     <figure class="diagram">
@@ -638,7 +638,7 @@ textarea {
       </div>
       <figcaption>順序を守ったまま複数のシステムへ配る形。グループ ID を注文 ID にすると、注文ごとの順序を守りつつ、別の注文は並行して処理できる。</figcaption>
     </figure>
-    <p>全メッセージに同じグループ ID を付けると、1 つずつしか処理できなくなる。順序を守りたい単位（注文、口座、端末）をグループ ID やパーティションキーに選ぶ。</p>
+    <p>全メッセージに同じグループ ID を付けると、1 つずつしか処理できなくなる。順序を守りたい単位（注文、口座、端末）をグループ ID やパーティションキーに選ぶ。Kinesis のシャードを分割や結合したあとは、親のシャードを読み切ってから子を読まないと順序が崩れる。</p>
     <p>FIFO でも受け手の冪等性は要る。Lambda が SQS を読むしくみ（イベントソースマッピング）は少なくとも 1 回の処理で、同じメッセージを 2 度渡すことがある。リクエストごとの一意のトークンを DynamoDB などに記録し、記録と更新をアトミックに行う。タイムスタンプを冪等キーにするのは避ける。</p>
     <p>Lambda で SQS のバッチを処理するときは、部分的なバッチ応答（<code>ReportBatchItemFailures</code>）を設定する。設定しないと、1 件の失敗でバッチの全メッセージがキューに戻る。FIFO キューでは設定に加えて、最初の失敗で処理を止め、失敗したものと未処理のものをすべて返すように書く。続きを処理すると、順序が崩れる。</p>
     <div class="trap"><p>SNS FIFO トピックから Lambda 関数へは、直接配信できない。SQS キューを間に置く。</p></div>
@@ -683,7 +683,7 @@ textarea {
   <section class="topic" id="t-1-1-pipeline" data-skills="1.1.3" data-note="serverless-data-pipelines">
     <h3>サーバーレスのパイプラインは取り込み・変換・分析に分けて選ぶ</h3>
     <p><span class="tag">1.1.3</span></p>
-    <p class="gist">S3 へ届けるだけなら Firehose、自分のコードで読み直すなら Kinesis Data Streams、大きなデータの変換は Glue、S3 の上の SQL は Athena。</p>
+    <p class="gist">形式を変えながら S3 へ届けるなら Firehose、自分のコードで読み直すなら Kinesis Data Streams、大きなデータの変換は Glue、S3 の上の SQL は Athena。</p>
     <figure class="diagram">
       <div class="arch">
         <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tS2luZXNpcy1EYXRhLVN0cmVhbXNfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUtpbmVzaXMtRGF0YS1TdHJlYW1zXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQW5hbHl0aWNzIiBmaWxsPSIjOEM0RkZGIj4KICAgICAgICAgICAgPHJlY3QgaWQ9IlJlY3RhbmdsZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48L3JlY3Q+CiAgICAgICAgPC9nPgogICAgICAgIDxnIGlkPSJJY29uLVNlcnZpY2UvNDgvQW1hem9uLUtpbmVzaXMtRGF0YS1TdHJlYW1zIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMS4wMDAwMDAsIDEwLjAwMDAwMCkiIGZpbGw9IiNGRkZGRkYiPgogICAgICAgICAgICA8cGF0aCBkPSJNMzMsMzkuMDAxIEwzNCwzOS4wMDEgTDM0LDM4LjAwMSBMMzMsMzguMDAxIEwzMywzOS4wMDEgWiBNMzYsMzcuMDAxIEwzNiw0MC4wMDEgQzM2LDQwLjU1MyAzNS41NTMsNDEuMDAxIDM1LDQxLjAwMSBMMzIsNDEuMDAxIEMzMS40NDgsNDEuMDAxIDMxLDQwLjU1MyAzMSw0MC4wMDEgTDMxLDM3LjAwMSBDMzEsMzYuNDQ5IDMxLjQ0OCwzNi4wMDEgMzIsMzYuMDAxIEwzNSwzNi4wMDEgQzM1LjU1MywzNi4wMDEgMzYsMzYuNDQ5IDM2LDM3LjAwMSBMMzYsMzcuMDAxIFogTTMxLDM0LjAwMSBMMzQsMzQuMDAxIEwzNCwzMi4wMDEgTDMxLDMyLjAwMSBMMzEsMzQuMDAxIFogTTM3LDMxLjAwMSBMMzgsMzEuMDAxIEwzOCwzMC4wMDEgTDM3LDMwLjAwMSBMMzcsMzEuMDAxIFogTTQxLDM0LjUwMSBDNDEsMzMuMTQ1IDQwLjYzMywzMS44NzQgNDAsMzAuNzc1IEw0MCwzMi4wMDEgQzQwLDMyLjU1MyAzOS41NTMsMzMuMDAxIDM5LDMzLjAwMSBMMzYsMzMuMDAxIEMzNS40NDgsMzMuMDAxIDM1LDMyLjU1MyAzNSwzMi4wMDEgTDM1LDI5LjAwMSBDMzUsMjguNDQ5IDM1LjQ0OCwyOC4wMDEgMzYsMjguMDAxIEwzNy4yMjYsMjguMDAxIEMzNi4xMjcsMjcuMzY5IDM0Ljg1NywyNy4wMDEgMzMuNSwyNy4wMDEgQzMyLjE0NCwyNy4wMDEgMzAuODczLDI3LjM2OSAyOS43NzUsMjguMDAxIEwzNCwyOC4wMDEgTDM0LDMwLjAwMSBMMjcuNTE0LDMwLjAwMSBDMjcuMDYsMzAuNjA0IDI2LjY5NiwzMS4yNzYgMjYuNDM4LDMyLjAwMSBMMzAsMzIuMDAxIEwzMCwzNC4wMDEgTDI2LjAyNiwzNC4wMDEgQzI2LjAxNSwzNC4xNjcgMjYsMzQuMzMyIDI2LDM0LjUwMSBDMjYsMzUuMDE1IDI2LjA1MywzNS41MTYgMjYuMTUyLDM2LjAwMSBMMjksMzYuMDAxIEwyOSwzOC4wMDEgTDI2Ljg3MiwzOC4wMDEgQzI3LjA1OSwzOC4zNTMgMjcuMjc2LDM4LjY4NSAyNy41MTQsMzkuMDAxIEwyOSwzOS4wMDEgTDI5LDQwLjQ4NyBDMzAuMjU1LDQxLjQzMyAzMS44MTEsNDIuMDAxIDMzLjUsNDIuMDAxIEMzNC44NTcsNDIuMDAxIDM2LjEyNyw0MS42MzMgMzcuMjI2LDQxLjAwMSBMMzcsNDEuMDAxIEwzNywzOS4wMDEgTDM5LjQ4NywzOS4wMDEgQzM5LjcyNSwzOC42ODUgMzkuOTQyLDM4LjM1MyA0MC4xMjgsMzguMDAxIEwzNywzOC4wMDEgTDM3LDM2LjAwMSBMNDAuODQ5LDM2LjAwMSBDNDAuOTQ4LDM1LjUxNiA0MSwzNS4wMTUgNDEsMzQuNTAxIEw0MSwzNC41MDEgWiBNNDMsMzQuNTAxIEM0MywzOS43MzkgMzguNzM5LDQ0LjAwMSAzMy41LDQ0LjAwMSBDMjguMjYyLDQ0LjAwMSAyNCwzOS43MzkgMjQsMzQuNTAxIEMyNCwyOS4yNjMgMjguMjYyLDI1LjAwMSAzMy41LDI1LjAwMSBDMzguNzM5LDI1LjAwMSA0MywyOS4yNjMgNDMsMzQuNTAxIEw0MywzNC41MDEgWiBNMjYuNjQ2LDI1LjYwMSBDOC42OTUsMjcuMTYyIDUsMzEuNjg4IDUsMzggTDcsMzggQzcsMzMuOCA4LjQxMiwyOS41NzkgMjQuNDY3LDI3LjgyNSBDMjUuMDg4LDI2Ljk4NiAyNS44MjEsMjYuMjM4IDI2LjY0NiwyNS42MDEgTDI2LjY0NiwyNS42MDEgWiBNMTAsNDMuODc2IEwxMCw0NCBMMTIsNDQgTDEyLDQzLjg3NiBDMTEuOTk5LDM5LjU5MSAxMi4wMDYsMzUuMTY5IDIyLjQwMiwzMi43NDIgQzIyLjUyMSwzMS45OSAyMi43MTMsMzEuMjY0IDIyLjk3MywzMC41NjkgQzEwLjAwNiwzMy4yODQgOS45OTksMzkuMTQ2IDEwLDQzLjg3NiBMMTAsNDMuODc2IFogTTIsMTMgTDAsMTMgQzAsMTYuNjE0IDIuNzQ3LDIwLjI4NSAxOS4wMTIsMjIgQzIuNzQ3LDIzLjcxNSAwLDI3LjM4NiAwLDMxIEwyLDMxIEMyLDI1LjYxNyAxNS40MTIsMjMgNDMsMjMgTDQzLDIxIEMxNS40MTIsMjEgMiwxOC4zODMgMiwxMyBMMiwxMyBaIE03LDYgTDUsNiBDNSwxNC4yMzMgMTEuMjE4LDE5IDQzLDE5IEw0MywxNyBDOS43OCwxNyA3LDExLjU2NiA3LDYgTDcsNiBaIE00MywxMyBMNDMsMTUgQzI4LjU1MSwxNSAxOS4yMDksMTMuNDQzIDE0LjQ0MSwxMC4yNDEgQzkuOTk4LDcuMjU3IDkuOTk5LDMuMzAyIDkuOTk5OTcsMC4xMjQgTDkuOTk5OTcsMCBMMTIsMCBMMTIsMC4xMjQgQzExLjk5OSwzLjI0NCAxMS45OTksNi4xOTEgMTUuNTU2LDguNTggQzE5Ljk4NSwxMS41NTQgMjguOTYxLDEzIDQzLDEzIEw0MywxMyBaIiBpZD0iQW1hem9uLUtpbmVzaXMtRGF0YS1TdHJlYW1zX0ljb25fNDhfU3F1aWQiPjwvcGF0aD4KICAgICAgICA8L2c+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>Data Streams</b><small>記録を保持</small></div>
@@ -700,13 +700,13 @@ textarea {
       <tr><th scope="row">一部のキーに書き込みが偏り、拒否される</th><td>パーティションキーを散らばるものに変える。オンデマンドモードでも、1 つのキーがシャードの上限（書き込み 1 MB/秒・毎秒 1,000 レコード）を超える偏りは解消しない</td></tr>
       <tr><th scope="row">Lambda の処理が 1 シャードで追いつかない</th><td>並列化係数を上げる（最大 10）。同じパーティションキーの順序は保たれる</td></tr>
       <tr><th scope="row">壊れた 1 件で、シャードの処理が止まる</th><td>バッチを分ける設定（<code>BisectBatchOnFunctionError</code>）、再試行の上限、失敗時の送信先を設定する</td></tr>
-      <tr><th scope="row">Glue のジョブが毎回、全データを読む</th><td>ジョブブックマークを有効にする（既定は無効）</td></tr>
+      <tr><th scope="row">Glue のジョブが毎回、全データを読む</th><td>バッチのジョブで、対応する読み取り元（JDBC と、一部の形式の S3）なら、ジョブブックマークを有効にする（既定は無効）。自分で書くスクリプトには <code>transformation_ctx</code> の指定と <code>job.init</code>・<code>job.commit</code> の呼び出しも要る</td></tr>
       <tr><th scope="row">Athena の料金と時間が増える</th><td>列指向の形式（Parquet・ORC）、パーティション、小さなファイルをまとめる</td></tr>
       </tbody>
     </table></div>
-    <p>Firehose はコードを書かずに Glue Data Catalog の表定義で Parquet や ORC に変換でき、動的パーティショニングで顧客 ID などのキーごとに S3 のプレフィックスを分けられる。</p>
+    <p>オンデマンドの Data Streams は Firehose を通さずに汎用の S3 バケットへ直接配信することもできる。ただし、届くのは元の形式のまま。Firehose はコードを書かずに Glue Data Catalog の表定義で Parquet や ORC に変換でき、動的パーティショニングで顧客 ID などのキーごとに S3 のプレフィックスを分けられる。</p>
     <div class="point"><p>Firehose はバッファにためてから配信する。大きくためるほど、ファイルが大きくなってクエリーは速くなるが、届くまでの遅延は増える。</p></div>
-    <p class="src"><a href="https://aws.amazon.com/blogs/big-data/amazon-kinesis-data-streams-on-demand-capacity-mode-now-scales-up-to-1-gb-second-ingest-capacity/">Amazon Kinesis Data Streams on-demand capacity mode now scales up to 10 GB/second ingest capacity</a>、<a href="https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html">Choose the right mode to stream in</a>、<a href="https://aws.amazon.com/blogs/compute/new-aws-lambda-scaling-controls-for-kinesis-and-dynamodb-event-sources/">New AWS Lambda scaling controls for Kinesis and DynamoDB event sources</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html">Lambda parameters for Amazon Kinesis Data Streams event source mappings</a>、<a href="https://aws.amazon.com/blogs/database/gracefully-handle-failed-aws-lambda-events-from-amazon-dynamodb-streams/">Gracefully handle failed AWS Lambda events from Amazon DynamoDB Streams</a>、<a href="https://docs.aws.amazon.com/firehose/latest/dev/apache-iceberg-stream.html">Set up the Firehose stream</a>、<a href="https://aws.amazon.com/blogs/big-data/analyzing-apache-parquet-optimized-data-using-amazon-kinesis-data-firehose-amazon-athena-and-amazon-redshift/">Analyze Apache Parquet optimized data using Amazon Kinesis Data Firehose, Amazon Athena, and Amazon Redshift</a>、<a href="https://docs.aws.amazon.com/firehose/latest/dev/dynamic-partitioning.html">Partition streaming data in Amazon Data Firehose</a>、<a href="https://aws.amazon.com/blogs/big-data/process-data-with-varying-data-ingestion-frequencies-using-aws-glue-job-bookmarks/">Process data with varying data ingestion frequencies using AWS Glue job bookmarks</a>、<a href="https://aws.amazon.com/blogs/big-data/load-data-incrementally-and-optimized-parquet-writer-with-aws-glue/">Load data incrementally and optimized Parquet writer with AWS Glue</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/performance-tuning-data-optimization-techniques.html">Optimize data</a>、<a href="https://aws.amazon.com/blogs/apn/empirical-approach-to-improving-performance-and-reducing-costs-with-amazon-athena/">Empirical Approach to Improving Performance and Reducing Costs with Amazon Athena</a>（確認 2026-12-27）</p>
+    <p class="src"><a href="https://docs.aws.amazon.com/glue/latest/dg/programming-etl-connect-bookmarks.html">Using job bookmarks</a>（確認 2026-12-29）、<a href="https://aws.amazon.com/blogs/big-data/amazon-kinesis-data-streams-on-demand-capacity-mode-now-scales-up-to-1-gb-second-ingest-capacity/">Amazon Kinesis Data Streams on-demand capacity mode now scales up to 10 GB/second ingest capacity</a>、<a href="https://docs.aws.amazon.com/streams/latest/dev/how-do-i-size-a-stream.html">Choose the right mode to stream in</a>、<a href="https://aws.amazon.com/blogs/compute/new-aws-lambda-scaling-controls-for-kinesis-and-dynamodb-event-sources/">New AWS Lambda scaling controls for Kinesis and DynamoDB event sources</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/services-kinesis-parameters.html">Lambda parameters for Amazon Kinesis Data Streams event source mappings</a>、<a href="https://aws.amazon.com/blogs/database/gracefully-handle-failed-aws-lambda-events-from-amazon-dynamodb-streams/">Gracefully handle failed AWS Lambda events from Amazon DynamoDB Streams</a>、<a href="https://docs.aws.amazon.com/firehose/latest/dev/apache-iceberg-stream.html">Set up the Firehose stream</a>、<a href="https://aws.amazon.com/blogs/big-data/analyzing-apache-parquet-optimized-data-using-amazon-kinesis-data-firehose-amazon-athena-and-amazon-redshift/">Analyze Apache Parquet optimized data using Amazon Kinesis Data Firehose, Amazon Athena, and Amazon Redshift</a>、<a href="https://docs.aws.amazon.com/firehose/latest/dev/dynamic-partitioning.html">Partition streaming data in Amazon Data Firehose</a>、<a href="https://aws.amazon.com/blogs/big-data/process-data-with-varying-data-ingestion-frequencies-using-aws-glue-job-bookmarks/">Process data with varying data ingestion frequencies using AWS Glue job bookmarks</a>、<a href="https://aws.amazon.com/blogs/big-data/load-data-incrementally-and-optimized-parquet-writer-with-aws-glue/">Load data incrementally and optimized Parquet writer with AWS Glue</a>、<a href="https://docs.aws.amazon.com/athena/latest/ug/performance-tuning-data-optimization-techniques.html">Optimize data</a>、<a href="https://aws.amazon.com/blogs/apn/empirical-approach-to-improving-performance-and-reducing-costs-with-amazon-athena/">Empirical Approach to Improving Performance and Reducing Costs with Amazon Athena</a>、<a href="https://docs.aws.amazon.com/streams/latest/dev/data-delivery.html">Data Streams から S3 への配信</a>、<a href="https://docs.aws.amazon.com/glue/latest/dg/monitor-continuations.html">Glue のジョブブックマーク</a>（確認 2026-12-27）</p>
   </section>
 
   <section class="topic" id="t-1-1-workflow" data-skills="1.1.4" data-note="step-functions-durable-workflows">
@@ -839,7 +839,7 @@ textarea {
       <tbody>
       <tr><th scope="row">対象</th><td>OS のパッケージ</td><td>OS と、プログラミング言語のパッケージ</td></tr>
       <tr><th scope="row">時期</th><td>プッシュ時か手動</td><td>プッシュ時か、継続的に</td></tr>
-      <tr><th scope="row">新しい CVE が出たとき</th><td>手動でスキャンし直す</td><td>継続的なスキャンなら、結果が更新され、EventBridge にイベントが出る</td></tr>
+      <tr><th scope="row">新しい CVE が出たとき</th><td>手動でスキャンし直す</td><td>継続的なスキャンなら、再スキャンの期間に収まるイメージの結果が更新され、EventBridge にイベントが出る</td></tr>
       </tbody>
     </table></div>
     <div class="table-wrap"><table>
@@ -913,7 +913,7 @@ textarea {
       <figcaption>コントローラーが Kubernetes のリソースの変更を見て、種類に合うロードバランサーを作る。Ingress グループを使うと、複数の Ingress が 1 つの ALB を共有する。</figcaption>
     </figure>
     <p>EKS でサービスごとに ALB ができて費用が増えているなら、Ingress グループで 1 つにまとめる。ターゲットタイプを ip にすると、ノードを経由せずに Pod へ直接届く。</p>
-    <p>REST API の統合のタイムアウトは既定で 29 秒。リージョンとプライベートのエンドポイントでは引き上げを申請できるが、スロットリングのクォータが下がることがある。プロキシ統合で応答をストリーミングすれば、最長 15 分まで返し続けられる（キャッシュと VTL の変換は使えない。データが途切れた状態が続くと、アイドルタイムアウトで切れる）。HTTP API は最大 30 秒で、引き上げられない。長い処理は受け付けだけを返して非同期にする設計も考える。</p>
+    <p>REST API の統合のタイムアウトは既定で 29 秒。リージョンとプライベートのエンドポイントでは引き上げを申請できるが、スロットリングのクォータが下がることがある。プロキシ統合で応答をストリーミングすれば、最長 15 分まで返し続けられる（キャッシュと、VTL による応答の変換は使えない）。ただし、データが途切れた状態が続くと、アイドルタイムアウトで切れる。リージョンとプライベートのエンドポイントで 5 分、エッジ最適化で 30 秒（2026-12-28 確認）。HTTP API は最大 30 秒で、引き上げられない。長い処理は受け付けだけを返して非同期にする設計も考える。</p>
     <div class="trap"><p>HTTP API は安いが、API キー、クライアントごとの制限、キャッシュ、AWS WAF、プライベートエンドポイントに対応しない。要件に 1 つでもあれば REST API を選ぶ。</p></div>
     <p class="src"><a href="https://aws.amazon.com/elasticloadbalancing/features/">Elastic Load Balancing features</a>、<a href="https://aws.amazon.com/blogs/networking-and-content-delivery/application-load-balancer-type-target-group-for-network-load-balancer/">Application Load Balancer-type Target Group for Network Load Balancer</a>、<a href="https://docs.aws.amazon.com/eks/latest/best-practices/load-balancing.html">Load balancing</a>、<a href="https://docs.aws.amazon.com/eks/latest/userguide/aws-load-balancer-controller.html">Route internet traffic with AWS Load Balancer Controller</a>、<a href="https://docs.aws.amazon.com/eks/latest/userguide/alb-ingress.html">Route application and HTTP traffic with Application Load Balancers</a>、<a href="https://aws.amazon.com/blogs/containers/a-deeper-look-at-ingress-sharing-and-target-group-binding-in-aws-load-balancer-controller/">A deeper look at Ingress Sharing and Target Group Binding in AWS Load Balancer Controller</a>、<a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html">Choose between REST APIs and HTTP APIs</a>、<a href="https://docs.aws.amazon.com/help-panel/apigateway/latest/console/rest-timeout.html">Integration timeout</a>、<a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-quotas.html">Quotas for configuring and running an HTTP API in API Gateway</a>、<a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html">Stream the integration response for your proxy integrations in API Gateway</a>（確認 2026-12-28）</p>
   </section>
@@ -1117,7 +1117,7 @@ textarea {
     <article class="q" id="q-1-1-06" data-answer="a,d" data-skills="1.1.13">
       <p class="q-stem">ある SaaS 企業は、数千の小規模な顧客と、数社の大口の顧客にサービスを提供する。サインインには Amazon Cognito を使い、データは DynamoDB に置く。小規模な顧客のデータは 1 つのテーブルで共有し、費用を抑えたい。アプリケーションのコードに誤りがあっても、別の顧客の項目を読めないようにする。大口の顧客とは、専用の環境を用意し、その顧客専用の暗号化キーを使う契約を結んでいる。どの組み合わせがよいか（2 つ選ぶ）。</p>
       <ol class="q-choices">
-        <li data-key="a">パーティションキーをテナント ID にする。Cognito のテナントの属性を付けた一時的な認証情報で読み書きし、IAM の条件キー <code>dynamodb:LeadingKeys</code> で絞る。</li>
+        <li data-key="a">パーティションキーをテナント ID にする。アプリケーションの読み書きは、利用者が書き換えられない Cognito のテナントの属性を付けた一時的な認証情報だけで行い、IAM の条件キー <code>dynamodb:LeadingKeys</code> で絞る。</li>
         <li data-key="b">小規模な顧客ごとに IAM ロールとテーブルを作り、サインインのときに、顧客に合うロールを引き受けさせる。</li>
         <li data-key="c">リクエストの本文にテナント ID を入れさせ、アプリケーションの共通の処理で、読み取りの結果からほかのテナントの項目を除く。</li>
         <li data-key="d">大口の顧客には専用のリソースとカスタマーマネージドキーを用意し、小規模な顧客は共有のリソースに残す。</li>
@@ -1126,7 +1126,7 @@ textarea {
       <div class="q-explain">
         <p>決め手は「コードに誤りがあっても」と「大口だけ専用」。前者は IAM による強制、後者は大口をサイロ、残りをプールに分けて満たす。</p>
         <ul class="q-why">
-          <li data-key="a">正解。<code>dynamodb:LeadingKeys</code> はパーティションキーの値を見るので、キーをテナント ID にしておけば、IAM がほかのテナントの項目を拒む。顧客が増えてもポリシーは増えない。</li>
+          <li data-key="a">正解。<code>dynamodb:LeadingKeys</code> はパーティションキーの値を見るので、キーをテナント ID にしておけば、IAM がほかのテナントの項目を拒む。別の広い権限でも読めると効かないので、この認証情報だけで読み書きする。顧客が増えてもポリシーは増えない。</li>
           <li data-key="b">分離はできるが、数千の顧客ぶんのロールとテーブルを作って保つことになり、共有して費用を抑える方針に反する。</li>
           <li data-key="c">本文のテナント ID は書き換えられる。除く処理もアプリケーションのコードなので、誤りがあれば漏れる。</li>
           <li data-key="d">正解。契約の条件がある顧客だけをサイロにし、残りはプールのまま安く保てる。</li>
@@ -1148,7 +1148,7 @@ textarea {
         <p>決め手は「スケールインでカートが消える」「両方のリージョンで読み書き」「2 MB の画像」。状態をインスタンスの外の DynamoDB グローバルテーブルに出し、400 KB を超えるデータは S3 に置く。</p>
         <ul class="q-why">
           <li data-key="a">カートはインスタンスに残ったままなので、インスタンスが減れば消える。リージョンの間でも共有できない。</li>
-          <li data-key="b">キャッシュはリージョンごとに別で、カートがリージョンの間で共有されない。ノードベースの Memcached なら、複製もフェイルオーバーも無く、ノードを失えばカートも消える。</li>
+          <li data-key="b">リージョンごとに独立した Memcached を置く構成なので、カートがリージョンの間で共有されない。ノードベースの Memcached なら、複製もフェイルオーバーも無く、ノードを失えばカートも消える。</li>
           <li data-key="c">DynamoDB の 1 つの項目の上限は 400 KB で、2 MB の画像は入らない。</li>
           <li data-key="d">正解。どのインスタンスでも、どちらのリージョンでも、同じカートを扱える。既定の整合性のモード（MREC）では、同時の変更は最後の書き込みが残る。複製は非同期なので、リージョンの障害でも 1 件も失えないという要件なら、別の検討が要る。</li>
         </ul>
@@ -1177,11 +1177,11 @@ textarea {
     </article>
 
     <article class="q" id="q-1-1-09" data-answer="c,e" data-skills="1.1.8">
-      <p class="q-stem">ある会社は、ビルド用のアカウントの Amazon ECR にコンテナイメージをプッシュし、本番用のアカウントの東京と大阪のリージョンから取り出したい。イメージの配布は自動にする。本番で使うイメージはプッシュしたあとに公表された脆弱性も見つけて知らせる。対象には npm や pip のパッケージも含める。古いイメージはどのレジストリでも自動で片づけたい。どの組み合わせがよいか（2 つ選ぶ）。</p>
+      <p class="q-stem">ある会社は、ビルド用のアカウントの Amazon ECR にコンテナイメージをプッシュし、本番用のアカウントの東京と大阪のリージョンから取り出したい。イメージの配布は自動にする。本番で動かしているイメージはプッシュしたあとに公表された脆弱性も見つけて知らせる。対象には npm や pip のパッケージも含める。古いイメージはどのレジストリでも自動で片づけたい。どの組み合わせがよいか（2 つ選ぶ）。</p>
       <ol class="q-choices">
         <li data-key="a">リポジトリごとに基本スキャンの scan-on-push を有効にし、プッシュのたびに結果を通知する。</li>
         <li data-key="b">ビルド用のレジストリに東京と大阪への複製を設定する。ライフサイクルポリシーはビルド用のリポジトリに付け、イメージと一緒に本番用へ複製させる。</li>
-        <li data-key="c">本番用の各レジストリの設定で拡張スキャンの継続的なスキャンを有効にし、EventBridge のイベントから通知する。</li>
+        <li data-key="c">本番用の各レジストリの設定で拡張スキャンの継続的なスキャンを有効にし、再スキャンの期間を本番で使う長さに合わせて、EventBridge のイベントから通知する。</li>
         <li data-key="d">リポジトリのタグを不変にし、脆弱性が見つかったイメージが、同じタグで上書きされるのを防ぐ。</li>
         <li data-key="e">ビルド用のレジストリに東京と大阪への複製を設定し、本番用の各レジストリで許可する。ライフサイクルポリシーは 3 か所のリポジトリに付ける。</li>
       </ol>
@@ -1190,11 +1190,11 @@ textarea {
         <ul class="q-why">
           <li data-key="a">基本スキャンの対象は OS のパッケージだけで、プッシュしたあとに公表された脆弱性は、スキャンし直すまで見つからない。リポジトリごとの設定も非推奨。</li>
           <li data-key="b">ライフサイクルポリシーは複製されないので、本番用に古いイメージが残る。別のアカウントへ複製するには、送り先のレジストリのポリシーでの許可も要る。</li>
-          <li data-key="c">正解。Amazon Inspector と連携し、OS とプログラミング言語のパッケージを継続的に調べる。新しい脆弱性が見つかると、EventBridge にイベントが出る。</li>
+          <li data-key="c">正解。Amazon Inspector と連携し、OS とプログラミング言語のパッケージを継続的に調べる。新しい脆弱性が見つかると、EventBridge にイベントが出る。見続けるのは、プッシュした日か最後に使われた日（設定によっては最後にプルした日）から、設定した再スキャンの期間に収まるイメージ。</li>
           <li data-key="d">タグの上書きを防ぐ設定で、脆弱性を見つけることも、古いイメージを片づけることもしない。</li>
           <li data-key="e">正解。送り先のレジストリのポリシーで送り元を許可すると、アカウントをまたいで複製できる。片づけの規則はそれぞれのリポジトリに要る。</li>
         </ul>
-        <p class="src"><a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html">Scan images for software vulnerabilities in Amazon ECR</a>、<a href="https://aws.amazon.com/blogs/containers/container-scanning-updates-in-amazon-ecr-private-registries-using-amazon-inspector/">Container scanning updates in Amazon ECR private registries using Amazon Inspector</a>、<a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html">Automate the cleanup of images by using lifecycle policies in Amazon ECR</a>、<a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication.html">Private image replication in Amazon ECR</a>、<a href="https://docs.aws.amazon.com/help-panel/AmazonECR/latest/console/hp-registry-private-rct-repo-settings-mutability.html">Image tag settings</a>（確認 2026-12-27）</p>
+        <p class="src"><a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-scanning.html">Scan images for software vulnerabilities in Amazon ECR</a>、<a href="https://aws.amazon.com/blogs/containers/container-scanning-updates-in-amazon-ecr-private-registries-using-amazon-inspector/">Container scanning updates in Amazon ECR private registries using Amazon Inspector</a>、<a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/LifecyclePolicies.html">Automate the cleanup of images by using lifecycle policies in Amazon ECR</a>、<a href="https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication.html">Private image replication in Amazon ECR</a>、<a href="https://docs.aws.amazon.com/help-panel/AmazonECR/latest/console/hp-registry-private-rct-repo-settings-mutability.html">Image tag settings</a>（確認 2026-12-27）、<a href="https://docs.aws.amazon.com/inspector/latest/user/scanning_resources_configure_duration_setting_ecr.html">Configuring the Amazon ECR re-scan duration</a>（確認 2026-12-28）</p>
       </div>
     </article>
 
