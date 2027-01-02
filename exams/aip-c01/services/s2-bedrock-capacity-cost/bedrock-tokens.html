@@ -1,0 +1,1298 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon Bedrock（トークン・キャッシュ・速さ） | AWS 認定 学習ノート</title>
+<style>
+/* 学習ページ共通のスタイル。ページごとの <style> は書かず、ここを直す。 */
+:root {
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #5c6670;
+  --line: #dcd9d1;
+  --accent: #b4540a;
+  --accent-soft: #fdf1e3;
+  --ok: #1a7f4b;
+  --ok-soft: #e6f5ec;
+  --ng: #b3261e;
+  --ng-soft: #fbe9e7;
+  --ask: #6f42c1;
+  --ask-soft: #f1ebfb;
+  --code: #f1efe9;
+  --stripe: #f7f5f0;
+}
+/* 暗い配色。既定は OS の設定に従い、ページ右上のボタンで選んだときはそれを優先する（html の data-theme） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181b;
+    --surface: #1f2226;
+    --text: #e6e3dc;
+    --muted: #a0a8b0;
+    --line: #383c42;
+    --accent: #f0a04b;
+    --accent-soft: #33291c;
+    --ok: #5fc98f;
+    --ok-soft: #1c3327;
+    --ng: #f28b82;
+    --ng-soft: #3a2220;
+    --ask: #b79cf0;
+    --ask-soft: #2b2440;
+    --code: #2a2d32;
+    --stripe: #24272b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181b;
+  --surface: #1f2226;
+  --text: #e6e3dc;
+  --muted: #a0a8b0;
+  --line: #383c42;
+  --accent: #f0a04b;
+  --accent-soft: #33291c;
+  --ok: #5fc98f;
+  --ok-soft: #1c3327;
+  --ng: #f28b82;
+  --ng-soft: #3a2220;
+  --ask: #b79cf0;
+  --ask-soft: #2b2440;
+  --code: #2a2d32;
+  --stripe: #24272b;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  line-height: 1.85;
+  font-size: 16px;
+}
+a { color: var(--accent); }
+code {
+  background: var(--code);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+}
+pre {
+  margin: 14px 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 0 20px 80px; }
+@media (min-width: 1180px) {
+  body:not([data-kind]) .wrap {
+    max-width: 1240px;
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  body:not([data-kind]) .page-head { grid-column: 1 / -1; }
+  body:not([data-kind]) #toc {
+    grid-column: 1;
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    margin: 24px 0 0;
+    font-size: 0.85rem;
+  }
+  body:not([data-kind]) main, body:not([data-kind]) #feedback-panel { grid-column: 2; }
+}
+
+/* 見出し部 */
+.page-head { position: relative; padding: 36px 0 20px; border-bottom: 1px solid var(--line); }
+.theme-toggle { position: absolute; top: 14px; right: 0; display: flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.theme-toggle button { border: 0; border-radius: 0; padding: 3px 12px; font-size: 0.78rem; background: transparent; color: var(--muted); }
+.theme-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.crumb { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
+.page-head h1 { margin: 0; font-size: 1.7rem; line-height: 1.4; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+.lead { margin: 14px 0 0; }
+
+/* 進み具合 */
+#progress { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 14px;
+  font-size: 0.85rem;
+}
+.pill b { font-variant-numeric: tabular-nums; }
+.pill.ask { border-color: var(--ask); color: var(--ask); }
+
+/* 目次 */
+#toc {
+  margin: 24px 0;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+#toc ol { margin: 0; padding-left: 1.3em; }
+#toc ol ol { color: var(--muted); }
+#toc a { text-decoration: none; }
+#toc a:hover { text-decoration: underline; }
+#toc .mark { margin-left: 6px; font-size: 0.8em; }
+
+/* タスクとトピック */
+.task { margin-top: 48px; }
+.task > h2 {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 5px solid var(--accent);
+}
+.task-en { margin: 6px 0 0 17px; color: var(--muted); font-size: 0.85rem; }
+.skills { margin: 12px 0 0; padding: 10px 16px 10px 34px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.85rem; color: var(--muted); }
+.skills li.uncovered::after { content: "　未作成"; color: var(--ng); font-size: 0.85em; }
+.skills li.partial::after { content: "　一部のみ"; color: var(--accent); font-size: 0.85em; }
+.topic {
+  margin-top: 26px;
+  padding: 20px 22px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.topic > h3 { margin: 0 0 6px; font-size: 1.15rem; line-height: 1.5; }
+.topic > h4 { margin: 26px 0 6px; font-size: 1rem; line-height: 1.5; color: var(--accent); }
+.guide { border-top: 5px solid var(--accent); }
+.topic.is-ok { border-left: 5px solid var(--ok); }
+.topic.is-unclear { border-left: 5px solid var(--ask); }
+.tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--code);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.point, .trap, .added {
+  margin: 14px 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.point { background: var(--accent-soft); }
+.point::before { content: "見分け方　"; font-weight: 700; color: var(--accent); }
+.trap { background: var(--ng-soft); }
+.trap::before { content: "落とし穴　"; font-weight: 700; color: var(--ng); }
+.added { background: var(--ask-soft); }
+.added::before { content: "補足（つまずきから追加）　"; font-weight: 700; color: var(--ask); }
+.point > :first-child, .trap > :first-child, .added > :first-child { display: inline; }
+/* 表: 見出し行を色で分け、行を 1 本おきに薄く塗る。行の見出し（th[scope=row]）は太字 */
+.table-wrap { margin: 16px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; line-height: 1.65; }
+th, td { padding: 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+tr:last-child > th, tr:last-child > td { border-bottom: 0; }
+thead th { background: var(--accent-soft); color: var(--accent); font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+tbody th { font-weight: 700; min-width: 9em; }
+tbody tr:nth-child(even) { background: var(--stripe); }
+td.c, th.c { text-align: center; }
+.with-ico { display: inline-flex; align-items: center; gap: 8px; }
+.yes, .no, .cond {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.yes { background: var(--ok-soft); color: var(--ok); }
+.yes::before { content: "○ "; }
+.no { background: var(--ng-soft); color: var(--ng); }
+.no::before { content: "× "; }
+.cond { background: var(--code); color: var(--muted); }
+
+/* アイコン */
+.ico { width: 22px; height: 22px; border-radius: 4px; vertical-align: -5px; flex: none; }
+h3 .ico { width: 26px; height: 26px; margin-right: 8px; vertical-align: -6px; }
+
+/* ひとことで */
+.gist {
+  margin: 10px 0 14px;
+  padding: 10px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--stripe);
+  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+}
+
+/* サービスカード */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 16px 0; }
+.card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.card-head { display: flex; align-items: center; gap: 10px; font-weight: 700; line-height: 1.4; }
+.card-head img { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.card dl { margin: 10px 0 0; font-size: 0.88rem; }
+.card dt { color: var(--muted); font-size: 0.75rem; font-weight: 700; margin-top: 8px; }
+.card dd { margin: 0; }
+.card .key { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+
+/* 図の枠 */
+figure.diagram {
+  margin: 18px 0;
+  padding: 18px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+figure.diagram figcaption { margin-top: 12px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+/* 構成図・流れ図: 左から右へ、ノードと矢印を並べる */
+.arch { display: flex; align-items: center; justify-content: safe center; overflow-x: auto; padding: 10px 0 4px; }
+.arch .group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 8px 8px;
+  border: 1.5px dashed var(--muted);
+  border-radius: 12px;
+  min-width: 150px;
+}
+.arch .group-label {
+  position: absolute;
+  top: -0.75em;
+  left: 12px;
+  padding: 0 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.arch .stack { display: flex; flex-direction: column; gap: 14px; }
+.node {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  min-width: 140px;
+}
+.node img { grid-row: span 2; width: 40px; height: 40px; border-radius: 6px; }
+.node b { align-self: end; white-space: nowrap; }
+.node:not(:has(small)) b { align-self: center; grid-row: span 2; }
+.arch > .node, .arch .group, .arch .stack { flex: 0 1 auto; min-width: min-content; }
+.node small { grid-column: 2; align-self: start; color: var(--muted); font-size: 0.78rem; max-width: 19em; }
+.arch .node { padding: 8px 10px; column-gap: 8px; }
+.arch .node img { width: 36px; height: 36px; }
+.node.plain { display: block; text-align: center; }
+.node.plain small { display: block; }
+.node.main { border: 2px solid var(--accent); }
+.arch .link {
+  position: relative;
+  flex: none;
+  min-width: 56px;
+  padding: 0 4px;
+  white-space: nowrap;
+  align-self: center;
+  height: 44px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.arch .link::before { content: ""; position: absolute; left: 8px; right: 14px; top: 50%; height: 2px; background: var(--muted); }
+.arch .link::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 5px);
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.arch .link span { position: relative; top: -6px; padding: 0 4px; }
+.arch .link.no { color: var(--ng); }
+.arch .link.no::before { background: repeating-linear-gradient(90deg, var(--ng) 0 6px, transparent 6px 11px); }
+.arch .link.no::after { border-left-color: var(--ng); }
+@media (max-width: 720px) {
+  .arch { flex-direction: column; }
+  .arch .link { flex-basis: 48px; width: 100%; align-items: center; }
+  .arch .link::before { left: 50%; right: auto; top: 4px; bottom: 12px; width: 2px; height: auto; }
+  .arch .link::after {
+    right: auto; left: calc(50% - 5px); top: auto; bottom: 2px;
+    border: 0; border-top: 9px solid var(--muted); border-left: 6px solid transparent; border-right: 6px solid transparent;
+  }
+  .arch .link span { top: 0; left: 44px; }
+}
+
+/* シーケンス図: ol.seq を study.js が描く。スクリプトが動かないときは番号つきの一覧として読める */
+.seq-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(120px, 1fr));
+  row-gap: 14px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+}
+.seq-actor {
+  justify-self: center;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.seq-actor img { width: 36px; height: 36px; border-radius: 6px; }
+.seq-life { justify-self: center; width: 0; border-left: 2px dashed var(--line); }
+.seq-msg { z-index: 1; display: flex; flex-direction: column; margin-inline: calc(100% / (2 * var(--span))); }
+.seq-label { align-self: center; padding: 0 8px 3px; background: var(--bg); font-size: 0.82rem; line-height: 1.45; text-align: center; }
+.seq-no {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5em;
+  text-align: center;
+}
+.seq-line { position: relative; height: 2px; background: var(--muted); }
+.seq-line::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  border-left: 9px solid var(--muted);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.seq-msg.rtl .seq-line::after { right: auto; left: -1px; border-left: 0; border-right: 9px solid var(--muted); }
+.seq-msg.reply .seq-line { height: 0; background: none; border-top: 2px dashed var(--muted); }
+.seq-msg.fail .seq-line { background: var(--ng); }
+.seq-msg.fail .seq-line::after { border-left-color: var(--ng); }
+.seq-msg.fail .seq-label { color: var(--ng); font-weight: 700; }
+.seq-self {
+  z-index: 1;
+  justify-self: center;
+  max-width: 240px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: center;
+}
+ol.seq { font-size: 0.9rem; }
+
+/* 切り分けの手順 */
+.checks { list-style: none; counter-reset: check; margin: 16px 0; padding: 0; }
+.checks > li {
+  counter-increment: check;
+  position: relative;
+  margin: 0 0 10px;
+  padding: 10px 14px 10px 52px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+.checks > li::before {
+  content: counter(check);
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+.checks .then { display: block; margin-top: 2px; color: var(--muted); font-size: 0.88rem; }
+.checks .then::before { content: "→ "; color: var(--accent); font-weight: 700; }
+
+/* 分野の地図 */
+.overview { margin-top: 28px; }
+.overview > h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.map .group { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.map .group-label { display: block; margin-bottom: 8px; color: var(--accent); font-size: 0.82rem; font-weight: 700; }
+.map ul { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; }
+.map li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.map li img { width: 28px; height: 28px; border-radius: 5px; flex: none; }
+.src { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+.src::before { content: "出典　"; font-weight: 700; }
+
+/* 問題 */
+.quiz { margin-top: 30px; }
+.quiz > h3 { font-size: 1.1rem; margin: 0 0 4px; }
+.q {
+  margin-top: 16px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-no { font-weight: 700; color: var(--accent); margin-right: 8px; }
+.q-kind { font-size: 0.8rem; color: var(--muted); }
+.q-stem { margin: 6px 0 10px; }
+.q-choices { list-style: upper-alpha; padding-left: 1.6em; margin: 0; }
+.q-choices li { margin: 6px 0; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; }
+.js .q-choices li { cursor: pointer; border-color: var(--line); }
+.js .q-choices li:hover { border-color: var(--accent); }
+.js .q-choices li.picked { border-color: var(--accent); background: var(--accent-soft); }
+.js .q.answered .q-choices li { cursor: default; }
+.js .q.answered .q-choices li.right { border-color: var(--ok); background: var(--ok-soft); }
+.js .q.answered .q-choices li.picked:not(.right) { border-color: var(--ng); background: var(--ng-soft); }
+.js .q:not(.answered) .q-explain { display: none; }
+.q-explain { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 0.95rem; }
+.q-why { padding-left: 1.6em; list-style: upper-alpha; }
+.q-result { font-weight: 700; margin: 12px 0 0; }
+.q-result.ok { color: var(--ok); }
+.q-result.ng { color: var(--ng); }
+
+/* 操作 */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.on-ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+button.on-ask { background: var(--ask-soft); border-color: var(--ask); color: var(--ask); }
+button:disabled { opacity: 0.5; cursor: default; }
+textarea {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+/* つまずきの書き出し */
+#feedback-panel {
+  margin-top: 56px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 2px solid var(--ask);
+  border-radius: 12px;
+}
+#feedback-panel h2 { margin: 0 0 6px; font-size: 1.15rem; }
+#feedback-panel ul { padding-left: 1.3em; font-size: 0.92rem; }
+#feedback-panel .hint { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+.toast { color: var(--ok); font-size: 0.85rem; }
+
+/* 試験のトップページ */
+.domain-list { list-style: none; padding: 0; margin: 24px 0; }
+.domain-list li {
+  margin-top: 12px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.domain-list .name { font-weight: 700; font-size: 1.05rem; }
+.domain-list .weight { color: var(--muted); font-size: 0.85rem; margin-left: 8px; }
+.domain-list .todo { color: var(--muted); font-size: 0.85rem; }
+.domain-list .prog { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  #toc, .bar, textarea, #feedback-panel, #progress, .theme-toggle { display: none !important; }
+  .js .q:not(.answered) .q-explain { display: block; }
+  .q, figure.diagram, .table-wrap, .card { break-inside: avoid; }
+}
+
+/* ---------- サービス別のページ（scripts/build_services.py が作る） ---------- */
+.task > h2 .ico { margin-right: 8px; }
+.origin { margin: 10px 0 0; font-size: 0.82rem; }
+.see { margin: 28px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 0.88rem; }
+.see p { margin: 0 0 4px; font-weight: 700; }
+.see ul { margin: 0; padding-left: 1.3em; }
+.svc-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 0.88rem; }
+.svc-links a { display: inline-flex; align-items: center; gap: 6px; }
+.svc-links img { width: 22px; height: 22px; border-radius: 4px; flex: none; }
+</style>
+</head>
+<body data-exam="aip-c01" data-kind="service" data-page="s2-bedrock-capacity-cost-bedrock-tokens">
+<div class="wrap">
+<header class="page-head">
+<p class="crumb"><a href="../../../../index.html">学習ノート</a> / <a href="../../index.html">AIP-C01</a> / <a href="../s2-bedrock-capacity-cost.html">サービス別 2: Amazon Bedrock の容量・費用・モデルの振り分け</a></p>
+<h1><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt=""> Amazon Bedrock（トークン・キャッシュ・速さ）</h1>
+<div id="progress"></div>
+</header>
+<nav id="toc" aria-label="目次"></nav>
+<main>
+<section class="task" id="svc-bedrock-tokens">
+  <h2>解説と確認問題</h2>
+  <p class="gist">トークン数を測り、渡す文脈を減らし、同じ前置きをキャッシュして、費用と待ち時間を下げる。</p>
+  <div class="point"><p>「送る前に入力の量を知りたい」は、対応するモデルなら CountTokens。「同じ資料について毎回違う質問」はプロンプトキャッシュで、変わらないものを前に並べる。「履歴が長すぎるが経緯は要る」は要約、「同じ結果が何度も入っている」は刈り込み。「互いに頼らない処理を順番に呼んでいる」なら並列にする。</p></div>
+  <div class="trap"><p><code>max_tokens</code> を下げても文章は短くまとまらず、途中で切れる。ストリーミングで早くなるのは最初の文字で、全体の時間はほとんど変わらない。プロンプトキャッシュを使っても、モデルは呼ばれる。呼ばずに済ませたいなら、応答のキャッシュか意味キャッシュ。</p></div>
+
+  <section class="topic" id="t-4-1-measure-tokens" data-skills="4.1.1" data-note="aip4-token-efficiency">
+<h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt="">トークンは、送る前と送ったあとの両方で測る</h3>
+<p><span class="tag">4.1.1</span></p>
+<p class="gist">送る前は CountTokens、送ったあとは usage とメトリクスで測り、大きいところから削る。</p>
+<p>従量課金の費用は、入力と出力のトークン数で決まる。どこが大きいかを知らずに削ると、質だけが落ちる。まず測る場所を決める。</p>
+<div class="table-wrap"><table>
+<thead><tr><th>知りたいこと</th><th>使うもの</th><th>注意</th></tr></thead>
+<tbody>
+<tr><th scope="row">送る前の入力の量</th><td>CountTokens API</td><td>無料。返るのは入力の数だけ。対応しないモデルもある</td></tr>
+<tr><th scope="row">1 回ごとの実績</th><td>応答の usage、モデル呼び出しログ</td><td>ログは既定で無効</td></tr>
+<tr><th scope="row">全体の推移</th><td>CloudWatch の InputTokenCount と OutputTokenCount</td><td>モデルごとに見られる</td></tr>
+<tr><th scope="row">チームや機能ごとの内訳</th><td>リクエストのメタデータ（ログに残る）、アプリケーション推論プロファイルのタグ（請求に出る）</td><td>メタデータは Cost Explorer に出ない</td></tr>
+</tbody>
+</table></div>
+<p>トークンの数え方はモデルごとに違う。CountTokens には、実際に使うモデルの ID を渡す。CountTokens に対応しない一部の Claude のモデルでは、<code>bedrock-mantle</code> エンドポイントの count_tokens を使う。</p>
+<p>出力は 2 つの方法で抑える。<strong>指示</strong>で短く書かせ、<strong>max_tokens</strong>（最大の長さ）で上限を置く。分類や判定なら、文章ではなくキーや True / False だけを返させる。</p>
+<div class="trap"><p>max_tokens を下げても、文章は短くまとまらない。上限で打ち切られ、途中で終わる。まとめさせるのは指示の役目。</p></div>
+<div class="point"><p>「<strong>送る前に</strong>、入力が上限に収まるか・入力の費用はいくらかを確かめる」なら CountTokens。出力の費用は、max_tokens や過去の実績から見積もる。「<strong>請求書で</strong>部署ごとに分ける」ならタグを付けた推論プロファイル。</p></div>
+<p class="src"><a href="https://docs.aws.amazon.com/bedrock/latest/userguide/count-tokens.html">Monitor your token usage by counting tokens before running inference</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-request-metadata.html">Per-request metadata tagging</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html">Monitor bedrock-runtime inference using CloudWatch metrics</a>、<a href="https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/gencost03-bp02.html">GENCOST03-BP02 Control model response length</a>（確認 2027-01-01）</p>
+    <p class="origin"><a href="../../domains/d4-operational-efficiency-optimization/task-4-1.html#t-4-1-measure-tokens">分野 4 のページで見る</a></p>
+  </section>
+
+  <section class="topic" id="t-4-1-trim-context" data-skills="4.1.1" data-note="aip4-token-efficiency">
+<h3>入力は、種類ごとに違う方法で減らす</h3>
+<p><span class="tag">4.1.1</span></p>
+<p class="gist">会話は要約、検索結果は件数、ツールの定義は必要なものだけ。減らしたら成功率も見る。</p>
+<figure class="diagram">
+<div class="arch">
+<div class="group"><span class="group-label">文脈の部品</span><div class="node plain"><b>システムプロンプト</b><small>毎回同じ指示</small></div><div class="node plain"><b>会話の履歴</b><small>往復のたびに増える</small></div><div class="node plain"><b>検索結果</b><small>RAG の文脈</small></div><div class="node plain"><b>ツールの定義と結果</b></div></div>
+<div class="link"><span>減らす</span></div>
+<div class="group"><span class="group-label">減らし方</span><div class="node plain"><b>圧縮</b><small>余分な言葉を削る</small></div><div class="node plain"><b>要約</b><small>古い会話を短くする</small></div><div class="node plain"><b>上位 3〜5 件に絞る</b></div><div class="node plain"><b>選んで読み込み、捨てる</b></div></div>
+<div class="link"><span>短い入力</span></div>
+<div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt=""><b>モデル</b></div>
+</div>
+<figcaption>文脈の部品ごとに減らし方が違う。どれも、モデルに渡す前に済ませる。</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>手法</th><th>何をするか</th><th>向く場面</th></tr></thead>
+<tbody>
+<tr><th scope="row">プロンプトの圧縮</th><td>言い回しを短くする。例示は 2〜3 個か無しにする</td><td>呼び出しの数が多く、指示が長い</td></tr>
+<tr><th scope="row">文脈の要約</th><td>古い往復を要約に置き換える</td><td>長く続く会話や作業</td></tr>
+<tr><th scope="row">文脈の刈り込み</th><td>重複、済んだ手順、関係の無いツールの結果を捨てる</td><td>ツールを何度も呼ぶエージェント</td></tr>
+<tr><th scope="row">ツールの動的な読み込み</th><td>AgentCore Gateway の意味検索で、要るツールの定義だけを渡す</td><td>つないだツールが多い</td></tr>
+<tr><th scope="row">検索の件数の調整</th><td>チャンクの数を変えて、質が落ちない最小を探す</td><td>RAG。文脈が入力の大半になりやすい</td></tr>
+</tbody>
+</table></div>
+<p>AWS の Agentic AI Lens は、文脈の使用率 60〜80% を目標にし、80% を超えたら警告する目安を示している。プロンプトは版で管理し、版ごとにトークン数、成功率、1 作業あたりの費用を並べて比べる。</p>
+<div class="point"><p>「<strong>前の経緯は要る</strong>が、履歴が長すぎる」なら要約。「<strong>同じ結果が何度も入っている</strong>」なら刈り込み。</p></div>
+<p class="src"><a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost03-bp02.html">AGENTCOST03-BP02（文脈の最適化）</a>、<a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost02-bp02.html">AGENTCOST02-BP02（プロンプトとツールの最適化）</a>、<a href="https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/gencost03-bp01.html">GENCOST03-BP01 Reduce prompt token length</a>、<a href="https://aws.amazon.com/blogs/machine-learning/optimizing-costs-of-generative-ai-applications-on-aws/">Optimizing costs of generative AI applications on AWS</a>（確認 2027-01-01）</p>
+    <p class="origin"><a href="../../domains/d4-operational-efficiency-optimization/task-4-1.html#t-4-1-trim-context">分野 4 のページで見る</a></p>
+  </section>
+
+  <section class="topic" id="t-5-2-context-overflow" data-skills="5.2.1" data-note="aip5-bedrock-errors-stop-reasons">
+    <h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt="">コンテキストの超過は、送る前にトークンを数えて防ぐ</h3>
+    <p><span class="tag">5.2.1</span></p>
+    <p class="gist">入力が大きすぎると、呼び出しは ValidationException で失敗する。CountTokens で数え、超えるなら、分割、要約、渡す量の削減のどれかで収める。</p>
+<ol class="checks">
+      <li>失敗したか、途中で止まったかを分ける<span class="then">「Input is too long for requested model.」なら、入力と要求した出力がモデルの上限を超えた。入力だけで超えるのか、合計で超えるのかを次に数える。200 で model_context_window_exceeded なら、生成の途中で上限に当たった。</span></li>
+      <li>内訳を数える<span class="then">システムプロンプト、履歴、検索した文、ツールの定義のうち、何が増えたかを CountTokens で調べる。推論はしないので、料金はかからない。対応するかはモデルごとに違い、一部の Claude は bedrock-mantle エンドポイントの count_tokens で数える。</span></li>
+      <li>出力の分も見込む<span class="then">Claude の新しいモデルは、入力と max_tokens の合計がウィンドウを超えると、検証のエラーにする。</span></li>
+      <li>増えたものに合わせて減らす<span class="then">履歴なら要約、文書なら分割、検索した文なら件数とリランクで絞る。</span></li>
+    </ol>
+    <figure class="diagram">
+      <div class="arch">
+        <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L1N0b3JhZ2UiIGZpbGw9IiM3QUExMTYiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tU2ltcGxlLVN0b3JhZ2UtU2VydmljZV80OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuOTk5ODAwLCAxMC4wMDAyMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTM2Ljc1OSwyMy45NDggTDM2Ljk5MywyMi4xMzEgQzM5LjE2NiwyMy4zODUgMzkuODQyLDI0LjEyMSA0MC4wMzcsMjQuNDI0IEMzOS43MTMsMjQuNDg1IDM4LjgzMiwyNC41MDkgMzYuNzU5LDIzLjk0OCBMMzYuNzU5LDIzLjk0OCBaIE0xOS41LDExIEM5LjEyNSwxMSAyLjM4Miw4LjQ4OCAyLDYuNjk2IEwyLDYuNTExIEMyLjM0OSw1LjM5MiA4LjE0LDIgMTkuNSwyIEMzMC44NCwyIDM2LjYzMiw1LjM4MSAzNyw2LjUwNSBMMzcsNi42MTYgQzM2LjcyNCw4LjQ0NiAyOS45NjEsMTEgMTkuNSwxMSBMMTkuNSwxMSBaIE0zNC44MTgsMjMuMzYyIEMzMC4wNTMsMjEuNzk3IDIzLjkxMiwxOC45NzkgMjEuNTk0LDE3Ljg4OCBDMjEuNTM1LDE2Ljc4NiAyMC42MjgsMTUuOTA2IDE5LjUxMiwxNS45MDYgQzE4LjM1OCwxNS45MDYgMTcuNDE4LDE2Ljg0NSAxNy40MTgsMTggQzE3LjQxOCwxOS4xNTQgMTguMzU4LDIwLjA5NCAxOS41MTIsMjAuMDk0IEMxOS45NjksMjAuMDk0IDIwLjM4OSwxOS45NDIgMjAuNzMzLDE5LjY5MyBDMjMuMTMyLDIwLjgyMiAyOS42MTksMjMuNzk4IDM0LjU1OCwyNS4zOCBMMzIuODM3LDM4LjcyNCBDMzIuNTgzLDQwLjM1MiAyNy45MTksNDIgMTkuNDk3LDQyIEMxMS4wNzIsNDIgNi40MDUsNDAuMzUyIDYuMTU1LDM4Ljc1MSBMMi40MzUsOS44MTQgQzUuOTQ1LDExLjkxNSAxMi43NDksMTMgMTkuNSwxMyBDMjYuMjUsMTMgMzMuMDU0LDExLjkxNSAzNi41NjUsOS44MTUgTDM0LjgxOCwyMy4zNjIgWiBNMzksNi41IEMzOSwzLjQzMSAzMC42NjEsMCAxOS41LDAgQzguMzM5LDAgLTMuNTUyNzEzNjhlLTE1LDMuNDMxIC0zLjU1MjcxMzY4ZS0xNSw2LjUgTC0zLjU1MjcxMzY4ZS0xNSw3LjA0MyBMNC4xNzQsMzkuMDMzIEM0Ljg3NSw0My41MTYgMTUuMTIzLDQ0IDE5LjQ5Nyw0NCBDMjMuODY5LDQ0IDM0LjExMyw0My41MTYgMzQuODE4LDM5LjAwNyBMMzYuNTAxLDI1Ljk0NyBDMzcuNzc4LDI2LjI3OSAzOC44MTIsMjYuNDU2IDM5LjYxNiwyNi40NTUgQzQwLjYwNiwyNi40NTUgNDEuMjczLDI2LjIwMyA0MS42OTcsMjUuNjk3IEM0Mi4wNDcsMjUuMjgxIDQyLjE4NSwyNC43NTYgNDIuMDg1LDI0LjIyMSBDNDEuODU3LDIzIDQwLjQwMywyMS43MTIgMzcuMzcsMjAuMDQ0IEwzNy4yNywxOS45ODkgTDM5LDcuMDQ0IEwzOSw2LjUgWiIgaWQ9IkFtYXpvbi1TaW1wbGUtU3RvcmFnZS1TZXJ2aWNlLUljb25fNDhfU3F1aWQiPjwvcGF0aD4KICAgICAgICA8L2c+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>長い文書</b><small>上限より大きい</small></div>
+        <div class="link"><span>数えて分割</span></div>
+        <div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt=""><b>部分ごとの処理</b><small>章や段落の単位</small></div>
+        <div class="link"><span>まとめる</span></div>
+        <div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt=""><b>最後の統合</b><small>部分の結果を入力に</small></div>
+      </div>
+      <figcaption>動的なチャンク分けでは、固定の文字数ではなく、モデルの上限と文の切れ目に合わせて分ける。</figcaption>
+    </figure>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">増えているもの</th><th scope="col">効く手段</th><th scope="col">失うもの</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">会話の履歴</th><td>古い部分の要約。Claude には自動で要約する compaction（ベータ、InvokeModel で使う）もある</td><td>細かい言い回し</td></tr>
+        <tr><th scope="row">1 つの長い文書</th><td>分けて処理し、結果をまとめる</td><td>離れた章をまたぐ関係</td></tr>
+        <tr><th scope="row">検索した文</th><td>件数を減らし、リランクで上位だけを渡す</td><td>下位にあった情報</td></tr>
+      </tbody>
+    </table></div>
+    <div class="trap"><p>上限に収まっていても、長い入力の途中にある情報は使われにくい（lost in the middle）。大きいウィンドウのモデルに替えるだけでは、答えの抜けが残ることがある。</p></div>
+    <p class="src"><a href="https://repost.aws/knowledge-center/bedrock-validation-exception-errors">ValidationException errors in Amazon Bedrock</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/count-tokens.html">Count tokens</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-extended-thinking.html">Extended thinking</a>、<a href="https://aws.amazon.com/blogs/machine-learning/techniques-for-automatic-summarization-of-documents-using-language-models/">Techniques for automatic summarization of documents using language models</a>、<a href="https://aws.amazon.com/blogs/machine-learning/break-the-context-window-barrier-with-amazon-bedrock-agentcore/">Break the context window barrier with Amazon Bedrock AgentCore</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/claude-messages-compaction.html">Compaction</a>（確認 2027-01-01）</p>
+    <p class="origin"><a href="../../domains/d5-testing-validation-troubleshooting/task-5-2.html#t-5-2-context-overflow">分野 5 のページで見る</a></p>
+  </section>
+
+  <section class="topic" id="t-4-1-cache-layers" data-skills="4.1.4" data-note="aip4-caching">
+<h3>キャッシュは、モデルを呼ばないものと、入力の処理を省くものに分かれる</h3>
+<p><span class="tag">4.1.4</span></p>
+<p class="gist">質問が同じか似ているなら応答を返し、前置きだけが同じならプロンプトキャッシュを使う。</p>
+<figure class="diagram">
+<div class="arch">
+<div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQ2xvdWRGcm9udF80ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQ2xvdWRGcm9udF80OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L05ldHdvcmtpbmctQ29udGVudC1EZWxpdmVyeSIgZmlsbD0iIzhDNEZGRiI+CiAgICAgICAgICAgIDxyZWN0IGlkPSJSZWN0YW5nbGUiIHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PC9yZWN0PgogICAgICAgIDwvZz4KICAgICAgICA8cGF0aCBkPSJNNDEuNSw0My41IEM0MC4zOTcsNDMuNSAzOS41LDQyLjYwMyAzOS41LDQxLjUgQzM5LjUsNDAuMzk3IDQwLjM5NywzOS41IDQxLjUsMzkuNSBDNDIuNjAzLDM5LjUgNDMuNSw0MC4zOTcgNDMuNSw0MS41IEM0My41LDQyLjYwMyA0Mi42MDMsNDMuNSA0MS41LDQzLjUgTDQxLjUsNDMuNSBaIE00MS41LDM3LjUgQzM5LjI5NCwzNy41IDM3LjUsMzkuMjk0IDM3LjUsNDEuNSBDMzcuNSw0My43MDYgMzkuMjk0LDQ1LjUgNDEuNSw0NS41IEM0My43MDYsNDUuNSA0NS41LDQzLjcwNiA0NS41LDQxLjUgQzQ1LjUsMzkuMjk0IDQzLjcwNiwzNy41IDQxLjUsMzcuNSBMNDEuNSwzNy41IFogTTIyLjUsMzIuNSBDMjEuMzk3LDMyLjUgMjAuNSwzMS42MDMgMjAuNSwzMC41IEMyMC41LDI5LjM5NyAyMS4zOTcsMjguNSAyMi41LDI4LjUgQzIzLjYwMywyOC41IDI0LjUsMjkuMzk3IDI0LjUsMzAuNSBDMjQuNSwzMS42MDMgMjMuNjAzLDMyLjUgMjIuNSwzMi41IEwyMi41LDMyLjUgWiBNMjIuNSwyNi41IEMyMC4yOTQsMjYuNSAxOC41LDI4LjI5NCAxOC41LDMwLjUgQzE4LjUsMzIuNzA2IDIwLjI5NCwzNC41IDIyLjUsMzQuNSBDMjQuNzA2LDM0LjUgMjYuNSwzMi43MDYgMjYuNSwzMC41IEMyNi41LDI4LjI5NCAyNC43MDYsMjYuNSAyMi41LDI2LjUgTDIyLjUsMjYuNSBaIE00NS4zODksNDcuMTI0IEM0NS4xNjgsNDYuNjA3IDQ0LjkzNiw0Ni4wOTQgNDQuNjg1LDQ1LjU5MSBMNDIuODk2LDQ2LjQ4NiBDNDMuMTcsNDcuMDM1IDQzLjQyLDQ3LjU5OSA0My42NTYsNDguMTY1IEM0Mi44Miw0OC43NjIgNDEuOTQzLDQ5LjI4OCA0MS4wMjgsNDkuNzQgQzQxLjM4NCw0OC44NjUgNDEuNjk0LDQ3Ljk3NSA0MS45NzQsNDcuMDEyIEw0MC4wNTQsNDYuNDU0IEMzOS41NjQsNDguMTM0IDM4Ljk4NSw0OS41ODEgMzguMTg0LDUxLjEzMyBDMzYuMzU3LDUxLjY5OCAzNC40NTIsNTIgMzIuNSw1MiBDMjkuNDY1LDUyIDI2LjU2Nyw1MS4zMTQgMjMuODcxLDQ5Ljk3NiBDMjIuNTAzLDQ2LjYxNSAyMS44MzgsNDMuNTM0IDIxLjgzOCw0MC41NTkgQzIxLjgzOCwzOS4yNjcgMjIuMDYzLDM4LjE5NiAyMi4zMjIsMzYuOTU2IEMyMi4zODYsMzYuNjUyIDIyLjQ1LDM2LjM0MyAyMi41MTQsMzYuMDI0IEwyMC41NTEsMzUuNjM4IEMyMC40OSwzNS45NDkgMjAuNDI3LDM2LjI1IDIwLjM2NSwzNi41NDUgQzIwLjA5NCwzNy44MzggMTkuODM4LDM5LjA2IDE5LjgzOCw0MC41NTkgQzE5LjgzOCw0My4wNzQgMjAuMjc0LDQ1LjY0NCAyMS4xNTQsNDguMzU0IEMxNi4wNzIsNDQuNzI0IDEzLDM4Ljg1NCAxMywzMi41IEMxMywzMi4zODkgMTMuMDEsMzIuMjczIDEzLjAxMiwzMi4xNjEgQzE0LjY0MiwzMS43OTkgMTYuMTIzLDMxLjYxNCAxNy44NTQsMzEuNTcxIEwxNy44MDQsMjkuNTcyIEMxNi4xNjksMjkuNjEyIDE0LjY5NCwyOS43NzkgMTMuMTYzLDMwLjA4NCBDMTQuMDgxLDIyLjY4MyAxOS4yMTIsMTYuMzk0IDI2LjMyMywxNC4wMTkgQzI3Ljg3MywxNC44MTggMjkuMDIsMTUuNTI0IDMwLjEzNSwxNi4zNyBMMzEuMzQ0LDE0Ljc3NiBDMzAuNjQ2LDE0LjI0OCAyOS45MzQsMTMuNzcxIDI5LjE0NiwxMy4yOTkgQzMwLjI0NCwxMy4xMDggMzEuMzYzLDEzIDMyLjUsMTMgQzM1LjAzMiwxMyAzNy41MzIsMTMuNDk0IDM5Ljg0OSwxNC40MzkgQzM5LjM0MiwxNC41OTMgMzguODIsMTQuNzYzIDM4LjI0MywxNC45NzEgTDM4LjkyMywxNi44NTIgQzQwLjMxNiwxNi4zNDkgNDEuNDA4LDE2LjA0IDQyLjU3MSwxNS44MjEgQzQ4LjM5OSwxOS4zNDEgNTIsMjUuNjY3IDUyLDMyLjUgQzUyLDM4LjE1NiA0OS42MDUsNDMuNDE2IDQ1LjM4OSw0Ny4xMjQgTDQ1LjM4OSw0Ny4xMjQgWiBNNDMuMDA4LDEzLjc0OSBDMzkuODI2LDExLjk1IDM2LjE5MiwxMSAzMi41LDExIEMzMC4zOTIsMTEgMjguMzI0LDExLjMwMSAyNi4zNTcsMTEuODk1IEMxNy43MjMsMTQuNDY0IDExLjU2OCwyMi4yMyAxMS4wNDUsMzEuMTk2IEMxMS4wMSwzMS42MjUgMTEsMzIuMDYyIDExLDMyLjUgQzExLDQwLjQ0NCAxNS4zNTIsNDcuNzA3IDIyLjM1NCw1MS40NTUgQzI1LjQ1OSw1My4xMiAyOC45NjgsNTQgMzIuNSw1NCBDMzQuODkyLDU0IDM3LjIyOSw1My42MSAzOS40MzcsNTIuODQzIEM0MS42ODQsNTIuMDg2IDQzLjc3Myw1MC45NjMgNDUuNjQ2LDQ5LjUwNyBDNTAuOTU1LDQ1LjM5OSA1NCwzOS4yIDU0LDMyLjUgQzU0LDI0LjczMiA0OS43ODcsMTcuNTQ2IDQzLjAwOCwxMy43NDkgTDQzLjAwOCwxMy43NDkgWiBNMzguMzg0LDM3LjQxMSBMMzcuMDAzLDM4Ljg1OCBDMzQuMDIyLDM2LjAxNSAzMS4wNDcsMzQuMTQ2IDI3LjYzNywzMi45NzUgTDI4LjI4NywzMS4wODMgQzMxLjk3OSwzMi4zNTEgMzUuMTg4LDM0LjM2MiAzOC4zODQsMzcuNDExIEwzOC4zODQsMzcuNDExIFogTTM4LjQ0NCwyMi4zNjQgQzQxLjI4MiwyNi42OTIgNDIuODgsMzEuNDQ0IDQzLjE5MywzNi40ODggTDQxLjE5NywzNi42MTIgQzQwLjkwNSwzMS45MTkgMzkuNDE3LDI3LjQ5NSAzNi43NzIsMjMuNDYgTDM4LjQ0NCwyMi4zNjQgWiBNMjYuNDUxLDI2Ljc5NyBMMjQuNzczLDI1LjcwOCBDMjYuMzE2LDIzLjMzMiAyNy42MzksMjEuNzU4IDI5LjMzNiwyMC4yNzggTDMwLjY1LDIxLjc4NiBDMjkuMTAzLDIzLjEzNSAyNy44ODYsMjQuNTg3IDI2LjQ1MSwyNi43OTcgTDI2LjQ1MSwyNi43OTcgWiBNMzQuNSwxNi41IEMzNS42MDMsMTYuNSAzNi41LDE3LjM5NyAzNi41LDE4LjUgQzM2LjUsMTkuNjAzIDM1LjYwMywyMC41IDM0LjUsMjAuNSBDMzMuMzk3LDIwLjUgMzIuNSwxOS42MDMgMzIuNSwxOC41IEMzMi41LDE3LjM5NyAzMy4zOTcsMTYuNSAzNC41LDE2LjUgTDM0LjUsMTYuNSBaIE0zNC41LDIyLjUgQzM2LjcwNiwyMi41IDM4LjUsMjAuNzA2IDM4LjUsMTguNSBDMzguNSwxNi4yOTQgMzYuNzA2LDE0LjUgMzQuNSwxNC41IEMzMi4yOTQsMTQuNSAzMC41LDE2LjI5NCAzMC41LDE4LjUgQzMwLjUsMjAuNzA2IDMyLjI5NCwyMi41IDM0LjUsMjIuNSBMMzQuNSwyMi41IFoiIGlkPSJBbWF6b24tQ2xvdWRGcm9udF9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>エッジ</b><small>共通の GET の結果</small></div>
+<div class="link"><span>外れ</span></div>
+<div class="group"><span class="group-label">応答のキャッシュ</span><div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRHluYW1vREJfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUR5bmFtb0RCXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvRGF0YWJhc2UiIGZpbGw9IiNDOTI1RDEiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTQ2LjU4NTgyODcsMjUuMjQ5Mjc2MyBMNDMuMDAwODQ3NSwyNS4yNDkyNzYzIEM0Mi42NzI4NDkzLDI1LjI0OTI3NjMgNDIuMzY1ODUwOSwyNS4wODY1MjMgNDIuMTc4ODUxOSwyNC44MTQ1OTM2IEM0MS45OTE4NTI4LDI0LjU0MTY1MzMgNDEuOTQ4ODUzMSwyNC4xOTM5MDcxIDQyLjA2NDg1MjUsMjMuODgzNTYzOCBMNDQuNTU3ODM5NCwxNy4xNjIxNTYgTDM1LjY0NDg4NjIsMTcuMTYyMTU2IEwzMS41NTM5MDc3LDI2LjI2MDE2NjMgTDM2LjAwMDg4NDMsMjYuMjYwMTY2MyBDMzYuMzIxODgyNywyNi4yNjAxNjYzIDM2LjYyMzg4MTEsMjYuNDE1ODQzNCAzNi44MTI4ODAxLDI2LjY4MDY5NjYgQzM2Ljk5OTg3OTEsMjYuOTQzNTI4IDM3LjA1MTg3ODgsMjcuMjgyMTc2MiAzNi45NDg4Nzk0LDI3LjU5MDQ5NzYgTDMzLjI4ODg5ODYsMzguNjkxMDgxMiBMNDYuNTg1ODI4NywyNS4yNDkyNzYzIFogTTQ5LjcwNjgxMjMsMjQuOTUzMDg1NSBMMzEuNzA3OTA2OSw0My4xNDkxMDYzIEMzMS41MTU5MDc5LDQzLjM0NDIwODEgMzEuMjU4OTA5Myw0My40NDUyOTcxIDMxLjAwMDkxMDYsNDMuNDQ1Mjk3MSBDMzAuODE4OTExNiw0My40NDUyOTcxIDMwLjYzNzkxMjUsNDMuMzk1NzYzNSAzMC40NzU5MTM0LDQzLjI5NDY3NDQgQzMwLjA4MDkxNTUsNDMuMDQ4MDE3MyAyOS45MDQ5MTY0LDQyLjU1OTc1NzQgMzAuMDUyOTE1Niw0Mi4xMTQ5NjU4IEwzNC42MTI4OTE2LDI4LjI4MTk0NjQgTDMwLjAwMDkxNTksMjguMjgxOTQ2NCBDMjkuNjYwOTE3NywyOC4yODE5NDY0IDI5LjM0NDkxOTMsMjguMTA3MDYyNCAyOS4xNTk5MjAzLDI3LjgxODk1ODggQzI4Ljk3NjkyMTMsMjcuNTI4ODMzMyAyOC45NDk5MjE0LDI3LjE2NTkyMzggMjkuMDkwOTIwNywyNi44NTI1NDc5IEwzNC4wOTA4OTQ0LDE1LjczMjc1NzQgQzM0LjI1Mjg5MzUsMTUuMzcxODY5NyAzNC42MDc4OTE3LDE1LjE0MDM3NTkgMzUuMDAwODg5NiwxNS4xNDAzNzU5IEw0Ni4wMDA4MzE4LDE1LjE0MDM3NTkgQzQ2LjMyODgzLDE1LjE0MDM3NTkgNDYuNjM1ODI4NCwxNS4zMDMxMjkyIDQ2LjgyMjgyNzQsMTUuNTc1MDU4NiBDNDcuMDA5ODI2NSwxNS44NDc5OTg5IDQ3LjA1MjgyNjIsMTYuMTk1NzQ1MSA0Ni45Mzc4MjY4LDE2LjUwNjA4ODMgTDQ0LjQ0Mzg0LDIzLjIyNzQ5NjIgTDQ4Ljk5OTgxNiwyMy4yMjc0OTYyIEM0OS40MDM4MTM5LDIzLjIyNzQ5NjIgNDkuNzY5ODEyLDIzLjQ3NDE1MzQgNDkuOTIzODExMSwyMy44NTEyMTU0IEM1MC4wNzg4MTAzLDI0LjIyOTI4ODIgNDkuOTkyODEwOCwyNC42NjM5NzEgNDkuNzA2ODEyMywyNC45NTMwODU1IEw0OS43MDY4MTIzLDI0Ljk1MzA4NTUgWiBNNDEuMDAwODU4MSw0NC4yMTk2Mzg4IEMzOC4yOTA4NzIzLDQ2LjEwNTk1OTcgMzMuMzEzODk4NSw0Ny4xMDE2ODYzIDI4LjUzMjkyMzYsNDcuMTAxNjg2MyBDMjMuNzE2OTQ4OSw0Ny4xMDE2ODYzIDE4LjY5NTk3NTMsNDYuMDkyODE4MSAxNS45OTk5ODk1LDQ0LjE3ODE5MjMgTDE2LjAwMDk4OTUsNDcuOTk0MzAyMyBDMTYuMDAwOTg5NSw0OS42NTgyMjczIDIwLjc2ODk2NDQsNTEuOTc4MjE5OSAyOC41MzI5MjM2LDUxLjk3ODIxOTkgQzM2LjAyNzg4NDIsNTEuOTc4MjE5OSA0MS4wMDA4NTgxLDQ5LjI3NjExMDggNDEuMDAwODU4MSw0Ny40ODg4NTcyIEw0MS4wMDA4NTgxLDQ0LjIxOTYzODggWiBNNDMuMDY0ODQ3Miw0MC45NTA0MjA0IEM0My4wNjQ4NDcyLDQxLjEzNzQzNTEgNDMuMDMyODQ3NCw0MS4zMTczNzM1IDQzLjAwMDg0NzUsNDEuNDk2MzAxMSBMNDMuMDAwODQ3NSw0Ny40ODg4NTcyIEM0My4wMDA4NDc1LDUxLjA3OTUzODcgMzYuNTEwODgxNyw1NCAyOC41MzI5MjM2LDU0IEMyMS42Mjk5NTk5LDU0IDE0LjY2MTk5NjUsNTIuMTEwNjQ2NSAxNC4wNTk5OTk3LDQ4LjQ5OTc0NzMgTDE0LjAwMSw0OC40OTk3NDczIEwxNCw0My40NDUyOTcxIEwxNCwzMC4zMDM3MjY1IEwxNCwxNi4xNTEyNjU5IEwxNC4wMDEsMTYuMTUxMjY1OSBDMTQuMDAxLDEyLjE1NTIxNzYgMjEuNDg3OTYwNiwxMCAyOC41MzI5MjM2LDEwIEMzMi40NzM5MDI5LDEwIDM2LjI2Mjg4MywxMC42Mzk4OTM0IDM4LjkyOTg2ODksMTEuNzU1OTE2IEwzOC4xNjM4NzMsMTMuNjI0MDQwOCBDMzUuNzMxODg1OCwxMi42MDUwNjM2IDMyLjIyMDkwNDIsMTIuMDIxNzgwMSAyOC41MzI5MjM2LDEyLjAyMTc4MDEgQzIwLjc2ODk2NDQsMTIuMDIxNzgwMSAxNi4wMDA5ODk1LDE0LjQyNjY4NzUgMTYuMDAwOTg5NSwxNi4xNTEyNjU5IEMxNi4wMDA5ODk1LDE3Ljg3NTg0NDMgMjAuNzY4OTY0NCwyMC4yODA3NTE3IDI4LjUzMjkyMzYsMjAuMjgwNzUxNyBDMjguNzI3OTIyNiwyMC4yODA3NTE3IDI4LjkzMTkyMTUsMjAuMjgxNzYyNiAyOS4xMjg5MjA1LDIwLjI3MzY3NTUgTDI5LjIwNjkyMDEsMjIuMjkzNDMzOCBDMjguOTgxOTIxMiwyMi4zMDI1MzE4IDI4Ljc1NzkyMjQsMjIuMzAyNTMxOCAyOC41MzI5MjM2LDIyLjMwMjUzMTggQzIzLjcxNTk0ODksMjIuMzAyNTMxOCAxOC42OTU5NzUzLDIxLjI5MzY2MzYgMTUuOTk5OTg5NSwxOS4zNzkwMzc4IEwxNS45OTk5ODk1LDIzLjczNjk4NDggTDE2LjAwMDk4OTUsMjMuNzM2OTg0OCBMMTYuMDAwOTg5NSwyMy43NTQxNjk5IEMxNi4wMDU5ODk1LDI0LjI4Mzg3NjMgMTYuNDg5OTg2OSwyNC44OTc0ODY2IDE3LjM2NDk4MjMsMjUuNDczNjkzOSBDMTkuMzQ2OTcxOSwyNi43NjE1Njc4IDIyLjkxNDk1MzEsMjcuNjQyMDUzIDI2LjkwMzkzMjIsMjcuODI1MDI0MSBMMjYuODEyOTMyNiwyOS44NDQ3ODI0IEMyMi42ODY5NTQzLDI5LjY1NDczNTEgMTkuMDYyOTczNCwyOC43NzYyNzE3IDE2LjcyNjk4NTcsMjcuNDI4NzU1MiBDMTYuNDE2OTg3MywyNy43MjY5Njc4IDE2LjAwMDk4OTUsMjguNDg1MTM1MyAxNi4wMDA5ODk1LDI4Ljg5NTU1NjcgQzE2LjAwMDk4OTUsMzAuNjIwMTM1MSAyMC43Njg5NjQ0LDMzLjAyNTA0MjUgMjguNTMyOTIzNiwzMy4wMjUwNDI1IEMyOS4yNzA5MTk3LDMzLjAyNTA0MjUgMjkuOTk3OTE1OSwzMi45OTk3NzAzIDMwLjY5NDkxMjIsMzIuOTUwMjM2NiBMMzAuODM1OTExNSwzNC45NjY5NjIzIEMzMC4wOTE5MTU0LDM1LjAyMDUzOTQgMjkuMzE2OTE5NSwzNS4wNDY4MjI2IDI4LjUzMjkyMzYsMzUuMDQ2ODIyNiBDMjMuNzE1OTQ4OSwzNS4wNDY4MjI2IDE4LjY5NTk3NTMsMzQuMDM3OTU0MyAxNS45OTk5ODk1LDMyLjEyMzMyODYgTDE1Ljk5OTk4OTUsMzUuNzkyODU5NCBMMTYuMDAwOTg5NSwzNS43OTI4NTk0IEMxNi4wMDU5ODk1LDM2LjMzOTc1MSAxNi40ODk5ODY5LDM2Ljk1MzM2MTIgMTcuMzY0OTgyMywzNy41Mjk1Njg1IEMxOS42MzI5NzA0LDM5LjAwNDQ1NzEgMjMuOTEzOTQ3OSwzOS45MjMzNTYyIDI4LjUzMjkyMzYsMzkuOTIzMzU2MiBMMjguODYyOTIxOSwzOS45MjMzNTYyIEwyOC44NjI5MjE5LDQxLjk0NTEzNjIgTDI4LjUzMjkyMzYsNDEuOTQ1MTM2MiBDMjMuNzU0OTQ4Nyw0MS45NDUxMzYyIDE4LjY3Mjk3NTQsNDAuOTM3Mjc4OSAxNi4wMDA5ODk1LDM5LjQwMTczNjkgQzE1LjY3ODk5MTIsMzkuNjk5OTQ5NSAxNi4wMDA5ODk1LDQwLjQxMjYyNjkgMTYuMDAwOTg5NSw0MC45NTA0MjA0IEMxNi4wMDA5ODk1LDQyLjY3NDk5ODkgMjAuNzY4OTY0NCw0NS4wNzk5MDYzIDI4LjUzMjkyMzYsNDUuMDc5OTA2MyBDMzYuMjk3ODgyOCw0NS4wNzk5MDYzIDQxLjA2NDg1NzcsNDIuNjc0OTk4OSA0MS4wNjQ4NTc3LDQwLjk1MDQyMDQgQzQxLjA2NDg1NzcsNDAuMzQwODUzNyA0MC40NjU4NjA5LDM5Ljc3NTc2NjIgMzkuOTcyODYzNSwzOS40MTE4NDU4IEMzOS41NjM4NjU2LDM5LjY1ODUwMyAzOS4xMTM4NjgsMzkuODk1MDUxMiAzOC42MDA4NzA3LDQwLjExMTM4MTcgTDM3LjgzMjg3NDcsMzguMjQ0MjY3OCBDMzguMzYzODcxOSwzOC4wMjA4NjExIDM4LjgyMjg2OTUsMzcuNzgxMjgwMiAzOS4xOTY4Njc1LDM3LjUzMjYwMTIgQzQwLjI5Nzg2MTcsMzYuNzk4Njk1IDQxLjAwMDg1ODEsMzUuNzU0NDQ1NiA0MS4wMDA4NTgxLDM1LjM1ODE3NjcgTDQzLjAwMDg0NzUsMzUuMzU4MTc2NyBDNDMuMDAwODQ3NSwzNi4yOTgzMDQ1IDQyLjM3OTg1MDgsMzcuMzA1MTUwOSA0MS41ODM4NTUsMzguMTMzMDY5OSBDNDIuNzc1ODQ4NywzOS4xNzMyNzU3IDQzLjA2NDg0NzIsNDAuMjExNDU5OCA0My4wNjQ4NDcyLDQwLjk1MDQyMDQgTDQzLjA2NDg0NzIsNDAuOTUwNDIwNCBaIE0xNy4xNDE5ODM1LDQ4LjM4ODU0OTQgQzE3LjkzMjk3OTMsNDguNzk2OTQ5IDE4Ljg1Nzk3NDUsNDkuMTYwODY5NCAxOS44OTM5NjksNDkuNDY5MTkwOCBMMjAuNDU3OTY2LDQ3LjUyOTI5MjggQzE5LjU0MTk3MDksNDcuMjU3MzYzNCAxOC43MzE5NzUxLDQ2LjkzOTk0MzkgMTguMDUxOTc4Nyw0Ni41ODgxNTQyIEwxNy4xNDE5ODM1LDQ4LjM4ODU0OTQgWiBNMTkuODkzOTY5LDM3LjMzODUxMDMgTDIwLjQ1Nzk2NiwzNS4zOTk2MjMyIEMxOS41NDE5NzA5LDM1LjEyNjY4MjkgMTguNzMxOTc1MSwzNC44MTAyNzQzIDE4LjA1MTk3ODcsMzQuNDU4NDg0NiBMMTcuMTQxOTgzNSwzNi4yNTc4Njg5IEMxNy45MzI5NzkzLDM2LjY2NzI3OTMgMTguODU3OTc0NSwzNy4wMzAxODg5IDE5Ljg5Mzk2OSwzNy4zMzg1MTAzIEwxOS44OTM5NjksMzcuMzM4NTEwMyBaIE0xNy4xNDE5ODM1LDI0LjEyODE5OTIgTDE4LjA1MTk3ODcsMjIuMzI3ODA0MSBDMTguNzMxOTc1MSwyMi42Nzk1OTM4IDE5LjU0MTk3MDksMjIuOTk2MDAyNCAyMC40NTc5NjYsMjMuMjY4OTQyNyBMMTkuODkzOTY5LDI1LjIwODg0MDcgQzE4Ljg1Nzk3NDUsMjQuOTAwNTE5MiAxNy45MzI5NzkzLDI0LjUzNjU5ODggMTcuMTQxOTgzNSwyNC4xMjgxOTkyIEwxNy4xNDE5ODM1LDI0LjEyODE5OTIgWiIgaWQ9IkFtYXpvbi1EeW5hbW9EQl9JY29uXzQ4X1NxdWlkIiBmaWxsPSIjRkZGRkZGIj48L3BhdGg+CiAgICA8L2c+Cjwvc3ZnPg==" alt=""><b>完全一致</b><small>ハッシュをキーにする</small></div><div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tRWxhc3RpQ2FjaGVfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQW1hem9uLUVsYXN0aUNhY2hlXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvRGF0YWJhc2UiIGZpbGw9IiNDOTI1RDEiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTQwLjA1LDM1LjI3ODczNjUgTDQwLjA1LDMwLjYyMDk4NzYgQzM4LjA2MiwzMS43MjM4NzUzIDM0Ljg1NiwzMi4yNDAyOTEgMzEuNjY0LDMyLjI0MDI5MSBDMjguMzE0LDMyLjI0MDI5MSAyNS42MzksMzEuNjg2ODQ1NSAyMy45NSwzMC43MjQwNzA2IEwyMy45NSwzNS4yNzg3MzY1IEMyMy45NSwzNi4yMzE1MDM0IDI2LjQwMiwzNy42NDI2MzkyIDMxLjY2NCwzNy42NDI2MzkyIEMzNy4xNywzNy42NDI2MzkyIDQwLjA1LDM2LjEwMzQwMDMgNDAuMDUsMzUuMjc4NzM2NSBMNDAuMDUsMzUuMjc4NzM2NSBaIE00MC4wNSw0Mi4wMDgxNTI5IEw0MC4wNSwzOC4wMjQ5NDY5IEMzOC4wNjIsMzkuMTI3ODM0NiAzNC44NTYsMzkuNjQ0MjUwMyAzMS42NjQsMzkuNjQ0MjUwMyBDMjguMzE0LDM5LjY0NDI1MDMgMjUuNjM5LDM5LjA5MDgwNDggMjMuOTUsMzguMTI3MDI5MSBMMjMuOTUsNDIuMDA5MTUzNyBDMjMuOTUsNDIuOTYxOTIwNiAyNi40MDIsNDQuMzcyMDU1NiAzMS42NjQsNDQuMzcyMDU1NiBDMzcuMTcsNDQuMzcyMDU1NiA0MC4wNSw0Mi44MzI4MTY3IDQwLjA1LDQyLjAwODE1MjkgTDQwLjA1LDQyLjAwODE1MjkgWiBNNDAuMDUsNDguNjYzNTA5NyBMNDAuMDUsNDQuNzU0MzYzMyBDMzguMDYyLDQ1Ljg1NzI1MSAzNC44NTYsNDYuMzczNjY2NiAzMS42NjQsNDYuMzczNjY2NiBDMjguMzE0LDQ2LjM3MzY2NjYgMjUuNjM5LDQ1LjgyMDIyMTIgMjMuOTUsNDQuODU3NDQ2MiBMMjMuOTUsNDguNjYzNTA5NyBDMjMuOTUsNDkuNjQyMjk3NSAyNi42MzIsNTAuOTk4Mzg4OSAzMS42NjcsNTAuOTk4Mzg4OSBDMzcuMTcxLDUwLjk5ODM4ODkgNDAuMDUsNDkuNDc4MTY1NCA0MC4wNSw0OC42NjM1MDk3IEw0MC4wNSw0OC42NjM1MDk3IFogTTIzLjk1LDI3Ljg3NDc3NzMgQzIzLjk1LDI4Ljg2NTU3NDcgMjYuNjMxLDMwLjIzODY3OTkgMzEuNjY0LDMwLjIzODY3OTkgQzM3LjE3LDMwLjIzODY3OTkgNDAuMDUsMjguNjk5NDQxIDQwLjA1LDI3Ljg3NDc3NzMgQzQwLjA1LDI3LjA1MDExMzUgMzcuMTcsMjUuNTEwODc0NiAzMS42NjQsMjUuNTEwODc0NiBDMjYuNjMxLDI1LjUxMDg3NDYgMjMuOTUsMjYuODgzOTc5OCAyMy45NSwyNy44NzQ3NzczIEwyMy45NSwyNy44NzQ3NzczIFogTTQyLjA1LDI3Ljg3NDc3NzMgQzQyLjA1LDI3LjkyNDgxNzUgNDIuMDM3LDI3Ljk3MDg1NDYgNDIuMDM0LDI4LjAxOTg5NDEgTDQyLjA1LDI4LjAxOTg5NDEgTDQyLjA1LDQ4LjY2MzUwOTcgQzQyLjA1LDUxLjY1ODkyMDYgMzYuODM1LDUzIDMxLjY2Nyw1MyBDMjUuNzY1LDUzIDIxLjk1LDUxLjI5NzYyOTggMjEuOTUsNDguNjYzNTA5NyBMMjEuOTUsMjguMDE4ODkzMyBMMjEuOTYzLDI4LjAxODg5MzMgQzIxLjk2MSwyNy45NzA4NTQ2IDIxLjk1LDI3LjkyMzgxNjcgMjEuOTUsMjcuODc0Nzc3MyBDMjEuOTUsMjUuMjIyNjQyNiAyNS43NjMsMjMuNTA5MjYzNiAzMS42NjQsMjMuNTA5MjYzNiBDMzYuODM0LDIzLjUwOTI2MzYgNDIuMDUsMjQuODU4MzQ5NCA0Mi4wNSwyNy44NzQ3NzczIEw0Mi4wNSwyNy44NzQ3NzczIFogTTUzLDE4LjAwNDgzMzIgQzUzLjU1MywxOC4wMDQ4MzMyIDU0LDE3LjU1NjQ3MjMgNTQsMTcuMDA0MDI3NiBMNTQsMTMuMDAwODA1NSBDNTQsMTIuNDQ4MzYwOSA1My41NTMsMTIgNTMsMTIgTDExLDEyIEMxMC40NDcsMTIgMTAsMTIuNDQ4MzYwOSAxMCwxMy4wMDA4MDU1IEwxMCwxNy4wMDQwMjc2IEMxMCwxNy41NTY0NzIzIDEwLjQ0NywxOC4wMDQ4MzMyIDExLDE4LjAwNDgzMzIgQzExLjgyNywxOC4wMDQ4MzMyIDEyLjUsMTguNjc4Mzc1MyAxMi41LDE5LjUwNjA0MTQgQzEyLjUsMjAuMzMzNzA3NiAxMS44MjcsMjEuMDA3MjQ5NyAxMSwyMS4wMDcyNDk3IEMxMC40NDcsMjEuMDA3MjQ5NyAxMCwyMS40NTQ2MDk4IDEwLDIyLjAwODA1NTMgTDEwLDM4LjAyMDk0MzcgQzEwLDM4LjU3MzM4ODMgMTAuNDQ3LDM5LjAyMTc0OTIgMTEsMzkuMDIxNzQ5MiBMMTksMzkuMDIxNzQ5MiBMMTksMzcuMDIwMTM4MiBMMTUsMzcuMDIwMTM4MiBMMTUsMzUuMDE4NTI3MSBMMTksMzUuMDE4NTI3MSBMMTksMzMuMDE2OTE2MSBMMTQsMzMuMDE2OTE2MSBDMTMuNDQ3LDMzLjAxNjkxNjEgMTMsMzMuNDY1Mjc2OSAxMywzNC4wMTc3MjE2IEwxMywzNy4wMjAxMzgyIEwxMiwzNy4wMjAxMzgyIEwxMiwyMi44NjI3NDMyIEMxMy40NDUsMjIuNDMxMzk2IDE0LjUsMjEuMDg5MzE1OCAxNC41LDE5LjUwNjA0MTQgQzE0LjUsMTcuOTIxNzY2MyAxMy40NDUsMTYuNTc5Njg2MSAxMiwxNi4xNDgzMzg5IEwxMiwxNC4wMDE2MTExIEw1MiwxNC4wMDE2MTExIEw1MiwxNi4xNDgzMzg5IEM1MC41NTYsMTYuNTc5Njg2MSA0OS41LDE3LjkyMTc2NjMgNDkuNSwxOS41MDYwNDE0IEM0OS41LDIxLjA4OTMxNTggNTAuNTU2LDIyLjQzMTM5NiA1MiwyMi44NjI3NDMyIEw1MiwzNy4wMjAxMzgyIEw1MSwzNy4wMjAxMzgyIEw1MSwzNC4wMTc3MjE2IEM1MSwzMy40NjUyNzY5IDUwLjU1MywzMy4wMTY5MTYxIDUwLDMzLjAxNjkxNjEgTDQ1LDMzLjAxNjkxNjEgTDQ1LDM1LjAxODUyNzEgTDQ5LDM1LjAxODUyNzEgTDQ5LDM3LjAyMDEzODIgTDQ1LDM3LjAyMDEzODIgTDQ1LDM5LjAyMTc0OTIgTDUzLDM5LjAyMTc0OTIgQzUzLjU1MywzOS4wMjE3NDkyIDU0LDM4LjU3MzM4ODMgNTQsMzguMDIwOTQzNyBMNTQsMjIuMDA4MDU1MyBDNTQsMjEuNDU0NjA5OCA1My41NTMsMjEuMDA3MjQ5NyA1MywyMS4wMDcyNDk3IEM1Mi4xNzMsMjEuMDA3MjQ5NyA1MS41LDIwLjMzMzcwNzYgNTEuNSwxOS41MDYwNDE0IEM1MS41LDE4LjY3ODM3NTMgNTIuMTczLDE4LjAwNDgzMzIgNTMsMTguMDA0ODMzMiBMNTMsMTguMDA0ODMzMiBaIE0yMiwyMy4wMDg4NjA4IEwyMiwxNy4wMDQwMjc2IEMyMiwxNi40NTE1ODMgMjEuNTUzLDE2LjAwMzIyMjEgMjEsMTYuMDAzMjIyMSBMMTcsMTYuMDAzMjIyMSBDMTYuNDQ3LDE2LjAwMzIyMjEgMTYsMTYuNDUxNTgzIDE2LDE3LjAwNDAyNzYgTDE2LDMwLjAxNDQ5OTUgQzE2LDMwLjU2Njk0NDEgMTYuNDQ3LDMxLjAxNTMwNSAxNywzMS4wMTUzMDUgTDE5LDMxLjAxNTMwNSBMMTksMjkuMDEzNjkzOSBMMTgsMjkuMDEzNjkzOSBMMTgsMTguMDA0ODMzMiBMMjAsMTguMDA0ODMzMiBMMjAsMjMuMDA4ODYwOCBMMjIsMjMuMDA4ODYwOCBaIE00NiwyOS4wMTM2OTM5IEw0NSwyOS4wMTM2OTM5IEw0NSwzMS4wMTUzMDUgTDQ3LDMxLjAxNTMwNSBDNDcuNTUzLDMxLjAxNTMwNSA0OCwzMC41NjY5NDQxIDQ4LDMwLjAxNDQ5OTUgTDQ4LDE3LjAwNDAyNzYgQzQ4LDE2LjQ1MTU4MyA0Ny41NTMsMTYuMDAzMjIyMSA0NywxNi4wMDMyMjIxIEw0MywxNi4wMDMyMjIxIEM0Mi40NDcsMTYuMDAzMjIyMSA0MiwxNi40NTE1ODMgNDIsMTcuMDA0MDI3NiBMNDIsMjMuMDA4ODYwOCBMNDQsMjMuMDA4ODYwOCBMNDQsMTguMDA0ODMzMiBMNDYsMTguMDA0ODMzMiBMNDYsMjkuMDEzNjkzOSBaIE00MCwyMi4wMDgwNTUzIEw0MCwxNy4wMDQwMjc2IEM0MCwxNi40NTE1ODMgMzkuNTUzLDE2LjAwMzIyMjEgMzksMTYuMDAzMjIyMSBMMzQsMTYuMDAzMjIyMSBDMzMuNDQ3LDE2LjAwMzIyMjEgMzMsMTYuNDUxNTgzIDMzLDE3LjAwNDAyNzYgTDMzLDIxLjAwNzI0OTcgTDM1LDIxLjAwNzI0OTcgTDM1LDE4LjAwNDgzMzIgTDM4LDE4LjAwNDgzMzIgTDM4LDIyLjAwODA1NTMgTDQwLDIyLjAwODA1NTMgWiBNMjksMjEuMDA3MjQ5NyBMMjksMTguMDA0ODMzMiBMMjYsMTguMDA0ODMzMiBMMjYsMjIuMDA4MDU1MyBMMjQsMjIuMDA4MDU1MyBMMjQsMTcuMDA0MDI3NiBDMjQsMTYuNDUxNTgzIDI0LjQ0NywxNi4wMDMyMjIxIDI1LDE2LjAwMzIyMjEgTDMwLDE2LjAwMzIyMjEgQzMwLjU1MywxNi4wMDMyMjIxIDMxLDE2LjQ1MTU4MyAzMSwxNy4wMDQwMjc2IEwzMSwyMS4wMDcyNDk3IEwyOSwyMS4wMDcyNDk3IFoiIGlkPSJBbWF6b24tRWxhc3RpQ2FjaGVfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>意味キャッシュ</b><small>似た質問に返す</small></div></div>
+<div class="link"><span>外れ</span></div>
+<div class="node main"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt=""><b>モデル</b><small>前置きはキャッシュから</small></div>
+</div>
+<figcaption>手前の層で当たるほど、費用も時間も減る。当たらなければ次の層に進む。</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>種類</th><th>何が同じなら当たるか</th><th class="c">モデルを呼ぶか</th><th>向く場面</th></tr></thead>
+<tbody>
+<tr><th scope="row">エッジ（CloudFront）</th><td>URL（既定のキーはドメイン名とパス）</td><td class="c"><span class="yes">呼ばない</span></td><td>誰にでも同じ、GET で取れる結果</td></tr>
+<tr><th scope="row">完全一致</th><td>プロンプトとパラメータのすべて</td><td class="c"><span class="yes">呼ばない</span></td><td>プログラムが同じ形で送る処理</td></tr>
+<tr><th scope="row">意味キャッシュ</th><td>質問の意味がしきい値より近い</td><td class="c"><span class="yes">呼ばない</span></td><td>人が自由に書く、よくある質問</td></tr>
+<tr><th scope="row">プロンプトキャッシュ</th><td>先頭から続く部分</td><td class="c"><span class="cond">呼ぶ</span></td><td>長い共通の資料に、毎回違う質問</td></tr>
+</tbody>
+</table></div>
+<p>完全一致のキーは、モデル、プロンプト、パラメータなど、<strong>応答を変えるものをすべて</strong>つなげてハッシュにする。同じ入力から必ず同じキーができる。どれかを入れ忘れると、別の条件で作った答えを返してしまう。計画のような長い結果も、作業の種類と入力の特徴をキーにして使い回せる。</p>
+<p>CloudFront は POST の応答をキャッシュしない。チャットの API をそのまま CloudFront の後ろに置いても、費用は減らない。前もって作った説明文のように、GET で取れて人によらない結果に使う。</p>
+<p>どの層でも、TTL はデータの変わりやすさで決める。元のデータが変わったら、イベントで消す。TTL に少しばらつきを加えると、一斉に切れてモデルに殺到するのを防げる。</p>
+<div class="point"><p>「<strong>言い回しは違うが同じ質問</strong>」なら意味キャッシュ。「<strong>同じ契約書について、毎回違う質問</strong>」ならプロンプトキャッシュ。</p></div>
+<p class="src"><a href="https://aws.amazon.com/blogs/database/optimize-llm-response-costs-and-latency-with-effective-caching/">Optimize LLM response costs and latency with effective caching</a>、<a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost02-bp03.html">AGENTCOST02-BP03（キャッシュの層）</a>、<a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesCacheBehavior.html">Cache behavior settings（Amazon CloudFront）</a>、<a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-the-cache-key.html">Understand the cache key（Amazon CloudFront）</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html">Prompt caching for faster model inference</a>（確認 2027-01-01）</p>
+    <p class="origin"><a href="../../domains/d4-operational-efficiency-optimization/task-4-1.html#t-4-1-cache-layers">分野 4 のページで見る</a></p>
+  </section>
+
+  <section class="topic" id="t-4-1-prompt-cache" data-skills="4.1.4" data-note="aip4-caching">
+<h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt="">プロンプトキャッシュは、変わらないものを前に並べる</h3>
+<p><span class="tag">4.1.4</span></p>
+<p class="gist">先頭から 1 文字でも変わると、その後ろは当たらない。最小のトークン数に足りないと、エラーも出ないまま、キャッシュされない。</p>
+<figure class="diagram">
+<div class="arch">
+<div class="group"><span class="group-label">キャッシュする部分</span><div class="node plain"><b>ツールの定義</b><small>ほとんど変わらない</small></div><div class="node plain"><b>システムプロンプト</b><small>たまに変わる</small></div><div class="node plain"><b>共通の資料</b><small>案件ごとに変わる</small></div></div>
+<div class="link"><span>ここに置く</span></div>
+<div class="node plain main"><b>キャッシュポイント</b><small>最大 4 つ</small></div>
+<div class="link"><span>その後ろ</span></div>
+<div class="group"><span class="group-label">毎回変わる部分</span><div class="node plain"><b>利用者の質問</b></div><div class="node plain"><b>日時や利用者名</b></div></div>
+</div>
+<figcaption>キャッシュポイントは、変わらない部分の終わりに置く。</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>観点</th><th>しくみ</th></tr></thead>
+<tbody>
+<tr><th scope="row">TTL</th><td>当たるたびに延びる。多くは 5 分。Claude の新しいモデルは 1 時間も選べ、長いものを前に置く</td></tr>
+<tr><th scope="row">最小の量</th><td>モデルごとに 512〜4,096 トークン。足りなくても推論は成功し、キャッシュだけされない</td></tr>
+<tr><th scope="row">料金</th><td>書き込みは通常より高いことがある。読み取りは安い。使い回さない内容では損になる</td></tr>
+<tr><th scope="row">クォータ</th><td>読み取りは TPM に数えない。書き込みは数える</td></tr>
+<tr><th scope="row">使えない場面</th><td>バッチ推論</td></tr>
+</tbody>
+</table></div>
+<p>暗黙のキャッシュ（設定なしで働くもの）に対応するモデルもあるが、当たることは約束されない。費用を見込むなら、明示のキャッシュポイントを置き、応答の usage で読み取りの数を確かめる。</p>
+<p>テナントごとにキャッシュを分けたいときは、テナント ID のハッシュを先頭に付ける。先頭が変わるので、別のキャッシュになる。</p>
+<div class="trap"><p>システムプロンプトの先頭に現在の時刻を入れると、毎回キャッシュが外れる。変わる値は、キャッシュポイントの後ろに移す。</p></div>
+<div class="point"><p>同じプロンプトが、<strong>5 分より長く、1 時間より短い間隔</strong>で来るなら、1 時間の TTL を検討する。</p></div>
+<p class="src"><a href="https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html">Prompt caching for faster model inference</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/quotas-token-burndown.html">How tokens are counted in Amazon Bedrock</a>、<a href="https://aws.amazon.com/blogs/machine-learning/optimizing-cost-and-latency-with-amazon-bedrock-prompt-caching/">Optimizing cost and latency with Amazon Bedrock prompt caching</a>（確認 2027-01-01）</p>
+    <p class="origin"><a href="../../domains/d4-operational-efficiency-optimization/task-4-1.html#t-4-1-prompt-cache">分野 4 のページで見る</a></p>
+  </section>
+
+  <section class="topic" id="t-4-2-responsive" data-skills="4.2.1" data-note="aip4-latency">
+<h3><img class="ico" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt="">待たせない工夫は、見え方・段取り・モデルの 3 か所にある</h3>
+<p><span class="tag">4.2.1</span></p>
+<p class="gist">読む人には最初の文字を早く、つなぐ処理は並列に、答えが予測できるなら先に作る。</p>
+<figure class="diagram">
+<div class="arch">
+<div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BV1MtU3RlcC1GdW5jdGlvbnNfNDg8L3RpdGxlPgogICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLzQ4L0FyY2hfQVdTLVN0ZXAtRnVuY3Rpb25zXzQ4IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUtQkcvNDgvQXBwbGljYXRpb24tSW50ZWdyYXRpb24iIGZpbGw9IiNFNzE1N0IiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTM3LDM0IEw1MiwzNCBMNTIsMzAgTDM3LDMwIEwzNywzNCBaIE01MywyOCBMMzYsMjggQzM1LjQ0NywyOCAzNSwyOC40NDggMzUsMjkgTDM1LDM1IEMzNSwzNS41NTIgMzUuNDQ3LDM2IDM2LDM2IEw1MywzNiBDNTMuNTUzLDM2IDU0LDM1LjU1MiA1NCwzNSBMNTQsMjkgQzU0LDI4LjQ0OCA1My41NTMsMjggNTMsMjggTDUzLDI4IFogTTM0LjUsNDkuNSBDMzQuNSw1MC44NzggMzMuMzc5LDUyIDMyLDUyIEMzMC42MjEsNTIgMjkuNSw1MC44NzggMjkuNSw0OS41IEMyOS41LDQ4LjEyMiAzMC42MjEsNDcgMzIsNDcgQzMzLjM3OSw0NyAzNC41LDQ4LjEyMiAzNC41LDQ5LjUgTDM0LjUsNDkuNSBaIE0xMiwzOCBMMTIsMzUgTDI1LDM1IEwyNSwzOCBMMjAsMzggTDE4LDM4IEwxMiwzOCBaIE0xMiwyOSBMMTIsMjYgTDE4LDI2IEwyMCwyNiBMMjUsMjYgTDI1LDI5IEwxMiwyOSBaIE0yOS41LDE0LjUgQzI5LjUsMTMuMTIyIDMwLjYyMSwxMiAzMiwxMiBDMzMuMzc5LDEyIDM0LjUsMTMuMTIyIDM0LjUsMTQuNSBDMzQuNSwxNS44NzggMzMuMzc5LDE3IDMyLDE3IEMzMC42MjEsMTcgMjkuNSwxNS44NzggMjkuNSwxNC41IEwyOS41LDE0LjUgWiBNNDQsNDIgTDIwLDQyIEwyMCw0MCBMMjYsNDAgQzI2LjU1Myw0MCAyNywzOS41NTIgMjcsMzkgTDI3LDM0IEMyNywzMy40NDggMjYuNTUzLDMzIDI2LDMzIEwyMCwzMyBMMjAsMzEgTDI2LDMxIEMyNi41NTMsMzEgMjcsMzAuNTUyIDI3LDMwIEwyNywyNSBDMjcsMjQuNDQ4IDI2LjU1MywyNCAyNiwyNCBMMjAsMjQgTDIwLDIyIEw0NCwyMiBMNDQsMjYgTDQ2LDI2IEw0NiwyMSBDNDYsMjAuNDQ4IDQ1LjU1MywyMCA0NSwyMCBMMzMsMjAgTDMzLDE4Ljg3OSBDMzUsMTguNDIyIDM2LjUsMTYuNjM3IDM2LjUsMTQuNSBDMzYuNSwxMi4wMTkgMzQuNDgxLDEwIDMyLDEwIEMyOS41MTksMTAgMjcuNSwxMi4wMTkgMjcuNSwxNC41IEMyNy41LDE2LjYzNyAyOSwxOC40MjIgMzEsMTguODc5IEwzMSwyMCBMMTksMjAgQzE4LjQ0NywyMCAxOCwyMC40NDggMTgsMjEgTDE4LDI0IEwxMSwyNCBDMTAuNDQ3LDI0IDEwLDI0LjQ0OCAxMCwyNSBMMTAsMzAgQzEwLDMwLjU1MiAxMC40NDcsMzEgMTEsMzEgTDE4LDMxIEwxOCwzMyBMMTEsMzMgQzEwLjQ0NywzMyAxMCwzMy40NDggMTAsMzQgTDEwLDM5IEMxMCwzOS41NTIgMTAuNDQ3LDQwIDExLDQwIEwxOCw0MCBMMTgsNDMgQzE4LDQzLjU1MiAxOC40NDcsNDQgMTksNDQgTDMxLDQ0IEwzMSw0NS4xMjEgQzI5LDQ1LjU3OCAyNy41LDQ3LjM2MyAyNy41LDQ5LjUgQzI3LjUsNTEuOTgxIDI5LjUxOSw1NCAzMiw1NCBDMzQuNDgxLDU0IDM2LjUsNTEuOTgxIDM2LjUsNDkuNSBDMzYuNSw0Ny4zNjMgMzUsNDUuNTc4IDMzLDQ1LjEyMSBMMzMsNDQgTDQ1LDQ0IEM0NS41NTMsNDQgNDYsNDMuNTUyIDQ2LDQzIEw0NiwzOCBMNDQsMzggTDQ0LDQyIFoiIGlkPSJBV1NfU3RlcF9GdW5jdGlvbnNfSWNvbl80OF9TcXVpZCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgPC9nPgo8L3N2Zz4=" alt=""><b>Parallel</b><small>3 つを同時に始める</small></div>
+<div class="link"><span>同時に</span></div>
+<div class="group"><span class="group-label">別々のモデル呼び出し</span><div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt=""><b>要約</b></div><div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt=""><b>分類</b></div><div class="node"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNjRweCIgaGVpZ2h0PSI2NHB4IiB2aWV3Qm94PSIwIDAgNjQgNjQiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8dGl0bGU+SWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180ODwvdGl0bGU+CiAgICA8ZyBpZD0iSWNvbi1BcmNoaXRlY3R1cmUvNDgvQXJjaF9BbWF6b24tQmVkcm9ja180OCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjEiIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCI+CiAgICAgICAgPGcgaWQ9Ikljb24tQXJjaGl0ZWN0dXJlLUJHLzQ4L01hY2hpbmUtTGVhcm5pbmciIGZpbGw9IiMwMUE4OEQiPgogICAgICAgICAgICA8cmVjdCBpZD0iUmVjdGFuZ2xlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjwvcmVjdD4KICAgICAgICA8L2c+CiAgICAgICAgPGcgaWQ9Ikljb24tU2VydmljZS80OC9BbWF6b24tQmVkcm9ja180OCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuMDAwMDAwLCAxMC4wMDAwMDApIiBmaWxsPSIjRkZGRkZGIj4KICAgICAgICAgICAgPHBhdGggZD0iTTQxLDIwLjk5OTg4MTggQzQwLjQ0OCwyMC45OTk4ODE4IDQwLDIwLjU1MDg4MTggNDAsMTkuOTk5ODgxOCBDNDAsMTkuNDQ4ODgxOCA0MC40NDgsMTguOTk5ODgxOCA0MSwxOC45OTk4ODE4IEM0MS41NTIsMTguOTk5ODgxOCA0MiwxOS40NDg4ODE4IDQyLDE5Ljk5OTg4MTggQzQyLDIwLjU1MDg4MTggNDEuNTUyLDIwLjk5OTg4MTggNDEsMjAuOTk5ODgxOCBMNDEsMjAuOTk5ODgxOCBaIE0xNi45NzcsNDEuODQ3ODgxOCBMMTMuNzc0LDQwLjEwMTg4MTggTDE3LjUxNSwzNy44NTY4ODE4IEwxNi40ODUsMzYuMTQyODgxOCBMMTEuNzM4LDM4Ljk5MDg4MTggTDcsMzYuNDA1ODgxOCBMNywzMC41NjU4ODE4IEwxMS41MTUsMjcuODU2ODgxOCBMMTAuNDg1LDI2LjE0Mjg4MTggTDYsMjguODMzODgxOCBMMiwyNi40MzM4ODE4IEwyLDIyLjYxNzg4MTggTDcuNDQ3LDE5Ljg5NDg4MTggTDYuNTUzLDE4LjEwNDg4MTggTDIsMjAuMzgxODgxOCBMMiwxNy42MTc4ODE4IEw2Ljk1NiwxNS4xMzk4ODE4IEwxMSwxNy41NjU4ODE4IEwxMSwyMC4zODE4ODE4IEw3LjU1MywyMi4xMDQ4ODE4IEw4LjQ0NywyMy44OTQ4ODE4IEwxMi4wMDMsMjIuMTE2ODgxOCBMMTUuNTU3LDIzLjg3Njg4MTggTDE2LjQ0MywyMi4wODQ4ODE4IEwxMywyMC4zNzk4ODE4IEwxMywxNy41NjU4ODE4IEwxNy41MTUsMTQuODU2ODgxOCBDMTcuODE1LDE0LjY3Njg4MTggMTgsMTQuMzUwODgxOCAxOCwxMy45OTk4ODE4IEwxOCw4Ljk5OTg4MTc4IEwxNiw4Ljk5OTg4MTc4IEwxNiwxMy40MzM4ODE4IEwxMiwxNS44MzM4ODE4IEw4LDEzLjQzMzg4MTggTDgsNi41ODc4ODE3OCBMMTEsNC45MjE4ODE3OCBMMTEsMTAuOTk5ODgxOCBMMTMsMTAuOTk5ODgxOCBMMTMsMy44MTA4ODE3OCBMMTYuMDI0LDIuMTI5ODgxNzggTDIxLjAwMiw0LjYxNTg4MTc4IEwyMS4wMDEsMjYuNDQ5ODgxOCBMMTAuNDYzLDMzLjE1NTg4MTggTDExLjUzNywzNC44NDM4ODE4IEwyMS4wMDEsMjguODIxODgxOCBMMjEsMzkuNDMzODgxOCBMMTYuOTc3LDQxLjg0Nzg4MTggWiBNMzgsMjguOTk5ODgxOCBDMzguNTUyLDI4Ljk5OTg4MTggMzksMjkuNDQ4ODgxOCAzOSwyOS45OTk4ODE4IEMzOSwzMC41NTA4ODE4IDM4LjU1MiwzMC45OTk4ODE4IDM4LDMwLjk5OTg4MTggQzM3LjQ0OCwzMC45OTk4ODE4IDM3LDMwLjU1MDg4MTggMzcsMjkuOTk5ODgxOCBDMzcsMjkuNDQ4ODgxOCAzNy40NDgsMjguOTk5ODgxOCAzOCwyOC45OTk4ODE4IEwzOCwyOC45OTk4ODE4IFogTTMwLDM4Ljk5OTg4MTggQzI5LjQ0OCwzOC45OTk4ODE4IDI5LDM4LjU1MDg4MTggMjksMzcuOTk5ODgxOCBDMjksMzcuNDQ4ODgxOCAyOS40NDgsMzYuOTk5ODgxOCAzMCwzNi45OTk4ODE4IEMzMC41NTIsMzYuOTk5ODgxOCAzMSwzNy40NDg4ODE4IDMxLDM3Ljk5OTg4MTggQzMxLDM4LjU1MDg4MTggMzAuNTUyLDM4Ljk5OTg4MTggMzAsMzguOTk5ODgxOCBMMzAsMzguOTk5ODgxOCBaIE0zMiw1Ljk5OTg4MTc4IEMzMi41NTIsNS45OTk4ODE3OCAzMyw2LjQ0ODg4MTc4IDMzLDYuOTk5ODgxNzggQzMzLDcuNTUwODgxNzggMzIuNTUyLDcuOTk5ODgxNzggMzIsNy45OTk4ODE3OCBDMzEuNDQ4LDcuOTk5ODgxNzggMzEsNy41NTA4ODE3OCAzMSw2Ljk5OTg4MTc4IEMzMSw2LjQ0ODg4MTc4IDMxLjQ0OCw1Ljk5OTg4MTc4IDMyLDUuOTk5ODgxNzggTDMyLDUuOTk5ODgxNzggWiBNNDEsMTYuOTk5ODgxOCBDMzkuNjk4LDE2Ljk5OTg4MTggMzguNTk4LDE3LjgzODg4MTggMzguMTg0LDE4Ljk5OTg4MTggTDIzLjAwMSwxOC45OTk4ODE4IEwyMy4wMDEsMTQuOTk5ODgxOCBMMzIsMTQuOTk5ODgxOCBDMzIuNTUzLDE0Ljk5OTg4MTggMzMsMTQuNTUxODgxOCAzMywxMy45OTk4ODE4IEwzMyw5LjgxNTg4MTc4IEMzNC4xNjEsOS40MDE4ODE3OCAzNSw4LjMwMTg4MTc4IDM1LDYuOTk5ODgxNzggQzM1LDUuMzQ1ODgxNzggMzMuNjU0LDMuOTk5ODgxNzggMzIsMy45OTk4ODE3OCBDMzAuMzQ2LDMuOTk5ODgxNzggMjksNS4zNDU4ODE3OCAyOSw2Ljk5OTg4MTc4IEMyOSw4LjMwMTg4MTc4IDI5LjgzOSw5LjQwMTg4MTc4IDMxLDkuODE1ODgxNzggTDMxLDEyLjk5OTg4MTggTDIzLjAwMSwxMi45OTk4ODE4IEwyMy4wMDIsMy45OTc4ODE3OCBDMjMuMDAyLDMuNjE4ODgxNzggMjIuNzg4LDMuMjcyODgxNzggMjIuNDQ5LDMuMTAzODgxNzggTDE2LjQ0NywwLjEwNDg4MTc4MSBDMTYuMTUxLC0wLjA0MjExODIxOTUgMTUuODAzLC0wLjAzNDExODIxOTUgMTUuNTE1LDAuMTI1ODgxNzgxIEw2LjUxNSw1LjEyNTg4MTc4IEM2LjE5Nyw1LjMwMTg4MTc4IDYsNS42MzY4ODE3OCA2LDUuOTk5ODgxNzggTDYsMTMuMzgxODgxOCBMMC41NTMsMTYuMTA0ODgxOCBDMC4yMTQsMTYuMjc0ODgxOCAwLDE2LjYyMDg4MTggMCwxNi45OTk4ODE4IEwwLDI2Ljk5OTg4MTggQzAsMjcuMzUwODgxOCAwLjE4NSwyNy42NzY4ODE4IDAuNDg1LDI3Ljg1Njg4MTggTDUsMzAuNTY1ODgxOCBMNSwzNi45OTk4ODE4IEM1LDM3LjM2NTg4MTggNS4yLDM3LjcwMjg4MTggNS41MjEsMzcuODc3ODgxOCBMMTYuNTIxLDQzLjg3Nzg4MTggQzE2LjY3MSw0My45NTg4ODE4IDE2LjgzNSw0My45OTk4ODE4IDE3LDQzLjk5OTg4MTggQzE3LjE3OSw0My45OTk4ODE4IDE3LjM1Niw0My45NTE4ODE4IDE3LjUxNSw0My44NTY4ODE4IEwyMi41MTUsNDAuODU2ODgxOCBDMjIuODE1LDQwLjY3Njg4MTggMjMsNDAuMzUwODgxOCAyMywzOS45OTk4ODE4IEwyMywzMi45OTk4ODE4IEwyOSwzMi45OTk4ODE4IEwyOSwzNS4xODM4ODE4IEMyNy44MzksMzUuNTk3ODgxOCAyNywzNi42OTc4ODE4IDI3LDM3Ljk5OTg4MTggQzI3LDM5LjY1Mzg4MTggMjguMzQ2LDQwLjk5OTg4MTggMzAsNDAuOTk5ODgxOCBDMzEuNjU0LDQwLjk5OTg4MTggMzMsMzkuNjUzODgxOCAzMywzNy45OTk4ODE4IEMzMywzNi42OTc4ODE4IDMyLjE2MSwzNS41OTc4ODE4IDMxLDM1LjE4Mzg4MTggTDMxLDMxLjk5OTg4MTggQzMxLDMxLjQ0Nzg4MTggMzAuNTUzLDMwLjk5OTg4MTggMzAsMzAuOTk5ODgxOCBMMjMsMzAuOTk5ODgxOCBMMjMuMDAxLDI2Ljk5OTg4MTggTDMzLjU4NiwyNi45OTk4ODE4IEwzNS4zMDEsMjguNzE0ODgxOCBDMzUuMTEzLDI5LjEwNTg4MTggMzUsMjkuNTM3ODgxOCAzNSwyOS45OTk4ODE4IEMzNSwzMS42NTM4ODE4IDM2LjM0NiwzMi45OTk4ODE4IDM4LDMyLjk5OTg4MTggQzM5LjY1NCwzMi45OTk4ODE4IDQxLDMxLjY1Mzg4MTggNDEsMjkuOTk5ODgxOCBDNDEsMjguMzQ1ODgxOCAzOS42NTQsMjYuOTk5ODgxOCAzOCwyNi45OTk4ODE4IEMzNy41MzgsMjYuOTk5ODgxOCAzNy4xMDYsMjcuMTEyODgxOCAzNi43MTUsMjcuMzAwODgxOCBMMzQuNzA3LDI1LjI5Mjg4MTggQzM0LjUyLDI1LjEwNDg4MTggMzQuMjY2LDI0Ljk5OTg4MTggMzQsMjQuOTk5ODgxOCBMMjMuMDAxLDI0Ljk5OTg4MTggTDIzLjAwMSwyMC45OTk4ODE4IEwzOC4xODQsMjAuOTk5ODgxOCBDMzguNTk4LDIyLjE2MDg4MTggMzkuNjk4LDIyLjk5OTg4MTggNDEsMjIuOTk5ODgxOCBDNDIuNjU0LDIyLjk5OTg4MTggNDQsMjEuNjUzODgxOCA0NCwxOS45OTk4ODE4IEM0NCwxOC4zNDU4ODE4IDQyLjY1NCwxNi45OTk4ODE4IDQxLDE2Ljk5OTg4MTggTDQxLDE2Ljk5OTg4MTggWiIgaWQ9IkZpbGwtMyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+" alt=""><b>リスクの抽出</b></div></div>
+<div class="link"><span>そろったら</span></div>
+<div class="node plain main"><b>まとめて返す</b></div>
+</div>
+<figcaption>互いに頼らない呼び出しを並べると、時間は合計から、いちばん長い枝の時間に近づく。</figcaption>
+</figure>
+<div class="table-wrap"><table>
+<thead><tr><th>手法</th><th>何が短くなるか</th><th>選ぶ合図</th></tr></thead>
+<tbody>
+<tr><th scope="row">応答のストリーミング</th><td>最初の文字までの時間。総時間は変わらない</td><td>利用者が画面で読む</td></tr>
+<tr><th scope="row">並列の呼び出し</th><td>互いに頼らない手順の合計</td><td>1 つの依頼で、複数の観点から処理する</td></tr>
+<tr><th scope="row">事前計算</th><td>待ち時間のほとんど</td><td>質問や対象が前もってわかる</td></tr>
+<tr><th scope="row">レイテンシー最適化推論</th><td>モデルの処理の時間</td><td>急ぐ用途で、対象のモデルとリージョンが合う</td></tr>
+<tr><th scope="row">Priority ティア</th><td>混んでいるときの待ち</td><td>一部のリクエストだけを優先したい</td></tr>
+<tr><th scope="row">小さいモデル、短い出力</th><td>生成の時間</td><td>質の下限を満たせる</td></tr>
+</tbody>
+</table></div>
+<p>レイテンシー最適化推論は、<code>performanceConfig</code> の latency を <code>optimized</code> にして使う。プレビューで、対象のモデルとリージョンは限られる。専用のクォータを超えた分は、Standard の速さと料金で処理される。</p>
+<p>ベンチマークは、本番と同じ長さの入出力で、時間帯を変えて測る。平均ではなく、P50 と P90 で比べる。</p>
+<div class="trap"><p>JSON を全部受け取ってから次に進む処理では、ストリーミングにしても速くならない。出力を短くするか、並列にする。</p></div>
+<p class="src"><a href="https://aws.amazon.com/blogs/machine-learning/optimizing-ai-responsiveness-a-practical-guide-to-amazon-bedrock-latency-optimized-inference/">Optimizing AI responsiveness: A practical guide to Amazon Bedrock latency-optimized inference</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/latency-optimized-inference.html">Optimize model inference for latency</a>、<a href="https://aws.amazon.com/blogs/compute/designing-serverless-integration-patterns-for-large-language-models-llms/">Designing serverless integration patterns for LLMs</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/service-tiers-inference.html">Service tiers for optimizing performance and cost</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html">Process multiple prompts with batch inference</a>（確認 2027-01-01）</p>
+    <p class="origin"><a href="../../domains/d4-operational-efficiency-optimization/task-4-2.html#t-4-2-responsive">分野 4 のページで見る</a></p>
+  </section>
+
+  <section class="quiz" id="quiz-bedrock-tokens">
+    <h3>確認問題</h3>
+
+    <article class="q" id="q-4-1-01" data-answer="b" data-skills="4.1.1">
+<p class="q-stem">ある企業のエージェントは 60 個のツールを使い、1 つの依頼で平均 15 回モデルを呼ぶ。分析すると、入力の 40% がツールの定義、30% が同じ検索結果の重複だった。過去の判断の経緯は、最後の回答に必要になる。回答の質を保ちながら、入力のトークンを最も大きく減らす方法はどれか。</p>
+<ol class="q-choices">
+<li data-key="a">max_tokens を半分に下げ、古い会話の往復を先頭から順に捨てる。</li>
+<li data-key="b">AgentCore Gateway の意味検索で要るツールの定義だけを渡し、重複した検索結果を刈り込む。</li>
+<li data-key="c">ツールの定義と結果はすべて残し、より大きなコンテキストウィンドウを持つモデルに替えて余裕を作る。</li>
+<li data-key="d">CountTokens で送る前に入力を数え、決めた上限を超えたリクエストだけを断って利用者に知らせる。</li>
+</ol>
+<div class="q-explain">
+<p>大きい 2 つの原因（ツールの定義と重複した結果）を、それぞれ直接減らす方法を選ぶ。経緯は残す必要がある。</p>
+<ul class="q-why">
+<li data-key="a">max_tokens は出力の上限で、入力は減らない。古い往復を捨てると、必要な経緯が消える。</li>
+<li data-key="b">正しい。使わない定義と重複だけを除くので、経緯を残したまま、入力の大きい部分が減る。</li>
+<li data-key="c">ウィンドウを広げても、増えた原因の定義と重複は残ったまま送られる。</li>
+<li data-key="d">数えるだけでは減らない。断れば依頼が果たせない。</li>
+</ul>
+<p class="src"><a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost03-bp02.html">AGENTCOST03-BP02（文脈の最適化）</a>、<a href="https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost02-bp02.html">AGENTCOST02-BP02（プロンプトとツールの最適化）</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/count-tokens.html">Monitor your token usage by counting tokens before running inference</a>（確認 2027-01-01）</p>
+</div>
+</article>
+
+    <article class="q" id="q-5-2-02" data-answer="a" data-skills="5.2.1">
+      <p class="q-stem">社内のヘルプデスクのチャットは、毎回、会話の履歴をすべて付けて Bedrock のモデルを呼ぶ。やり取りが長くなった会話だけが「ValidationException: Input is too long for requested model.」で失敗する。失敗した会話では、履歴だけでモデルのコンテキストウィンドウを超えていた。このモデルは CountTokens に対応している。会話の要点は保ちながら、失敗を送信の前に防ぎたい。どうすべきか。</p>
+      <ol class="q-choices">
+        <li data-key="a">CountTokens で送る前の量を調べ、しきい値を超えたら古いやり取りを要約に置き換える</li>
+        <li data-key="b">ValidationException を受け取ったら、間隔を空けながら同じリクエストを再試行する</li>
+        <li data-key="c">maxTokens を小さくして、モデルが返す答えを短くする</li>
+        <li data-key="d">Service Quotas で、モデルの 1 分あたりのトークン数の引き上げを申請する</li>
+      </ol>
+      <div class="q-explain">
+        <p>増えているのは履歴で、モデルが 1 回に受け取れる長さを超えている。送る前に数え、要点を残して短くする。</p>
+        <ul class="q-why">
+          <li data-key="a">正解。推論をせずに数えられるので、失敗する前に手を打てる。</li>
+          <li data-key="b">同じ長さのリクエストは、何度送っても同じ理由で失敗する。</li>
+          <li data-key="c">入力だけで上限を超えているので、出力の分を減らしても収まらない。</li>
+          <li data-key="d">1 分あたりの量の上限で、1 回のリクエストの長さの上限ではない。</li>
+        </ul>
+        <p class="src"><a href="https://repost.aws/knowledge-center/bedrock-validation-exception-errors">ValidationException errors in Amazon Bedrock</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/count-tokens.html">Count tokens</a>、<a href="https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html">Troubleshooting Amazon Bedrock API Error Codes</a>（確認 2027-01-01）</p>
+      </div>
+    </article>
+
+    <article class="q" id="q-4-1-05" data-answer="b" data-skills="4.1.4">
+<p class="q-stem">法務部門のツールは、1 件の契約書（約 3 万トークン）を読み込み、担当者が 2〜3 分おきに、内容の重ならない質問をする。モデルは TTL が 5 分の明示のキャッシュに対応している。プロンプトは「現在の時刻、契約書の全文、質問」の順で組み立て、契約書の後ろにキャッシュポイントを置いている。usage を見ると、キャッシュの書き込みは毎回あるのに、読み取りはいつも 0 である。最も効果のある修正はどれか。</p>
+<ol class="q-choices">
+<li data-key="a">質問と応答を ElastiCache の意味キャッシュに保存する。</li>
+<li data-key="b">現在の時刻をキャッシュポイントの後ろに移し、契約書を先頭に置く。</li>
+<li data-key="c">TTL を 1 時間に延ばし、並びはそのままにする。</li>
+<li data-key="d">契約書の後ろに、キャッシュポイントをもう 1 つ足す。</li>
+</ol>
+<div class="q-explain">
+<p>プロンプトキャッシュが当たるのは、先頭からの完全に同じ部分だけ。先頭の時刻が毎回変わるので、契約書まで外れている。</p>
+<ul class="q-why">
+<li data-key="a">質問の内容が重ならないので、意味キャッシュは当たらない。</li>
+<li data-key="b">正しい。変わらない契約書が先頭に来るので、5 分以内の次の質問で読み取りになる。</li>
+<li data-key="c">質問の間隔は 5 分より短い。外れる原因は TTL ではなく、先頭の時刻。</li>
+<li data-key="d">どのキャッシュポイントも、その前に時刻を含むので当たらない。</li>
+</ul>
+<p class="src"><a href="https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html">Prompt caching for faster model inference</a>（確認 2027-01-01）</p>
+</div>
+</article>
+
+    <article class="q" id="q-4-2-01" data-answer="c" data-skills="4.2.1">
+<p class="q-stem">保険の審査ツールは、申請書 1 件について、要約、不正の兆候の抽出、必要書類の判定の 3 つを順番にモデルに頼み、合計 24 秒かかる。3 つは互いの結果を使わない。最後に 3 つの結果をまとめた JSON を審査システムに渡す。質を変えずに所要時間を短くする方法はどれか。</p>
+<ol class="q-choices">
+<li data-key="a">ConverseStream に切り替え、3 つの応答を順番にストリーミングで受け取り、届いた分から画面に出す。</li>
+<li data-key="b">3 つの処理を 1 晩分ためて、バッチ推論のジョブで処理する。</li>
+<li data-key="c">AWS Step Functions の Parallel ステートで 3 つを同時に呼び、結果を集める。</li>
+<li data-key="d">3 つのプロンプトの max_tokens を、モデルの上限まで上げる。</li>
+</ol>
+<div class="q-explain">
+<p>互いに頼らない処理なので並べられる。受け手がプログラムなので、最初の文字の早さには意味が無い。</p>
+<ul class="q-why">
+<li data-key="a">JSON がそろうまで先に進めないので、総時間は変わらない。</li>
+<li data-key="b">1 件ごとの所要時間が、数時間に延びうる。</li>
+<li data-key="c">正しい。所要時間は合計から、いちばん長い 1 つの時間に近づく。</li>
+<li data-key="d">上限を上げても速くならず、クォータを余計に使う。</li>
+</ul>
+<p class="src"><a href="https://aws.amazon.com/blogs/compute/designing-serverless-integration-patterns-for-large-language-models-llms/">Designing serverless integration patterns for LLMs</a>、<a href="https://aws.amazon.com/blogs/machine-learning/optimizing-ai-responsiveness-a-practical-guide-to-amazon-bedrock-latency-optimized-inference/">Optimizing AI responsiveness: A practical guide to Amazon Bedrock latency-optimized inference</a>（確認 2027-01-01）</p>
+</div>
+</article>
+  </section>
+
+  <div class="see">
+    <p>ほかの節にある、関連するトピックと問題</p>
+    <ul>
+      <li><a href="../s5-vector-stores/elasticache.html#t-4-1-semantic-cache">意味キャッシュは、しきい値で当たりやすさと正確さが変わる</a></li>
+      <li><a href="../s12-evaluation-monitoring/x-ray.html#t-4-2-profile-latency">遅い原因は、TTFT と OTPS に分けて探す</a></li>
+      <li><a href="bedrock-capacity.html#t-2-5-token-limits">max_tokens は、実際の出力に見合う大きさにする</a></li>
+      <li><a href="../s5-vector-stores/opensearch.html#t-4-2-reduce-hops">モデルの外の待ち時間も削る</a></li>
+      <li><a href="../s9-app-integration/step-functions.html#t-2-5-prompt-chain">プロンプトチェーンは、1 つの大きな指示を検査できる小さな段に分ける</a></li>
+      <li><a href="../s5-vector-stores/elasticache.html#q-4-1-06">問題 q-4-1-06</a></li>
+    </ul>
+  </div>
+</section>
+
+
+</main>
+<p class="crumb"><a href="../s2-bedrock-capacity-cost.html">このページの目次</a> · <a href="bedrock-capacity.html">前: Amazon Bedrock（クォータと容量）</a> · <a href="model-routing.html">次: Intelligent Prompt Routing・モデルの振り分け</a></p>
+</div>
+<script>
+/* 学習ページ共通のスクリプト。
+ * - 解答・理解度・「わからない」メモをブラウザ（localStorage）に保存する
+ * - つまずきを JSON に書き出す（feedback/inbox/ に置いて reflect-feedback スキルに渡す）
+ * ページ側は HTML の構造（templates/domain.html）を守るだけでよい。
+ */
+(function () {
+  'use strict';
+  var body = document.body;
+  var exam = body.dataset.exam;
+  if (!exam) return;
+  document.documentElement.classList.add('js');
+
+  var SCHEMA = 'awscert-feedback/1';
+  function key(page) { return 'awscert:' + exam + ':' + page; }
+  function load(page) {
+    try { return JSON.parse(localStorage.getItem(key(page))) || {}; } catch (e) { return {}; }
+  }
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function pill(label, value, cls) {
+    var p = el('span', { 'class': 'pill' + (cls ? ' ' + cls : '') });
+    p.append(label + ' ');
+    p.append(el('b', {}, value));
+    return p;
+  }
+  function pills(target, summary) {
+    target.textContent = '';
+    if (!summary) { target.append(el('span', { 'class': 'todo' }, 'まだ記録がありません')); return; }
+    target.append(pill('理解したトピック', summary.topics_ok + ' / ' + summary.topics_total));
+    target.append(pill('正解した問題', summary.questions_correct + ' / ' + summary.questions_total));
+    if (summary.unclear > 0) target.append(pill('わからない', String(summary.unclear), 'ask'));
+  }
+
+  /* ---------- 配色の切り替え（自動 / ライト / ダーク）。選んだ値は全ページ共通で覚える ---------- */
+  (function () {
+    var THEME_KEY = 'awscert:theme';
+    var root = document.documentElement;
+    function read() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
+    function apply(value) {
+      if (value === 'light' || value === 'dark') root.setAttribute('data-theme', value);
+      else root.removeAttribute('data-theme');
+    }
+    var current = read();
+    apply(current);
+    var head = document.querySelector('.page-head');
+    if (!head) return;
+    var box = el('div', { 'class': 'theme-toggle', role: 'group', 'aria-label': '配色' });
+    var buttons = [['auto', '自動'], ['light', 'ライト'], ['dark', 'ダーク']].map(function (pair) {
+      var b = el('button', { type: 'button' }, pair[1]);
+      b.addEventListener('click', function () {
+        current = pair[0];
+        try { localStorage.setItem(THEME_KEY, current); } catch (e) { /* 保存できなくても、このページでは切り替わる */ }
+        apply(current);
+        paint();
+      });
+      box.append(b);
+      return [pair[0], b];
+    });
+    function paint() {
+      buttons.forEach(function (pair) { pair[1].setAttribute('aria-pressed', pair[0] === current ? 'true' : 'false'); });
+    }
+    paint();
+    head.append(box);
+  })();
+
+  /* ---------- 試験のトップページ ---------- */
+  if (body.dataset.kind === 'exam-index') {
+    document.querySelectorAll('[data-progress-for]').forEach(function (node) {
+      pills(node, load(node.dataset.progressFor).summary);
+    });
+    return;
+  }
+
+  /* ---------- 分野のページ ---------- */
+  var page = body.dataset.page;
+  if (!page) return;
+  var state = load(page);
+  state.topics = state.topics || {};
+  state.questions = state.questions || {};
+  state.page_memo = state.page_memo || '';
+
+  var topics = Array.prototype.slice.call(document.querySelectorAll('section.topic'));
+  var questions = Array.prototype.slice.call(document.querySelectorAll('article.q'));
+
+  function answerOf(q) {
+    return (q.dataset.answer || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).sort();
+  }
+  function summarize() {
+    var unclear = 0, ok = 0, correct = 0, answered = 0, first = 0;
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status === 'ok') ok++;
+      if (s.status === 'unclear') unclear++;
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      if (s.attempts) answered++;
+      if (s.correct) correct++;
+      if (s.first_correct) first++;
+      if (s.unclear) unclear++;
+    });
+    return {
+      topics_ok: ok, topics_total: topics.length,
+      questions_correct: correct, questions_first_correct: first,
+      questions_answered: answered, questions_total: questions.length,
+      unclear: unclear
+    };
+  }
+  function save() {
+    state.summary = summarize();
+    state.updated_at = new Date().toISOString();
+    try { localStorage.setItem(key(page), JSON.stringify(state)); } catch (e) { /* 保存できなくても学習は続けられる */ }
+    renderProgress();
+    renderPanel();
+    renderTocMarks();
+  }
+
+  /* 目次 */
+  var toc = document.getElementById('toc');
+  function buildToc() {
+    if (!toc) return;
+    var top = el('ol');
+    document.querySelectorAll('section.task').forEach(function (task) {
+      var h2 = task.querySelector('h2');
+      var li = el('li');
+      li.append(el('a', { href: '#' + task.id }, h2 ? h2.textContent : task.id));
+      var sub = el('ol');
+      task.querySelectorAll('section.topic').forEach(function (t) {
+        var h3 = t.querySelector('h3');
+        var item = el('li');
+        item.append(el('a', { href: '#' + t.id }, h3 ? h3.textContent : t.id));
+        item.append(el('span', { 'class': 'mark', 'data-mark-for': t.id }));
+        sub.append(item);
+      });
+      var quiz = task.querySelector('section.quiz');
+      if (quiz && quiz.id) {
+        var qi = el('li');
+        qi.append(el('a', { href: '#' + quiz.id }, '確認問題（' + quiz.querySelectorAll('article.q').length + ' 問）'));
+        sub.append(qi);
+      }
+      li.append(sub);
+      top.append(li);
+    });
+    toc.append(top);
+  }
+  function renderTocMarks() {
+    document.querySelectorAll('[data-mark-for]').forEach(function (m) {
+      var s = (state.topics[m.dataset.markFor] || {}).status;
+      m.textContent = s === 'ok' ? '✓' : s === 'unclear' ? '？' : '';
+    });
+  }
+
+  /* 進み具合 */
+  var progress = document.getElementById('progress');
+  function renderProgress() { if (progress) pills(progress, summarize()); }
+
+  /* メモ欄 */
+  function memoBox(placeholder, value, onChange) {
+    var ta = el('textarea', { placeholder: placeholder });
+    ta.value = value || '';
+    ta.addEventListener('input', function () { onChange(ta.value); });
+    return ta;
+  }
+
+  /* トピック: 理解した / わからない */
+  function setupTopic(t) {
+    var s = state.topics[t.id] = state.topics[t.id] || {};
+    var bar = el('div', { 'class': 'bar' });
+    var okBtn = el('button', { type: 'button' }, '理解した');
+    var askBtn = el('button', { type: 'button' }, 'わからない');
+    var memo = memoBox('どこがわからないか（1 行でよい）。例: 集約とロールアップの違いが区別できない', s.memo, function (v) {
+      s.memo = v; save();
+    });
+    function paint() {
+      okBtn.className = s.status === 'ok' ? 'on-ok' : '';
+      askBtn.className = s.status === 'unclear' ? 'on-ask' : '';
+      t.classList.toggle('is-ok', s.status === 'ok');
+      t.classList.toggle('is-unclear', s.status === 'unclear');
+      memo.hidden = s.status !== 'unclear';
+    }
+    okBtn.addEventListener('click', function () { s.status = s.status === 'ok' ? '' : 'ok'; paint(); save(); });
+    askBtn.addEventListener('click', function () { s.status = s.status === 'unclear' ? '' : 'unclear'; paint(); save(); });
+    bar.append(okBtn, askBtn);
+    t.append(bar, memo);
+    paint();
+  }
+
+  /* 問題 */
+  function setupQuestion(q, index) {
+    var s = state.questions[q.id] = state.questions[q.id] || {};
+    var answer = answerOf(q);
+    var multi = answer.length > 1;
+    var items = Array.prototype.slice.call(q.querySelectorAll('.q-choices > li'));
+    var stem = q.querySelector('.q-stem');
+    var explain = q.querySelector('.q-explain');
+    var picked = [];
+
+    var head = el('div');
+    head.append(el('span', { 'class': 'q-no' }, '問 ' + (index + 1)));
+    head.append(el('span', { 'class': 'q-kind' }, multi ? answer.length + ' つ選ぶ' : '1 つ選ぶ'));
+    q.insertBefore(head, q.firstChild);
+
+    var bar = el('div', { 'class': 'bar' });
+    var submit = el('button', { type: 'button', 'class': 'primary' }, '回答する');
+    var retry = el('button', { type: 'button' }, 'やり直す');
+    var result = el('p', { 'class': 'q-result' });
+    bar.append(submit, retry);
+    q.insertBefore(bar, explain);
+    q.insertBefore(result, explain);
+
+    var askBar = el('div', { 'class': 'bar' });
+    var askBtn = el('button', { type: 'button' }, '解説を読んでもわからない');
+    var memo = memoBox('どこがわからないか。例: なぜ B ではだめなのかがわからない', s.memo, function (v) { s.memo = v; save(); });
+    askBar.append(askBtn);
+    if (explain) explain.append(askBar, memo);
+
+    function paintPicked() {
+      items.forEach(function (li) {
+        li.classList.toggle('picked', picked.indexOf(li.dataset.key) >= 0);
+        li.setAttribute('aria-pressed', picked.indexOf(li.dataset.key) >= 0 ? 'true' : 'false');
+      });
+      submit.disabled = picked.length !== answer.length;
+    }
+    function paintAsk() {
+      askBtn.className = s.unclear ? 'on-ask' : '';
+      memo.hidden = !s.unclear;
+    }
+    function showAnswered() {
+      q.classList.add('answered');
+      items.forEach(function (li) { li.classList.toggle('right', answer.indexOf(li.dataset.key) >= 0); });
+      result.textContent = s.correct ? '正解' : '不正解（正解は緑の選択肢）';
+      result.className = 'q-result ' + (s.correct ? 'ok' : 'ng');
+      submit.hidden = true;
+      retry.hidden = false;
+    }
+    function showOpen() {
+      q.classList.remove('answered');
+      items.forEach(function (li) { li.classList.remove('right'); });
+      result.textContent = '';
+      submit.hidden = false;
+      retry.hidden = true;
+      paintPicked();
+    }
+    function choose(k) {
+      if (q.classList.contains('answered')) return;
+      if (multi) {
+        var at = picked.indexOf(k);
+        if (at >= 0) picked.splice(at, 1); else picked.push(k);
+      } else {
+        picked = [k];
+      }
+      paintPicked();
+    }
+    items.forEach(function (li) {
+      li.setAttribute('role', 'button');
+      li.setAttribute('tabindex', '0');
+      li.addEventListener('click', function () { choose(li.dataset.key); });
+      li.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(li.dataset.key); }
+      });
+    });
+    submit.addEventListener('click', function () {
+      var chosen = picked.slice().sort();
+      var correct = chosen.join(',') === answer.join(',');
+      s.attempts = (s.attempts || 0) + 1;
+      if (s.attempts === 1) { s.first_chosen = chosen; s.first_correct = correct; }
+      s.chosen = chosen;
+      s.correct = correct;
+      s.at = new Date().toISOString();
+      showAnswered();
+      save();
+    });
+    retry.addEventListener('click', function () { picked = []; showOpen(); });
+    askBtn.addEventListener('click', function () { s.unclear = !s.unclear; paintAsk(); save(); });
+
+    if (s.attempts) { picked = (s.chosen || []).slice(); paintPicked(); showAnswered(); } else { showOpen(); }
+    paintAsk();
+    q.dataset.stem = stem ? stem.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  }
+
+  /* つまずきの一覧と書き出し */
+  function titleOf(node, sel) {
+    var h = node.querySelector(sel);
+    return h ? h.textContent.replace(/\s+/g, ' ').trim() : node.id;
+  }
+  function collect() {
+    var items = [];
+    topics.forEach(function (t) {
+      var s = state.topics[t.id] || {};
+      if (s.status !== 'unclear') return;
+      items.push({
+        kind: 'topic', id: t.id, title: titleOf(t, 'h3'),
+        skills: t.dataset.skills || '', note: t.dataset.note || '', memo: s.memo || ''
+      });
+    });
+    questions.forEach(function (q) {
+      var s = state.questions[q.id] || {};
+      var missed = s.attempts && s.first_correct === false;
+      if (!s.unclear && !missed) return;
+      items.push({
+        kind: 'question', id: q.id, stem: q.dataset.stem || '',
+        skills: q.dataset.skills || '', answer: answerOf(q),
+        first_chosen: s.first_chosen || [], chosen: s.chosen || [],
+        first_correct: s.first_correct === true, correct: s.correct === true,
+        attempts: s.attempts || 0, unclear: !!s.unclear, memo: s.memo || ''
+      });
+    });
+    return items;
+  }
+  function payload() {
+    return {
+      schema: SCHEMA, exam: exam, page: page, title: document.title,
+      exported_at: new Date().toISOString(),
+      summary: summarize(), page_memo: state.page_memo || '', items: collect()
+    };
+  }
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  var panel = document.getElementById('feedback-panel');
+  var list, toast;
+  function buildPanel() {
+    if (!panel) return;
+    panel.append(el('h2', {}, 'つまずきを書き出す'));
+    panel.append(el('p', { 'class': 'hint' },
+      '「わからない」を付けたトピックと、1 回目で間違えた問題がここに並びます。書き出した JSON を feedback/inbox/ に置き、Claude Code で「つまずきを反映して」と頼むと、資料に取り込まれます。'));
+    list = el('ul');
+    panel.append(list);
+    panel.append(memoBox('このページ全体への質問・要望（任意）。例: 図がほしい、Security Lake の問題をもっと解きたい', state.page_memo, function (v) {
+      state.page_memo = v; save();
+    }));
+    var bar = el('div', { 'class': 'bar' });
+    var dl = el('button', { type: 'button', 'class': 'primary' }, 'JSON を書き出す');
+    var cp = el('button', { type: 'button' }, 'クリップボードにコピー');
+    var reset = el('button', { type: 'button' }, 'このページの記録を消す');
+    toast = el('span', { 'class': 'toast' });
+    dl.addEventListener('click', function () {
+      var blob = new Blob([JSON.stringify(payload(), null, 2) + '\n'], { type: 'application/json' });
+      var a = el('a', { href: URL.createObjectURL(blob), download: 'feedback_' + exam + '_' + page + '_' + stamp() + '.json' });
+      document.body.append(a); a.click(); a.remove();
+      toast.textContent = '書き出しました。ダウンロードフォルダから feedback/inbox/ に移してください。';
+    });
+    cp.addEventListener('click', function () {
+      var text = JSON.stringify(payload(), null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { toast.textContent = 'コピーしました。Claude Code にそのまま貼り付けられます。'; },
+          function () { toast.textContent = 'コピーできませんでした。「JSON を書き出す」を使ってください。'; });
+      } else {
+        toast.textContent = 'この環境ではコピーできません。「JSON を書き出す」を使ってください。';
+      }
+    });
+    reset.addEventListener('click', function () {
+      if (!window.confirm('このページの解答・理解度・メモをすべて消します。よろしいですか？')) return;
+      try { localStorage.removeItem(key(page)); } catch (e) { /* 何もしない */ }
+      window.location.reload();
+    });
+    bar.append(dl, cp, reset, toast);
+    panel.append(bar);
+  }
+  function renderPanel() {
+    if (!list) return;
+    list.textContent = '';
+    var items = collect();
+    if (!items.length) { list.append(el('li', {}, 'いまのところ、つまずきはありません。')); return; }
+    items.forEach(function (it) {
+      var label = it.kind === 'topic' ? 'トピック: ' + it.title
+        : '問題 ' + it.id + (it.first_correct ? '' : '（1 回目は不正解）') + (it.unclear ? '（解説がわからない）' : '');
+      var li = el('li');
+      li.append(el('a', { href: '#' + it.id }, label));
+      if (it.memo) li.append(' — ' + it.memo);
+      list.append(li);
+    });
+  }
+
+  /* シーケンス図: <ol class="seq" data-actors="A|B|C" data-icons="a.svg||c.svg"> を格子に描き直す */
+  function drawSequence(ol) {
+    var actors = (ol.dataset.actors || '').split('|');
+    var icons = (ol.dataset.icons || '').split('|');
+    var steps = Array.prototype.slice.call(ol.children).filter(function (li) { return li.tagName === 'LI'; });
+    if (actors.length < 2 || !steps.length) return;
+    var grid = el('div', { 'class': 'seq-grid' });
+    grid.style.setProperty('--n', actors.length);
+    actors.forEach(function (name, i) {
+      var cell = el('div', { 'class': 'seq-actor' });
+      cell.style.gridColumn = String(i + 1);
+      cell.style.gridRow = '1';
+      if (icons[i]) cell.append(el('img', { src: icons[i], alt: '' }));
+      cell.append(el('span', {}, name));
+      grid.append(cell);
+      var life = el('div', { 'class': 'seq-life' });
+      life.style.gridColumn = String(i + 1);
+      life.style.gridRow = '2 / ' + (steps.length + 2);
+      grid.append(life);
+    });
+    steps.forEach(function (li, r) {
+      var from = parseInt(li.dataset.from, 10), to = parseInt(li.dataset.to || li.dataset.from, 10);
+      var label = el('span', { 'class': from === to ? '' : 'seq-label' });
+      label.append(el('span', { 'class': 'seq-no' }, String(r + 1)));
+      Array.prototype.slice.call(li.childNodes).forEach(function (n) { label.append(n.cloneNode(true)); });
+      var box;
+      if (from === to) {
+        box = el('div', { 'class': 'seq-self' });
+        box.style.gridColumn = String(from);
+        box.append(label);
+      } else {
+        var lo = Math.min(from, to), hi = Math.max(from, to);
+        box = el('div', { 'class': 'seq-msg' + (to < from ? ' rtl' : '') + (li.dataset.kind ? ' ' + li.dataset.kind : '') });
+        box.style.gridColumn = lo + ' / ' + (hi + 1);
+        box.style.setProperty('--span', hi - lo + 1);
+        box.append(label, el('span', { 'class': 'seq-line' }));
+      }
+      box.style.gridRow = String(r + 2);
+      grid.append(box);
+    });
+    ol.hidden = true;
+    ol.parentNode.insertBefore(grid, ol.nextSibling);
+  }
+  document.querySelectorAll('ol.seq').forEach(drawSequence);
+
+  buildToc();
+  topics.forEach(setupTopic);
+  questions.forEach(setupQuestion);
+  buildPanel();
+  renderProgress();
+  renderPanel();
+  renderTocMarks();
+})();
+</script>
+</body>
+</html>

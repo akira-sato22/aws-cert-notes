@@ -6,6 +6,7 @@ AWS 認定試験に向けて、サービスのしくみを学び、確認問題�
 
 ## 対象の試験
 
+- [AWS Certified Generative AI Developer - Professional（AIP-C01）](https://akira-sato22.github.io/aws-cert-notes/exams/aip-c01/index.html)
 - [AWS のネットワークを深く学ぶ（ANS-C01 の範囲から）](https://akira-sato22.github.io/aws-cert-notes/exams/ans-c01/index.html)
 - [AWS Certified DevOps Engineer - Professional（DOP-C02）](https://akira-sato22.github.io/aws-cert-notes/exams/dop-c02/index.html)
 - [AWS Certified Solutions Architect - Associate（SAA-C03）](https://akira-sato22.github.io/aws-cert-notes/exams/saa-c03/index.html)
